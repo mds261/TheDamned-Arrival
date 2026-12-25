@@ -1,0 +1,66 @@
+# The Damned - Arrival
+
+> *Build for the night. Fight for the dawn.*
+
+## The brief (Matt's description and rules, verbatim)
+
+You are a veteran game trailer director and narrative designer. I need a cinematic video preview script for an upcoming open-world Vampire RPG called The Damned - Arrival. The game is fully 3D, blending gameplay styles from Resident Evil 4 (over-the-shoulder combat and resource management), Assassin's Creed Valhalla (stealth, exploration, and brutal melee), and Hunter: The Reckoning (cooperative survival and supernatural enemy variety). The story premise: a massive vampire breakout has plunged the world into chaos, and players must scavenge, craft, and build resources to overcome the undead threat and survive, similar to The Walking Dead.
+
+Write a 60- to 90-second trailer script with three distinct beats: an atmospheric opening showing the breakout's aftermath, a mid-section highlighting each gameplay style in action, and a climactic moment showing resource-building and survival stakes. Include brief visual directions, sound design cues, and a tagline. Use a dark, urgent tone, and keep the script in a format that a video editor can follow directly.
+
+The trailer script itself is in [TRAILER_SCRIPT.md](TRAILER_SCRIPT.md).
+
+## How the brief maps to the playable build
+
+| Rule from the brief | In the game |
+|---|---|
+| Fully 3D, open world | One continuous quarantined district: bridge, streets, army camp, pharmacy, fuel station, courtyard, garden, metro and cathedral |
+| Resident Evil 4: over-the-shoulder combat | Shoulder camera, tight aim, headshots, staggered enemies open to a finisher |
+| Resident Evil 4: resource management | A satchel with limited slots, scarce ammunition, a stash at the safehouse |
+| Assassin's Creed Valhalla: stealth and exploration | Crouch, sight cones and noise, tall grass, ladders and ledges, kills from behind and from above, a sense pulse, a compass |
+| Assassin's Creed Valhalla: brutal melee | Twin axes, light and heavy attacks, dodge, parry |
+| Hunter: The Reckoning: cooperative survival | Two rescued hunters, Mara and Cole, who fight beside you and can be revived |
+| Hunter: The Reckoning: enemy variety | Thrall, Ripper, Stalker, Dread Knight, and the Warlord |
+| Scavenge, craft and build, as in The Walking Dead | Loot by day, craft and fortify the compound, hold the fence until dawn |
+
+## Look and feel, taken from the concept art and clips
+
+- **Palette:** desaturated storm grey and teal. Red belongs to flares, eyes and alarms. Orange belongs to fire. Violet belongs only to purge charges.
+- **Weather:** constant rain, wet asphalt, long reflections, low fog.
+- **Hero:** hooded survivor in worn brown leather, steel shoulder plate, satchel, twin axes, pump shotgun.
+- **Places:** quarantine bridge, terraced streets, blood-soaked courtyard, flooded metro tunnel, infested cathedral, fenced compound with a generator.
+- **Lettering:** heavy condensed capitals, red braces around the title, red news banner reading "Containment has failed".
+
+## Story outline
+
+1. **Arrival.** You cross the quarantine bridge into the city and reach a fenced compound.
+2. **First night.** You find fuel and parts, start the generator and hold the fence.
+3. **The hunters.** You find Mara in the metro and Cole in the courtyard, then survive a harder night.
+4. **The cathedral.** You burn out the brood sacs with purge charges and face the Warlord.
+
+## Playing the browser game
+
+Double-click `index.html` in this folder. It runs offline in Chrome or Edge, with a keyboard and mouse. Keep `index.html`, the `game` folder and the concept images and clips together, because the title screen and cutscenes use them.
+
+| Action | Key |
+| --- | --- |
+| Move, sprint, crouch | W A S D, Shift, C |
+| Look, aim, fire | Mouse, right click, left click while aiming |
+| Axe attack, heavy attack | Left click, V or hold left click |
+| Dodge, parry | Space, Q |
+| Silent kill, leap kill, finisher | F |
+| Reload, switch gun | R, 1 and 2 |
+| Search, talk, climb, revive | E |
+| Build, brace or repair | Hold B |
+| Throw a purge charge, use a dressing | G, H |
+| Satchel, crafting and skills | Tab |
+| Hunter sense, flashlight, ally orders | X, T, Z |
+| Pause and settings | P or Esc |
+
+**New game** is the story. **Hold the line** goes straight to endless night sieges. The game saves at checkpoints. If it runs slowly, set Quality to low in Settings.
+
+The source is in `game/src`. After changing it, run this inside `game`:
+
+```powershell
+node_modules/@esbuild/win32-x64/esbuild.exe src/main.js --bundle --minify --format=iife --outfile=dist/game.js
+```
