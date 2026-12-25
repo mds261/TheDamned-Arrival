@@ -1,6 +1,7 @@
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import * as THREE from 'three';
+import { Storm } from './storm.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -64,7 +65,10 @@ export function groundMat(name, { line = 0, wet = 1, tint } = {}) {
       vec3 upV=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); float nd=length(vViewPosition); vec2 rp=(rip(vWp.xz*2.2,uT*1.3)+rip(vWp.xz*3.1+7.3,uT*1.6+.4))*smoothstep(26.,6.,nd)*uWet; normal=normalize(mix(normal,upV,pd)+(viewMatrix*vec4(rp.x,0.,rp.y,0.)).xyz*.22*pd);`)
       .replace('#include <lights_fragment_maps>', '').replace('#include <opaque_fragment>', `
       { vec3 wn=inverseTransformDirection(normal,viewMatrix); vec4 rc=uRefM*vec4(vWp,1.); vec2 ruv=rc.xy/rc.w+wn.xz*vec2(.09,.05)*mix(1.,.55,pd); vec3 rf=vec3(0.); float rough=mix(.05,.006,pd)*min(1.,9./nd); float tw=0.; for(int i=0;i<7;i++){ float o=(float(i)-3.)/3.; float w=1.-.6*abs(o); vec2 j=vec2((texture2D(uNoise,vWp.xz*1.7+o).b-.5)*rough*.5,o*rough); rf+=min(texture2D(uRef,clamp(ruv+j,.002,.998)).rgb,vec3(6.))*w; tw+=w; } rf/=tw;
-        float cs=clamp(dot(normalize(vViewPosition),normal),0.,1.); float fr=.05+.95*pow(1.-cs,3.8); outgoingLight+=rf*fr*mix(.95*uWet,1.48,pd)*uRefOn; }
+        float cs=clamp(dot(normalize(vViewPosition),normal),0.,1.); float fr=.035+.965*pow(1.-cs,5.);
+        vec2 edge=min(ruv,1.-ruv);
+        float fit=smoothstep(0.,.065,min(edge.x,edge.y))*step(0.,rc.w);
+        outgoingLight=mix(outgoingLight,rf,fr*mix(.3*uWet,.92,pd)*fit*uRefOn); }
       #include <opaque_fragment>`);
   }; m.customProgramCacheKey = () => 'ground'; return m;
 }
@@ -93,10 +97,37 @@ export class Gfx {
   constructor(canvas, q) {
     this.q = Q[q] || Q.medium; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.setPixelRatio(1); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false; r.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0x2b353a, .0135); this.cam = new THREE.PerspectiveCamera(58, 1, .08, 700); this.cam.layers.enable(1); this.refCam = new THREE.PerspectiveCamera();
-    this.hemi = new THREE.HemisphereLight(0x8fa4ad, 0x2a2624, .6); this.sun = new THREE.DirectionalLight(0xaec3cf, 1); this.sun.castShadow = true; const s = this.sun.shadow; s.mapSize.setScalar(this.q.sh); Object.assign(s.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 150 }); s.bias = -.00035; s.normalBias = .04; s.radius = 3.2; this.scene.add(this.hemi, this.sun, this.sun.target);
-    this.rim = new THREE.DirectionalLight(0x7a9ab4, .48); this.rim.position.set(-18, 12, -22); this.scene.add(this.rim);
+    this.hemi = new THREE.HemisphereLight(0x8fa4ad, 0x2a2624, .6);
+    this.sun = new THREE.DirectionalLight(0xaec3cf, 1);
+    this.sun.castShadow = true;
+    const s = this.sun.shadow;
+    this.shadowRadius = this.q.sh === 1024 ? 28 : 36;
+    s.mapSize.setScalar(this.q.sh);
+    Object.assign(s.camera, {
+      left: -this.shadowRadius, right: this.shadowRadius,
+      top: this.shadowRadius, bottom: -this.shadowRadius, near: 1, far: 148
+    });
+    s.camera.updateProjectionMatrix();
+    s.bias = -.00022;
+    s.normalBias = .023;
+    s.radius = 2.4;
+    this.shadowFocus = V();
+    this.shadowRight = V();
+    this.shadowUp = V();
+    this.shadowDirection = V();
+    this.sunDir = V(28, 60, 22).normalize();
+    this.sunBaseColor = this.sun.color.clone();
+    this.sunBaseIntensity = this.sun.intensity;
+    this.stormExposure = 1;
+    this.stormColor = new THREE.Color(0xc8ddff);
+    this.storm = new Storm(this.scene);
+    this.scene.add(this.hemi, this.sun, this.sun.target);
+    this.rim = new THREE.DirectionalLight(0x7a9ab4, .48);
+    this.rim.position.set(-18, 12, -22);
+    this.rim.target = this.sun.target;
+    this.scene.add(this.rim);
     this.pool = []; for (let i = 0; i < this.q.lights; i++) { const l = new THREE.PointLight(0xffffff, 0, 14, 1.8); this.scene.add(l); this.pool.push({ l, e: null, w: 0 }); } this.emit = [];
-    this.flash = new THREE.PointLight(0xffc070, 0, 18, 1.6); this.scene.add(this.flash); this.torch = new THREE.SpotLight(0xffeccc, 0, 34, .46, .55, 1.3); this.torch.castShadow = q === 'high'; this.torch.shadow.mapSize.setScalar(1024); this.torch.shadow.bias = -.002; this.torch.shadow.camera.near = .5; this.scene.add(this.torch, this.torch.target);
+    this.flash = new THREE.PointLight(0xffc070, 0, 18, 1.6); this.scene.add(this.flash); this.torch = new THREE.SpotLight(0xffeccc, 0, 34, .46, .55, 1.3); this.torch.castShadow = q === 'high'; this.torch.shadow.mapSize.setScalar(1024); this.torch.shadow.bias = -.00045; this.torch.shadow.normalBias = .018; this.torch.shadow.camera.near = .5; this.scene.add(this.torch, this.torch.target);
     const depthTexture = new THREE.DepthTexture(4, 4); depthTexture.type = THREE.UnsignedIntType;
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.q.msaa, depthTexture }); this.comp = new EffectComposer(r, this.rt); this.comp.addPass(new RenderPass(this.scene, this.cam));
     this.ao = new ShaderPass({ uniforms: { tDiffuse: { value: null }, tDepth: { value: depthTexture }, uCamNear: { value: .08 }, uCamFar: { value: 700 }, uProj: { value: new THREE.Matrix4() }, uInvProj: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2(1, 1) }, uAmt: { value: this.q.ao ? .72 : 0 } }, vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `
@@ -120,10 +151,10 @@ export class Gfx {
       float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
       vec3 aces(vec3 x){ const mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); x=a*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081); return clamp(b*x,0.,1.); }
       void main(){ vec2 c=v-.5; float r=dot(c,c); vec2 o=c*r*(.01+uHurt*.03); vec3 x=vec3(texture2D(tDiffuse,v-o).r,texture2D(tDiffuse,v).g,texture2D(tDiffuse,v+o).b)*uExp;
-        float l=dot(x,vec3(.2126,.7152,.0722)); float red=clamp((x.r-max(x.g,x.b))/(x.r+.02),0.,1.); x=mix(vec3(l),x,.8+.36*red+uWarm*.22); x*=mix(vec3(.78,1.02,1.14),vec3(1.05,.97,.88),smoothstep(.02,.72,l)); x=mix(x,vec3(l)*vec3(.5,.62,.75),uSense*.65); x=aces(x*1.02); x=pow(x,vec3(1./2.2)); x=mix(x,x*x*(3.-2.*x),.44);
+        float l=dot(x,vec3(.2126,.7152,.0722)); float red=clamp((x.r-max(x.g,x.b))/(x.r+.02),0.,1.); x=mix(vec3(l),x,.8+.36*red+uWarm*.22); x*=mix(vec3(.78,1.02,1.14),vec3(1.05,.97,.88),smoothstep(.02,.72,l)); x=mix(x,vec3(l)*vec3(.5,.62,.75),uSense*.65); x=aces(x*1.02); x=pow(x,vec3(1./2.2)); x=mix(x,x*x*(3.-2.*x),.27);
         float vg=smoothstep(1.14,.3,r*1.62); x*=mix(.58,1.,vg); x=mix(x,vec3(.32,0.,0.)*(l+.25),clamp((uHurt+uLow*(.6+.4*sin(uT*5.)))*smoothstep(.12,.55,r),0.,.85));
         float drop=0.; for(int i=0;i<7;i++){ float fi=float(i); vec2 p=vec2(h(vec2(fi,2.1)), fract(h(vec2(fi,7.7))+uT*(.08+h(vec2(fi,3.3))*.12))); p.x=p.x*.92+.04; vec2 d=(v-p)*vec2(uAsp,1.); float m=smoothstep(.045,.0,length(d*vec2(1.,1.6))); drop=max(drop,m); }
-        x+=drop*uRain*.08; x+=(h(v*vec2(911.,577.)+fract(uT)*13.)-.5)*.038; x=mix(x,vec3(l)*.7+vec3(.18,.012,.02),uBlood*.42); gl_FragColor=vec4(x*(1.-uFade),1.); }` }); this.comp.addPass(this.grade);
+        x+=drop*uRain*.08; x+=(h(v*vec2(911.,577.)+fract(uT)*13.)-.5)*.024; x=mix(x,vec3(l)*.7+vec3(.18,.012,.02),uBlood*.42); gl_FragColor=vec4(x*(1.-uFade),1.); }` }); this.comp.addPass(this.grade);
     if (this.q.smaa) { this.smaa = new SMAAPass(); this.comp.addPass(this.smaa); } else if (!this.q.msaa) { this.fx = new ShaderPass(FXAAShader); this.comp.addPass(this.fx); }
     this.ref = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); U.uRef.value = this.ref.texture; this.sky(); this.rain(); this.particles(); this.decals(); this.env(); this.resize(); addEventListener('resize', () => this.resize());
   }
@@ -161,20 +192,46 @@ export class Gfx {
   decal(x, z, s) { const m = new THREE.Matrix4().compose(V(x, .015 + (this.di % 8) * .0015, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rand(6)), V(s * 2, 1, s * 2 * rand(.7, 1.2))); this.dm.setMatrixAt(this.di = (this.di + 1) % 160, m); this.dm.instanceMatrix.needsUpdate = true; }
   light(p, color, i, range, flick = 0, o = {}) { const e = { p, c: new THREE.Color(color), i, r: range, f: flick, ph: rand(100), on: true, ...o }; this.emit.push(e); return e; }
   drop(e) { const i = this.emit.indexOf(e); if (i >= 0) this.emit.splice(i, 1); }
-  tick(dt, t, focus) {
+  strike(focus, heading) {
+    return this.storm.strike(focus, heading);
+  }
+  shadowLight(focus) {
+    const pulse = this.storm.flash;
+    const sun = this.sun;
+    const direction = this.shadowDirection.copy(this.sunDir).lerp(this.storm.direction, pulse).normalize();
+    const right = this.shadowRight.set(direction.z, 0, -direction.x).normalize();
+    const up = this.shadowUp.crossVectors(direction, right);
+    const step = 2 * this.shadowRadius / this.q.sh;
+    const anchor = this.shadowFocus.copy(focus);
+    // Snap in light space so character shadows stay stable as the camera moves.
+    const x = anchor.dot(right), y = anchor.dot(up);
+    anchor.addScaledVector(right, Math.round(x / step) * step - x);
+    anchor.addScaledVector(up, Math.round(y / step) * step - y);
+    sun.target.position.copy(anchor);
+    sun.position.copy(anchor).addScaledVector(direction, 68);
+    sun.color.copy(this.sunBaseColor).lerp(this.stormColor, pulse);
+    sun.intensity = this.sunBaseIntensity + 3.6 * pulse * this.stormExposure;
+    if (pulse > 0 || this.previousStormPulse > 0) sun.shadow.needsUpdate = true;
+    this.previousStormPulse = pulse;
+    this.rim.position.copy(anchor).add(V(-22, 14, -18));
+  }
+  tick(dt, t, focus, weatherDt = dt) {
     U.uT.value = t;
     U.uUV.value = damp(U.uUV.value, this.uv || 0, 5, dt); U.uWet.value = this.rainU?.uAmt.value ?? 1; const cp = this.cam.position; for (const e of this.emit) { e.d = e.on ? e.p.distanceTo(focus) - e.r * .8 : 1e9; e.u = false; } const best = this.best = this.emit.filter(e => e.on && e.d < 45).sort((a, b) => a.d - b.d).slice(0, this.pool.length); best.forEach(e => e.u = true); const have = new Set(this.pool.map(p => p.e));
     for (const p of this.pool) { if (p.e && !p.e.u) { p.w = damp(p.w, 0, 9, dt); if (p.w < .04) p.e = null; } if (!p.e) { const e = best.find(e => !have.has(e)); if (e) { p.e = e; have.add(e); p.w = 0; } } if (p.e) { if (p.e.u) p.w = damp(p.w, 1, 6, dt); const e = p.e, k = e.f ? 1 + e.f * (noise2(t * 9 + e.ph, e.ph) - .5) * 2 : 1; p.l.position.copy(e.p); p.l.color.copy(e.c); p.l.intensity = e.i * p.w * k; p.l.distance = e.r; } else p.l.intensity = 0; }
-    this.flash.intensity = damp(this.flash.intensity, 0, 22, dt); U.uFlash.value = damp(U.uFlash.value, 0, 5, dt);
+    this.flash.intensity = damp(this.flash.intensity, 0, 22, dt);
+    this.storm.tick(weatherDt);
+    U.uFlash.value = this.storm.flash;
     const A = this.pa.array, C = this.pc.array, W = this.pv.array; for (let i = 0; i < this.pn; i++) { const o = this.pd[i]; if (o.l <= 0) { if (A[i * 4 + 3]) { A[i * 4 + 3] = 0; } continue; } o.l -= dt; o.v.y -= o.g * dt; o.p.addScaledVector(o.v, dt); if (o.p.y < .02) { o.p.y = .02; o.v.set(0, 0, 0); } const k = clamp(o.l / o.m); A.set([o.p.x, o.p.y, o.p.z, o.l > 0 ? o.s * (1 + o.gr * (1 - k) * 4) * (o.gr ? 1 : Math.min(1, k * 3)) : 0], i * 4); const f = o.gr ? k : 1; C.set([o.c[0] * f, o.c[1] * f, o.c[2] * f, o.a * f], i * 4); W.set([o.v.x, o.v.y, o.v.z], i * 3); } this.pa.needsUpdate = this.pc.needsUpdate = this.pv.needsUpdate = true;
-    this.rainU.uC.value.copy(cp); const s = this.sun, st = 68 / this.q.sh; const f = V(Math.round(focus.x / st) * st, 0, Math.round(focus.z / st) * st); s.target.position.copy(f); s.position.copy(f).add(this.sunDir || V(28, 60, 22)); this.rim.position.copy(f).add(V(-22, 14, -18)); this.rim.target = s.target;
+    this.rainU.uC.value.copy(cp);
+    this.shadowLight(focus);
     if (this.rainU.uAmt.value > .2 && Math.random() < dt * 18) this.puff(V(cp.x + rand(-6, 6), .04, cp.z + rand(-6, 6)), 1, { c: [.18, .2, .22], a: .22, sp: .4, up: 1.4, s: .025, life: .28, g: 6 });
   }
   render() {
     const r = this.r, c = this.cam; r.info.reset(); c.updateMatrixWorld(); this.fn = (this.fn || 0) + 1; if (this.q.sh > 2048 || this.fn % 2 === 0) this.sun.shadow.needsUpdate = true;
     if (this.q.refl) { const R = this.refCam, p = V().setFromMatrixPosition(c.matrixWorld), d = c.getWorldDirection(V()), up = V(0, 1, 0).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion())); R.position.set(p.x, -p.y, p.z); R.up.set(up.x, -up.y, up.z); R.lookAt(p.x + d.x, -(p.y + d.y), p.z + d.z); R.projectionMatrix.copy(c.projectionMatrix); R.projectionMatrixInverse.copy(c.projectionMatrixInverse); R.near = c.near; R.far = c.far; R.layers.set(0); R.updateMatrixWorld(); R.matrixWorldInverse.copy(R.matrixWorld).invert(); U.uRefM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(R.projectionMatrix).multiply(R.matrixWorldInverse); r.setRenderTarget(this.ref); r.clear(); r.render(this.scene, R); r.setRenderTarget(null); }
     if (this.ao) { this.ao.uniforms.uProj.value.copy(c.projectionMatrix); this.ao.uniforms.uInvProj.value.copy(c.projectionMatrixInverse); this.ao.uniforms.uCamNear.value = c.near; this.ao.uniforms.uCamFar.value = c.far; }
-    if (this.rays) { const sp = (this.sunDir || V(28, 60, 22)).clone().normalize().multiplyScalar(80).add(c.position); sp.project(c); this.rays.uniforms.uSun.value.set(sp.x * .5 + .5, sp.y * .5 + .5); this.rays.uniforms.uAmt.value = this.q.rays && sp.z < 1 ? .22 + U.uFlash.value * .2 : 0; }
+    if (this.rays) { const sp = this.shadowDirection.clone().multiplyScalar(80).add(c.position); sp.project(c); this.rays.uniforms.uSun.value.set(sp.x * .5 + .5, sp.y * .5 + .5); this.rays.uniforms.uAmt.value = this.q.rays && sp.z < 1 ? .22 + U.uFlash.value * .2 : 0; }
     this.comp.render();
   }
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { V, clamp, lerp, damp, rng, noise2, fbm, smooth } from './util.js';
 import { BN, BI, makeBones, sculpt, rigid, cloth, merge } from './sdf.js';
+import { characterDetails } from './character-details.js';
 
 export const charUni = { uT: { value: 0 }, uN: { value: null }, uWet: { value: 1 } };
 function detailTex() {
@@ -8,6 +9,15 @@ function detailTex() {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / n, v = y / n, w = fbm(u * 8, v * 8, 4, 8); const vein = 1 - Math.abs(fbm(u * 6 + 3, v * 6, 4, 6) * 2 - 1) * 2.2; const o = (x + y * n) * 4; d[o] = 255 * w; d[o + 1] = 255 * clamp(vein); d[o + 2] = 255 * noise2(u * 64, v * 64, 64); d[o + 3] = 255; }
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
+const clothWind = 'transformed+=vec3(sin(uT*3.+position.y*9.+position.x*5.),0.,cos(uT*2.3+position.y*8.+position.z*4.))*aMat.w;';
+const characterDepth = new THREE.MeshDepthMaterial();
+characterDepth.onBeforeCompile = shader => {
+  shader.uniforms.uT = charUni.uT;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec4 aMat; uniform float uT;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + clothWind);
+};
+
 export function charMaterial(glow = 0) {
   if (!charUni.uN.value) charUni.uN.value = detailTex();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1, metalness: 1, envMapIntensity: 1 });
@@ -15,19 +25,30 @@ export function charMaterial(glow = 0) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, charUni, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMat; varying vec4 vMat; varying vec3 vB; uniform float uT;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat=aMat; vB=position; transformed+=vec3(sin(uT*3.+position.y*9.+position.x*5.),0.,cos(uT*2.3+position.y*8.+position.z*4.))*aMat.w;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat=aMat; vB=position; ' + clothWind);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec4 vMat; varying vec3 vB; uniform sampler2D uN; uniform float uDis,uGlow,uT,uWet; uniform vec3 uFlash;
       vec4 triN(vec3 p,vec3 n){ vec3 w=pow(abs(n),vec3(4.)); w/=(w.x+w.y+w.z); return texture2D(uN,p.zy)*w.x+texture2D(uN,p.xz)*w.y+texture2D(uN,p.xy)*w.z; }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       vec3 bn=normalize(cross(dFdx(vB),dFdy(vB))); vec4 dt=triN(vB*2.6,bn); vec4 dt2=triN(vB*9.,bn); float ds=dt.r*.65+dt2.b*.35; if(uDis>0.&&ds<uDis*1.05) discard;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      diffuseColor.rgb*=.62+.7*dt.r; diffuseColor.rgb*=1.-.32*dt.g*(1.-vMat.y); diffuseColor.rgb*=mix(1.,.88,uWet);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMat.x+(dt2.r-.5)*.35-uWet*.18,.08,1.);')
+      float fabric=smoothstep(.67,.88,vMat.x)*(1.-vMat.y);
+      float skin=(1.-smoothstep(.48,.65,vMat.x))*(1.-vMat.y)*(1.-step(.1,vMat.z));
+      float wear=smoothstep(.68,.88,dt2.r)*vMat.y;
+      float closeup=1.-smoothstep(4.,12.,length(vViewPosition));
+      vec2 threads=vec2(vB.y*1260.,(vB.x+vB.z)*1140.);
+      vec2 threadRate=fwidth(threads);
+      float weave=sin(threads.x)*sin(threads.y)*closeup*(1.-smoothstep(1.,3.14,max(threadRate.x,threadRate.y)));
+      diffuseColor.rgb*=.76+.47*dt.r;
+      diffuseColor.rgb*=mix(1.,.85,uWet);
+      diffuseColor.rgb+=vec3(.024,.026,.024)*wear;
+      diffuseColor.rgb*=1.+fabric*(weave*.11-.22*dt2.g);
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.65,.76,.87),skin*dt.g*.48);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMat.x+(dt2.r-.5)*.29-uWet*mix(.18,.075,fabric),.1,1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMat.y;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { float hh=(dt.r*.5+dt.g*.5+dt2.r*.35)*mix(.0075,.0035,smoothstep(.7,.9,vMat.x)); vec3 sp=-vViewPosition; vec3 sx=dFdx(sp),sy=dFdy(sp); vec3 r1=cross(sy,normal),r2=cross(normal,sx); float dd=dot(sx,r1); float hx=dFdx(hh),hy=dFdy(hh); vec3 gr=sign(dd)*(hx*r1+hy*r2); normal=normalize(abs(dd)*normal-gr*clamp(1.6-length(sp)*.06,0.,1.)); }`)
-      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=vColor.rgb*vMat.z*vec3(4.2,2.6,2.6)+uFlash;
+      { float hh=(dt.r*.0025+dt.g*.002+dt2.r*.0012)+fabric*weave*.00013+wear*.0008; vec3 sp=-vViewPosition; vec3 sx=dFdx(sp),sy=dFdy(sp); vec3 r1=cross(sy,normal),r2=cross(normal,sx); float dd=dot(sx,r1); float hx=dFdx(hh),hy=dFdy(hh); vec3 gr=sign(dd)*(hx*r1+hy*r2); normal=normalize(abs(dd)*normal-gr*clamp(1.6-length(sp)*.06,0.,1.)); }`)
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=vColor.rgb*vMat.z*2.8+uFlash;
       if(uGlow>0.) totalEmissiveRadiance+=vec3(1.,.28,.05)*smoothstep(.62,.95,dt.g)*uGlow*vMat.y*(.7+.3*sin(uT*2.+vB.y*4.));
       if(uDis>0.) totalEmissiveRadiance+=vec3(3.,.7,.12)*smoothstep(.12,0.,ds-uDis*1.05);`);
   };
@@ -93,15 +114,15 @@ const KINDS = {
   thrall() {
     const p = { ...BP, sh: .17, neckZ: .02 }, B = makeBones(p), sk = 0x9d978d, m = [.55, 0, 0, 0], o = []; const T = [...torso(.9, .8, sk, m, .97).filter(q => !(q.b === 'chest' && q.at[2] > .04)), ...limbs(p, .82, sk, m, 0x6e3b34)];
     T.forEach(q => { if (/thigh|shin/.test(q.b)) { q.c = 0x26262a; q.m = [.9, 0, 0, 0]; } }); T.push({ b: 'chest', at: [0, .05, -.02], r: [.172, .21, .122], c: 0x23262b, m: [.92, 0, 0, 0], k: .02 }, { b: 'chest', at: [0, .12, .13], r: [.035, .15, .035], sub: 1, k: .02 }); for (const s of ['L', 'R']) T.push({ b: 'arm' + s, at: [0, .01, 0], to: [0, -.24, 0], r: .064, r2: .056, c: 0x23262b, m: [.92, 0, 0, 0], k: .02 });
-    o.push(sculpt(B, T, .021, ribs(1.1, 1.36, .004)), ...vampHead(B, 0xa8a298, { ear: .85, big: 1.25 }), ...fingers(B, 0x7c5a50, .085, m, .03)); o.push(cloth(B, { bone: 'hips', y: .09, rx: .142, rz: .115, len: .3, n: 10, c: 0x23262b, seed: 5, legs: .5, flare: .12, jag: .7 })); return { p, B, g: merge(o), h: 1.78 };
+    o.push(sculpt(B, T, .021, ribs(1.1, 1.36, .004)), ...vampHead(B, 0xa8a298, { ear: .55, big: 1.12, eye: 0xea6336 }), ...fingers(B, 0x7c5a50, .085, m, .03)); o.push(cloth(B, { bone: 'hips', y: .09, rx: .142, rz: .115, len: .3, n: 10, c: 0x23262b, seed: 5, legs: .5, flare: .12, jag: .7 })); return { p, B, g: merge(o), h: 1.78 };
   },
   ripper() {
     const p = { ...BP, sh: .225, ua: .32, fa: .32, neckZ: .05, neck: .23 }, B = makeBones(p), sk = 0x77736c, m = [.5, 0, 0, 0], o = []; const T = [...torso(1.28, 1.25, sk, m, .82), ...limbs(p, 1.38, sk, m, 0x4a2622)]; T.push({ b: 'chest', at: [.1, .15, -.07], r: [.1, .09, .07], c: sk, m, k: .06 }, { b: 'chest', at: [-.1, .15, -.07], r: [.1, .09, .07], c: sk, m, k: .06 }); for (let i = 0; i < 3; i++) for (const x of [1, -1]) T.push({ b: 'spine', at: [x * .036, .13 - i * .055, .092], r: [.032, .024, .02], c: sk, m, k: .015 });
-    o.push(sculpt(B, T, .0205, ribs(1.12, 1.33, .007)), ...vampHead(B, 0x858078, { jaw: 1.25, big: 1.15 }), ...fingers(B, 0x4a2a26, .12, m, .06)); o.push(cloth(B, { y: .05, rx: .19, rz: .16, len: .55, n: 8, c: 0x1b1917, seed: 9 })); return { p, B, g: merge(o), h: 1.9 };
+    o.push(sculpt(B, T, .0205, ribs(1.12, 1.33, .007)), ...vampHead(B, 0x858078, { jaw: 1.4, big: 1.04, eye: 0xf6a64a }), ...fingers(B, 0x4a2a26, .12, m, .06)); o.push(cloth(B, { y: .05, rx: .19, rz: .16, len: .55, n: 8, c: 0x1b1917, seed: 9 })); return { p, B, g: merge(o), h: 1.9 };
   },
   stalker() {
     const p = { ...BP, sh: .19, ua: .34, fa: .36, ul: .44, ll: .43, neckZ: .07, neck: .22 }, B = makeBones(p), sk = 0x57463f, m = [.42, 0, 0, 0], o = []; const T = [...torso(1.02, .95, sk, m, .72), ...limbs(p, .98, sk, m, 0x2e1b18)]; for (let i = 0; i < 7; i++) T.push({ b: i < 3 ? 'spine' : 'chest', at: [0, i < 3 ? .02 + i * .06 : -.02 + (i - 3) * .06, -.1 - (i > 2 ? .015 : 0)], r: [.014, .02, .03], c: 0x33201c, m, k: .015 });
-    o.push(sculpt(B, T, .019, ribs(1.14, 1.4, .009)), ...vampHead(B, 0x6a554c, { jaw: 1.4, ear: 1.3, big: 1.15 }), ...fingers(B, 0x2e1b18, .14, m, .075)); o.push(cloth(B, { y: .04, rx: .14, rz: .12, len: .38, n: 6, c: 0x17120f, seed: 14, jag: .6 })); return { p, B, g: merge(o), h: 1.85 };
+    o.push(sculpt(B, T, .019, ribs(1.14, 1.4, .009)), ...vampHead(B, 0x6a554c, { jaw: 1.25, ear: 1.55, big: 1.06, eye: 0xa4d9e6 }), ...fingers(B, 0x2e1b18, .14, m, .075)); o.push(cloth(B, { y: .04, rx: .14, rz: .12, len: .38, n: 6, c: 0x17120f, seed: 14, jag: .6 })); return { p, B, g: merge(o), h: 1.85 };
   },
   knight: () => armored(false), warlord: () => armored(true),
   husk() { const p = BP, B = makeBones(p), c = 0x0c0d10; return { p, B, g: merge([sculpt(B, [...torso(1, 1, c, [1, 0, 0, 0]), ...limbs(p, 1.1, c, [1, 0, 0, 0]), { b: 'head', at: [0, .08, 0], r: [.08, .11, .09], c, m: [1, 0, 0, 0] }], .06), ...[1, -1].map(x => rigid(B, new THREE.OctahedronGeometry(.02), 'head', { at: [x * .035, .075, .09], c: 0xff1408, m: [.3, 0, 1.4, 0] }))]), h: 1.8 }; }
@@ -124,7 +145,20 @@ function armored(boss) {
 }
 const cache = {};
 export const KIND_NAMES = Object.keys(KINDS);
-export function kind(k) { return cache[k] ||= KINDS[k](); }
+export function kind(k) {
+  if (!cache[k]) {
+    const model = KINDS[k]();
+    const detail = characterDetails(model.B, k);
+    if (detail.length) {
+      const body = model.g;
+      model.g = merge([body, ...detail]);
+      body.dispose();
+      detail.forEach(part => part.dispose());
+    }
+    cache[k] = model;
+  }
+  return cache[k];
+}
 
 /* ---------- weapons ---------- */
 const std = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
@@ -170,7 +204,7 @@ export class Character {
   constructor(k, scale = 1) {
     const K = kind(k); this.kind = k; this.scale = scale; this.K = K; this.h = K.h * scale;
     this.bones = makeBones(K.p); const inv = K.B.map(b => b.matrixWorld.clone().invert()); this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.root.scale.setScalar(scale);
-    this.mat = charMaterial(k === 'warlord' ? 1.2 : 0); this.u = this.mat.userData.u; this.mesh = new THREE.SkinnedMesh(K.g, this.mat); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.body.add(this.bones[0]); this.body.add(this.mesh);
+    this.mat = charMaterial(k === 'warlord' ? 1.2 : 0); this.u = this.mat.userData.u; this.mesh = new THREE.SkinnedMesh(K.g, this.mat); this.mesh.castShadow = true; this.mesh.customDepthMaterial = characterDepth; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.body.add(this.bones[0]); this.body.add(this.mesh);
     this.mesh.bind(new THREE.Skeleton(this.bones, inv), new THREE.Matrix4()); this.b = Object.fromEntries(BN.map((n, i) => [n, this.bones[i]]));
     this.cur = new Float32Array(N); this.tgt = new Float32Array(N); this.ph = Math.random() * 6; this.hy = 0; this.act = null; this.lean = 0; this.fall = 0; this.fallDir = 1; this.t = Math.random() * 10; this.aimW = 0; this.style = k; this.drop = 0;
   }

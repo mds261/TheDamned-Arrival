@@ -97,7 +97,47 @@ export class World {
     for (const [x, z] of [[27, -32], [44, -28], [30, -54], [46, -56], [38, -42], [22, -46]]) this.tree(x, z, R.range(6, 9)); for (const [x, z] of [[-24, 60], [32, 58], [-34, 84], [36, 96], [-28, 112], [26, 118], [52, 70], [-56, 64], [-50, 104], [60, 110]]) this.tree(x, z, R.range(6, 10)); for (let i = 0; i < 7; i++) { B.box('metal', 34 + i * 1.6, 0, -52, .07, 2.6, .07, 0x9aa49a); B.box('metal', 34 + i * 1.6, 0, -47, .07, 2.6, .07, 0x9aa49a); B.box('metal', 34 + i * 1.6, 2.6, -49.5, .07, .07, 5, 0x9aa49a); } this.col(39, -52, 10, .2, 2.6, { thin: 1 }); this.col(39, -47, 10, .2, 2.6, { thin: 1 }); for (let i = 0; i < 9; i++) { const x = R.range(24, 47), z = R.range(-58, -22); B.box('stone', x, -.1, z, .7, R.range(.7, 1.2), .2, 0x8a8a84, R.range(-.3, .3), R.range(-.15, .15)); this.col(x, z, .7, .25, 1); }
     const G = (x0, z0, x1, z1, n, s = 1) => { for (let i = 0; i < n; i++) this.grass.push([R.range(x0, x1), R.range(z0, z1), s * R.range(.6, 1.2)]); }; this.tall = [[22, -40, 34, -22], [36, -38, 49, -20], [22, -60, 33, -48], [-46, 46, -24, 58], [24, 46, 44, 60], [-58, 12, -44, 24], [-45, -56, -36, -48]]; for (const a of this.tall) G(...a, Math.round((a[2] - a[0]) * (a[3] - a[1]) * 7), 1.25); G(-70, 44, -8, 130, 5200, .55); G(8, 44, 70, 130, 5200, .55); G(20, -62, 50, -18, 1800, .5); G(-60, 11, -20, 41, 700, .45);
     this.compound(); this.metro(); this.cathedral(); this.bridge(); this.skyline(); this.corpses(); this.lootSpots();
+    this.quarantineDressing();
     this.grassMesh(); this.tris = B.build(); this.photoProps(); this.fxM = g.fires(this.fx.concat(...[[0, 90], [-30, 70], [30, 70], [-20, -76], [20, -76], [0, 20], [0, -30], [-30, 4], [35, -40], [-34, -44], [-90, 0], [-130, 0], [0, 50], [-40, 26], [40, 20]].map(([x, z]) => [{ p: V(x, .7, z), kind: 'mist', s: 9 }]))); this.nav();
+  }
+  quarantineDressing() {
+    const B = this.B;
+    // These shallow fixtures sit outside the playable lanes.
+    for (const [x, z, facing] of [[-160, -7.25, 0], [-114, -7.25, 0], [-74, 7.25, PI], [-18.9, 72, PI / 2], [18.9, 76, -PI / 2]]) {
+      const nx = Math.sin(facing), nz = Math.cos(facing);
+      const box = (mat, u, y, out, w, h, d, color, tilt = 0) =>
+        B.box(mat, x + nz * u + nx * out, y, z - nx * u + nz * out, w, h, d, color, facing, 0, tilt);
+
+      box('metal', 0, 0, 0, .82, .13, .5, 0x4f544d);
+      box('paint', 0, .13, 0, .63, .81, .34, 0x7b693c);
+      box('metal', 0, .87, .02, .72, .09, .4, 0x5f6054);
+      box('dark', 0, .26, .181, .53, .5, .016, 0x26292a);
+      box('paint', 0, .3, .193, .48, .42, .026, 0x575d51);
+      box('metal', .15, .46, .221, .09, .024, .035, 0x828479);
+      for (const u of [-.14, 0, .14]) {
+        box('paint', u, .715, .212, .12, .049, .01, 0xbd8e42, .39);
+      }
+      box('dark', 0, .96, 0, .14, .05, .14, 0x212523);
+      box('lit', 0, 1.01, 0, .087, .084, .087, new THREE.Color(1.9, .39, .095));
+      this.g.light(V(x + nx * .29, 1.1, z + nz * .29), 0xffa049, 3, 4, .18);
+
+      for (const u of [-.53, .56]) {
+        box('metal', u, .012, .04, .18, .029, .235, 0x373a38);
+        box('paint', u, .04, .04, .062, .46, .073, 0xa65e33, u * .1);
+        box('paint', u, .35, .04, .068, .07, .08, 0xc7b982, u * .1);
+      }
+    }
+
+    // Battery-powered work lights make the checkpoint and staging area readable in the rain.
+    for (const [x, z, facing] of [[-160.5, -6.85, 0], [-3.8, 76.8, 2.34]]) {
+      B.box('dark', x, 0, z, .58, .29, .47, 0x3c433e, facing);
+      B.geo('metal', new THREE.CylinderGeometry(.027, .035, 1.8, 8), x, 1.13, z, { c: 0x72776d });
+      B.box('paint', x, 1.94, z, .52, .29, .17, 0x9d753e, facing);
+      const dx = Math.sin(facing), dz = Math.cos(facing);
+      B.box('lit', x + dx * .09, 1.98, z + dz * .09, .4, .2, .013, new THREE.Color(4, 2.45, 1.35), facing);
+      this.g.light(V(x + dx * .71, 2.06, z + dz * .71), 0xffcf9d, 72, 12, .025);
+      this.col(x, z, .58, .47, .29, { rot: facing });
+    }
   }
   placeModel(name, x, z, ry = 0, s = 1, y = 0) {
     const src = this.models?.[name]; if (!src) return null;
@@ -107,10 +147,10 @@ export class World {
     if (!this.models || !Object.keys(this.models).length) return;
     const R = this.R;
     const crates = [[-154, 5.4, .3, 'wooden_crate_01'], [-148, 6.1, 1.1, 'old_military_crate'], [-141, -6.2, .4, 'wooden_military_crate'], [-109, 6.2, .2, 'wooden_crate_01'], [-86, -6.3, .8, 'old_military_crate'], [-39, 27.4, .5, 'wooden_military_crate'], [-47, 15.2, 1.2, 'old_military_crate'], [-8.8, 18, 1.57, 'wooden_crate_01'], [8.9, -12, 0, 'wooden_crate_01'], [-33, -28, .4, 'wooden_crate_01'], [36, -28, .2, 'wooden_military_crate'], [14, 22.4, 1.2, 'ammo_box']];
-    for (const [x, z, ry, name] of crates) { this.placeModel(name, x, z, ry, name === 'ammo_box' ? 1.15 : 1); this.col(x, z, name === 'ammo_box' ? .55 : .9, name === 'ammo_box' ? .4 : .9, name === 'ammo_box' ? .35 : .85, { rot: ry }); }
-    for (const [x, z, ry] of [[-157, -5.6, .2], [-133, 6.1, 1.4], [-101, -6.2, .6], [-9.1, 8.4, 0], [8.8, 28, .4], [-36, 22, 1.1], [47, 18, .3], [-12, -48, .8], [22, -8.6, 1.5]]) { this.placeModel('barrel_03', x, z, ry); this.col(x, z, .62, .62, .95); }
+    for (const [x, z, ry, name] of crates) { if (!this.placeModel(name, x, z, ry, name === 'ammo_box' ? 1.15 : 1)) continue; this.col(x, z, name === 'ammo_box' ? .55 : .9, name === 'ammo_box' ? .4 : .9, name === 'ammo_box' ? .35 : .85, { rot: ry }); }
+    for (const [x, z, ry] of [[-157, -5.6, .2], [-133, 6.1, 1.4], [-101, -6.2, .6], [-9.1, 8.4, 0], [8.8, 28, .4], [-36, 22, 1.1], [47, 18, .3], [-12, -48, .8], [22, -8.6, 1.5]]) { if (this.placeModel('barrel_03', x, z, ry)) this.col(x, z, .62, .62, .95); }
     for (const [x, z, ry] of [[-8.6, 42, 0], [8.7, 16, PI], [-8.5, -18, 0], [8.6, -42, PI], [-28, 8.6, PI / 2], [26, -8.6, -PI / 2], [-52, -8.5, PI / 2]]) this.placeModel('metal_trash_can', x, z, ry);
-    for (const [x, z, ry] of [[-8.7, 34, 0], [8.8, -8, PI], [-40, 8.5, PI / 2]]) { this.placeModel('fire_hydrant', x, z, ry); this.col(x, z, .4, .4, .9); }
+    for (const [x, z, ry] of [[-8.7, 34, 0], [8.8, -8, PI], [-40, 8.5, PI / 2]]) { if (this.placeModel('fire_hydrant', x, z, ry)) this.col(x, z, .4, .4, .9); }
     for (const [x, z] of [[-152, 2.2], [-118, -2.4], [-90, 3.1], [-6.4, 12], [6.2, -28], [-22, -36], [18, 8], [-44, -22]]) this.placeModel('trashbag', x, z, R() * 6, R.range(.9, 1.15));
     for (const [x, z, ry] of [[-128, -6.4, 1.57], [-82, 6.5, 1.57], [-3.4, -8.2, 0], [3.6, 8.8, 0]]) { this.placeModel('concrete_road_barrier', x, z, ry); }
   }
