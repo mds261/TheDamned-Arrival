@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "esbuild src/main.js --bundle --minify --format=iife --outfile=dist/game.js",
+    "test": "node --test",
     "start": "node serve.mjs",
     "deps": "node get-deps.mjs"
   },

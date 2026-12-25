@@ -111,10 +111,11 @@ const KINDS = {
     o.push(...fingers(B, 0x1d1712, .07)); return { p, B, g: merge(o), h: 1.85 };
   },
   mara: () => ally(0x5a1f1b, 0x2a2624, 0x15100d, true), cole: () => ally(0x5d5f58, 0x2c2a26, 0x2a1d14, false),
-  thrall() {
-    const p = { ...BP, sh: .17, neckZ: .02 }, B = makeBones(p), sk = 0x9d978d, m = [.55, 0, 0, 0], o = []; const T = [...torso(.9, .8, sk, m, .97).filter(q => !(q.b === 'chest' && q.at[2] > .04)), ...limbs(p, .82, sk, m, 0x6e3b34)];
-    T.forEach(q => { if (/thigh|shin/.test(q.b)) { q.c = 0x26262a; q.m = [.9, 0, 0, 0]; } }); T.push({ b: 'chest', at: [0, .05, -.02], r: [.172, .21, .122], c: 0x23262b, m: [.92, 0, 0, 0], k: .02 }, { b: 'chest', at: [0, .12, .13], r: [.035, .15, .035], sub: 1, k: .02 }); for (const s of ['L', 'R']) T.push({ b: 'arm' + s, at: [0, .01, 0], to: [0, -.24, 0], r: .064, r2: .056, c: 0x23262b, m: [.92, 0, 0, 0], k: .02 });
-    o.push(sculpt(B, T, .021, ribs(1.1, 1.36, .004)), ...vampHead(B, 0xa8a298, { ear: .55, big: 1.12, eye: 0xea6336 }), ...fingers(B, 0x7c5a50, .085, m, .03)); o.push(cloth(B, { bone: 'hips', y: .09, rx: .142, rz: .115, len: .3, n: 10, c: 0x23262b, seed: 5, legs: .5, flare: .12, jag: .7 })); return { p, B, g: merge(o), h: 1.78 };
+  screamer() { return KINDS.thrall(true); },
+  thrall(calling = false) {
+    const p = { ...BP, sh: .17, neckZ: .02 }, B = makeBones(p), sk = calling ? 0xcfbbaa : 0x9d978d, m = [.55, 0, 0, 0], o = []; const T = [...torso(.9, .8, sk, m, .97).filter(q => !(q.b === 'chest' && q.at[2] > .04)), ...limbs(p, .9, sk, m, 0x6e3b34, 0x493328)];
+    T.forEach(q => { if (/thigh|shin|foot/.test(q.b)) { q.c = 0x26262a; q.m = [.9, 0, 0, 0]; } }); T.push({ b: 'chest', at: [0, .05, -.02], r: [.172, .21, .122], c: calling ? 0x6f241f : 0x23262b, m: [.92, 0, 0, 0], k: .02 }, { b: 'chest', at: [0, .12, .13], r: [.035, .15, .035], sub: 1, k: .02 }); for (const s of ['L', 'R']) T.push({ b: 'arm' + s, at: [0, .01, 0], to: [0, -.24, 0], r: .064, r2: .056, c: calling ? 0x6f241f : 0x23262b, m: [.92, 0, 0, 0], k: .02 });
+    o.push(sculpt(B, T, .021, ribs(1.1, 1.36, .004)), ...vampHead(B, calling ? 0xd9c5ae : 0xa8a298, { jaw: calling ? 1.65 : 1, ear: .55, big: 1.12, eye: calling ? 0xffdc5f : 0xea6336 }), ...fingers(B, 0x7c5a50, .085, m, .03)); o.push(cloth(B, { bone: 'hips', y: .09, rx: .142, rz: .115, len: .3, n: 10, c: calling ? 0x6f241f : 0x23262b, seed: 5, legs: .5, flare: .12, jag: .7 })); return { p, B, g: merge(o), h: 1.78 };
   },
   ripper() {
     const p = { ...BP, sh: .225, ua: .32, fa: .32, neckZ: .05, neck: .23 }, B = makeBones(p), sk = 0x77736c, m = [.5, 0, 0, 0], o = []; const T = [...torso(1.28, 1.25, sk, m, .82), ...limbs(p, 1.38, sk, m, 0x4a2622)]; T.push({ b: 'chest', at: [.1, .15, -.07], r: [.1, .09, .07], c: sk, m, k: .06 }, { b: 'chest', at: [-.1, .15, -.07], r: [.1, .09, .07], c: sk, m, k: .06 }); for (let i = 0; i < 3; i++) for (const x of [1, -1]) T.push({ b: 'spine', at: [x * .036, .13 - i * .055, .092], r: [.032, .024, .02], c: sk, m, k: .015 });
@@ -132,7 +133,7 @@ function ally(jacket, pants, hair, fem) {
   T.push({ b: 'chest', at: [0, .0, .0], r: [.165 * w, .13, .14], c: 0x242824, m: D, k: .012 }, { b: 'hips', at: [0, .055, 0], r: [.155 * w, .03, .13], c: 0x17120d, m: L, k: .008 }); o.push(sculpt(B, T, .015));
   const h = [{ b: 'head', at: [0, .088, 0], r: [.068, .1, .086], c: sk, k: .02 }, { b: 'head', at: [0, .015, .035], r: [.044, .052, .048], c: fem ? sk : 0x3a291e, k: .03 }, { b: 'head', at: [0, .06, .085], to: [0, .035, .097], r: .008, r2: .012, c: sk, k: .01 }, { b: 'neck', at: [0, -.03, 0], to: [0, .09, .01], r: .05, c: sk }, { b: 'head', at: [.03, .066, .09], r: [.014, .009, .014], sub: 1, k: .01 }, { b: 'head', at: [-.03, .066, .09], r: [.014, .009, .014], sub: 1, k: .01 }]; o.push(sculpt(B, h, .0095));
   o.push(sculpt(B, [{ b: 'head', at: [0, .115, -.022], r: [.079, .098, .095], c: hair, m: [.65, 0, 0, 0], k: .03 }, ...(fem ? [{ b: 'head', at: [0, .06, -.075], to: [0, -.07, -.075], r: .066, r2: .035, c: hair, m: [.65, 0, 0, 0], k: .04 }] : []), { b: 'head', at: [0, .045, .1], r: [.068, .085, .085], sub: 1, k: .02 }], .011, (x, y, z) => .004 * Math.sin(x * 160 + z * 60)));
-  for (const x of [1, -1]) o.push(rigid(B, new THREE.SphereGeometry(.009, 6, 5), 'head', { at: [x * .03, .066, .078], c: 0x1a1210, m: [.1, 0, 0, 0] })); o.push(rigid(B, new THREE.BoxGeometry(.26 * w, .34, .13, 3, 3, 2), 'chest', { at: [0, .03, -.19], c: 0x2b2d26, m: D }), ...fingers(B, 0x1c1815, .07)); return { p, B, g: merge(o), h: 1.75 };
+  for (const x of [1, -1]) o.push(rigid(B, new THREE.SphereGeometry(.009, 6, 5), 'head', { at: [x * .03, .066, .078], c: 0x1a1210, m: [.1, 0, 0, 0] })); o.push(...fingers(B, 0x1c1815, .07)); return { p, B, g: merge(o), h: 1.75 };
 }
 function armored(boss) {
   const p = { ...BP, sh: .235, ua: .3, fa: .29, neck: .24 }, B = makeBones(p), S = [.42, .92, 0, 0], c = boss ? 0x3a322c : 0x3b3c3f, sk = boss ? 0xc4bcae : 0x7b766f, o = []; const lame = (x, y) => -.007 * (((y * 17 + Math.abs(x) * 5) % 1 + 1) % 1);
@@ -175,6 +176,10 @@ export function makeGun(k) {
   if (k === 'shotgun') g.add(cyl(.0135, .0135, .58, M.dark, 0, .035, .44), cyl(.0135, .0135, .5, M.dark, 0, .003, .4), cyl(.024, .024, .17, M.wood, 0, .003, .42), box(.042, .075, .22, M.dark, 0, .02, .07), box(.036, .06, .13, M.wood, 0, -.012, -.09, .35), box(.04, .1, .2, M.wood, 0, -.045, -.23, .2));
   else if (k === 'carbine') g.add(cyl(.011, .011, .4, M.dark, 0, .035, .52), box(.045, .055, .3, M.dark, 0, .03, .22), box(.045, .08, .24, M.dark, 0, .02, 0), box(.028, .16, .05, M.dark, 0, -.09, .09, -.2), box(.03, .1, .04, M.dark, 0, -.05, -.06, .3), box(.036, .09, .2, M.dark, 0, 0, -.22), cyl(.018, .018, .16, M.dark, 0, .085, .06), box(.02, .02, .06, M.red, 0, .0, .4));
   else g.add(box(.028, .036, .19, M.dark, 0, .03, .06), box(.026, .1, .04, M.wood, 0, -.03, -.02, .25));
+  if (k === 'shotgun') {
+    g.add(box(.045,.1,.017,M.tape,0,-.06,-.33,.2),box(.009,.016,.019,M.red,0,.055,.71));
+    for (let i=0;i<5;i++) g.add(cyl(.026,.026,.009,M.tape,0,.003,.356+.032*i));
+  }
   g.userData.muzzle = k === 'shotgun' ? .74 : k === 'carbine' ? .73 : .17; g.userData.fore = k === 'shotgun' ? .4 : k === 'carbine' ? .3 : .0; g.traverse(o => o.castShadow = true); return g;
 }
 
@@ -200,10 +205,29 @@ export const TRACKS = {
 TRACKS.clawL = mirT(TRACKS.clawR); TRACKS.sweepL = mirT(TRACKS.sweep);
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _f = V();
 const N = 18 * 3;
+// One soft contact footprint per actor, shared across rigs and shadow presets.
+let contact;
+function contactShadow() {
+  if (!contact) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    const gradient = ctx.createRadialGradient(32,32,0,32,32,32);
+    gradient.addColorStop(0,'rgba(0,0,0,.82)');
+    gradient.addColorStop(.46,'rgba(0,0,0,.44)');
+    gradient.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0,0,64,64);
+    contact = new THREE.Mesh(new THREE.PlaneGeometry(1.45,1.1).rotateX(-Math.PI/2),
+      new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false}));
+    contact.position.y = .016;
+  }
+  return contact.clone();
+}
 export class Character {
   constructor(k, scale = 1) {
     const K = kind(k); this.kind = k; this.scale = scale; this.K = K; this.h = K.h * scale;
-    this.bones = makeBones(K.p); const inv = K.B.map(b => b.matrixWorld.clone().invert()); this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.root.scale.setScalar(scale);
+    this.bones = makeBones(K.p); const inv = K.B.map(b => b.matrixWorld.clone().invert()); this.root = new THREE.Group(); this.body = new THREE.Group(); this.contact = contactShadow(); this.root.add(this.body,this.contact); this.root.scale.setScalar(scale);
     this.mat = charMaterial(k === 'warlord' ? 1.2 : 0); this.u = this.mat.userData.u; this.mesh = new THREE.SkinnedMesh(K.g, this.mat); this.mesh.castShadow = true; this.mesh.customDepthMaterial = characterDepth; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.body.add(this.bones[0]); this.body.add(this.mesh);
     this.mesh.bind(new THREE.Skeleton(this.bones, inv), new THREE.Matrix4()); this.b = Object.fromEntries(BN.map((n, i) => [n, this.bones[i]]));
     this.cur = new Float32Array(N); this.tgt = new Float32Array(N); this.ph = Math.random() * 6; this.hy = 0; this.act = null; this.lean = 0; this.fall = 0; this.fallDir = 1; this.t = Math.random() * 10; this.aimW = 0; this.style = k; this.drop = 0;
@@ -214,8 +238,9 @@ export class Character {
     const c = this, p = c.K.p; c.t += dt; const sp = s.speed || 0, run = clamp((sp / c.scale - 1.4) / 3.6), go = clamp(sp / (.9 * c.scale)), cr = c.cr = damp(c.cr || 0, s.crouch || 0, 9, dt), aim = s.aim ? 1 : 0; c.aimW = damp(c.aimW, aim, 14, dt);
     const stride = lerp(1.25, 2.7, run) * c.scale; const pp = c.ph; c.ph += sp * dt / stride * Math.PI * 2; c.step = Math.floor(c.ph / Math.PI) !== Math.floor(pp / Math.PI) && go > .3;
     const A = go * lerp(.42, .85, run) * (1 - cr * .25), f = Math.cos(s.rel || 0), sd = Math.sin(s.rel || 0), S = Math.sin(c.ph), C = Math.cos(c.ph), kn = go * lerp(.75, 1.5, run), br = Math.sin(c.t * 1.7) * .025;
+    this.contact.visible = !s.air && this.root.position.y < .12 && !s.dead;
     c.tgt.fill(0); const und = !['hero', 'mara', 'cole'].includes(c.style), st = c.style;
-    const hunch = st === 'thrall' ? .28 : st === 'ripper' ? .42 : st === 'stalker' ? .62 : .04, bend = (st === 'ripper' ? .35 : st === 'stalker' ? .6 : st === 'thrall' ? .15 : .06) + run * .12 + cr * 1.05;
+    const hunch = st === 'screamer' ? .18 : st === 'thrall' ? .28 : st === 'ripper' ? .42 : st === 'stalker' ? .62 : .04, bend = (st === 'ripper' ? .35 : st === 'stalker' ? .6 : st === 'thrall' ? .15 : .06) + run * .12 + cr * 1.05;
     for (const [q, z, SS, CC] of [['L', 1, S, C], ['R', -1, -S, -C]]) { const th = -SS * A * f - bend * (q === 'L' ? 1.08 : .92) - (cr > .5 && go < .1 ? (q === 'L' ? .35 : -.15) : 0); const sh = kn * Math.max(0, CC * (f < -.3 ? -1 : 1)) + bend * 1.75 + (cr > .5 && go < .1 && q === 'R' ? .35 : 0); c.set('thigh' + q, th, 0, SS * A * sd * .8 + z * (.07 + (und ? .06 : .03) + cr * .12)); c.set('shin' + q, sh, 0, 0); c.set('foot' + q, clamp(-(th + sh), -.7, .5) + Math.max(0, -SS) * go * .3, 0, 0); }
     const tw = S * go * lerp(.1, .24, run) * f; c.set('hips', run * .12, -tw * .6, 0); c.set('spine', hunch * .5 + run * .12 * f + cr * .3 + br, tw * .8, 0); c.set('chest', hunch * .5 + run * .08 + cr * .2 + br, tw * .8, 0); c.set('neck', -hunch * .4 - cr * .22, 0, 0); c.set('head', -hunch * .45 - run * .15 - cr * .22, clamp(s.look || 0, -.9, .9), st === 'thrall' ? Math.sin(c.t * .9) * .18 : 0);
     if (und) { const re = s.alert ? 1 : 0; c.set('jaw', .12 + re * .22 + Math.sin(c.t * 5) * .04); const w = st === 'knight' || st === 'warlord' ? .4 : .22; c.set('armL', S * A * .6 - re * (st === 'thrall' ? 1.1 : .55) + Math.sin(c.t * 1.3) * .06, 0, w + (st === 'ripper' ? .3 : 0)); c.set('armR', -S * A * .6 - re * (st === 'thrall' ? .9 : .55) + Math.cos(c.t * 1.1) * .06, 0, -w - (st === 'ripper' ? .3 : 0)); c.set('foreL', -.35 - re * .5 - run * .3, 0, 0); c.set('foreR', -.35 - re * .4 - run * .3, 0, 0); c.set('handL', -.35, 0, 0); c.set('handR', -.35, 0, 0); }

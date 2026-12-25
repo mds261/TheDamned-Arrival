@@ -1,42 +1,162 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Damned - Arrival</title>
-<style>
-:root{--red:#e8261a;--bone:#ddd6c8;--dim:#8d9294;--ink:#07090a;--line:rgba(221,214,200,.22);--f:"Bahnschrift Condensed","Bahnschrift","Arial Narrow","Roboto Condensed",Impact,sans-serif}
-*{box-sizing:border-box;margin:0}html,body{height:100%;background:#000;color:var(--bone);font-family:var(--f);font-stretch:condensed;overflow:hidden;user-select:none}
-#view{position:fixed;inset:0;width:100%;height:100%;display:block}.lay{position:fixed;inset:0;display:none}.lay.on{display:flex}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}button:focus-visible{outline:2px solid var(--red);outline-offset:3px}
-#menu{background:#000;flex-direction:column;justify-content:flex-end;padding:7vh 6vw;z-index:20}#menu .art{position:absolute;inset:0;background:#0a0d0f url("assets_title_key_art_00001_.png") center/cover;animation:push 40s ease-in-out infinite alternate}#menu .art:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25) 30%,rgba(0,0,0,.86))}@keyframes push{to{transform:scale(1.07)}}
-.logo{position:absolute;left:0;right:0;top:9vh;text-align:center;line-height:.86}.logo b{display:inline-block;font-size:clamp(54px,11vw,170px);letter-spacing:.01em;color:#fff;font-weight:700}.logo b:before,.logo b:after{color:var(--red);content:"{";margin-right:.08em}.logo b:after{content:"}";margin:0 0 0 .08em}.logo span{display:block;font-size:clamp(20px,3vw,44px);color:var(--red);letter-spacing:.34em;margin:.5em 0 0 .34em}
-.mb{position:relative;display:flex;gap:4vw;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}.mb nav{display:flex;flex-direction:column;gap:2px}.mb nav button{font-size:clamp(20px,2.3vw,32px);padding:.16em .5em .16em 0;opacity:.82}.mb nav button:hover,.mb nav button:focus-visible{opacity:1;color:#fff;transform:translateX(8px)}.mb nav button[hidden]{display:none}.mb nav button:hover:before{content:"";display:inline-block;width:.18em;height:.8em;background:var(--red);margin-right:.35em}.mb .tag{font-size:clamp(16px,1.6vw,22px);color:var(--red);text-align:right}.mb .tag small{display:block;color:var(--dim);font-size:15px;margin-top:6px}
-#load{z-index:30;background:#000;align-items:center;justify-content:center;flex-direction:column;gap:18px;font-size:20px;color:var(--dim)}#load i{display:block;width:260px;height:3px;background:#222}#load i b{display:block;height:100%;width:0;background:var(--red)}
-.panel{z-index:22;background:rgba(5,7,8,.9);align-items:center;justify-content:center}.box{width:min(1120px,94vw);max-height:92vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#5a5a55 transparent;padding:26px 30px}.box h2{font-size:36px;font-weight:700;color:#fff;margin-bottom:14px}.box h3{font-size:19px;color:var(--red);font-weight:600;margin:0 0 8px}
-.btn{border:1px solid var(--line);padding:8px 16px;font-size:18px;min-height:40px}.btn:hover:not(:disabled){background:var(--red);color:#fff;border-color:var(--red)}.btn:disabled{opacity:.35;cursor:default}
-#bag .cols{display:grid;grid-template-columns:1.05fr 1.2fr 1fr;gap:30px}@media(max-width:900px){#bag .cols{grid-template-columns:1fr}}.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.cell{aspect-ratio:1;border:1px solid var(--line);background:rgba(255,255,255,.03);position:relative;padding:5px;font-size:13px;line-height:1.05;color:var(--dim)}.cell svg{width:46%;display:block;margin:4px auto 3px;fill:var(--bone)}.cell b{position:absolute;right:6px;top:4px;font-size:18px;color:#fff}.cell.full{border-color:rgba(221,214,200,.5)}.rec{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:7px 0;font-size:17px}.rec small{display:block;color:var(--dim);font-size:15px}.rec small em{font-style:normal;color:var(--red)}.sk{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.sk h4{color:var(--dim);font-weight:500;font-size:15px}.sk button{border:1px solid var(--line);padding:7px;font-size:15px;line-height:1.1;min-height:84px;width:100%;margin-bottom:6px}.sk button small{display:block;color:var(--dim);margin-top:4px;font-size:14px}.sk button.own{background:var(--red);border-color:var(--red);color:#fff}.sk button.own small{color:#ffd9d4}.sk button:disabled:not(.own){opacity:.5}
-.keys{columns:2;column-gap:40px;font-size:18px}.keys p{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0;break-inside:avoid;gap:16px}.keys p span{color:var(--dim)}@media(max-width:700px){.keys{columns:1}}label.set{display:flex;justify-content:space-between;align-items:center;font-size:19px;padding:9px 0;border-bottom:1px solid var(--line);gap:20px}input[type=range]{accent-color:var(--red);width:220px}select{font:inherit;background:#111;color:var(--bone);border:1px solid var(--line);padding:6px 10px}
-#hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:5;text-shadow:0 1px 4px #000}#hud.on{display:block}
-#comp{position:absolute;top:20px;left:50%;width:min(560px,46vw);height:48px;transform:translateX(-50%);overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}#comp span{position:absolute;top:2px;transform:translateX(-50%);font-size:17px;color:var(--dim)}#comp span.o{top:25px;color:var(--red);font-size:16px;white-space:nowrap}#comp span.c{color:#fff}#comp:after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--line)}
-#obj{position:absolute;top:22px;left:28px;max-width:25vw}#obj b{display:block;font-size:22px;color:#fff;font-weight:600;line-height:1.1}#obj small{display:block;font-size:17px;color:var(--bone);margin-top:5px;line-height:1.25;white-space:pre-line}
-#clock{position:absolute;top:22px;right:28px;text-align:right;font-size:18px;min-width:170px}#clock b{display:block;font-size:26px;color:#fff;font-variant-numeric:tabular-nums}#clock i{display:block;height:4px;background:rgba(255,255,255,.15);margin-top:5px}#clock i b{height:4px;background:var(--red)}
-#vit{position:absolute;left:28px;bottom:26px;width:250px}#vit .r{display:flex;align-items:center;gap:14px}#vit svg{width:74px;height:74px}#vit .t{font-size:16px;color:var(--dim)}#vit .t b{color:#fff;font-size:20px}#gun{position:absolute;right:28px;bottom:26px;text-align:right}#gun b{font-size:52px;line-height:.9;color:#fff;font-variant-numeric:tabular-nums}#gun span{font-size:24px;color:var(--dim)}#gun small{display:block;font-size:17px;color:var(--bone)}#gun em{font-style:normal;font-size:16px;color:var(--dim)}#gun em b{font-size:19px;color:#fff}
-#x{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}#x i{position:absolute;background:#fff;box-shadow:0 0 3px #000}#x.on{opacity:.9}#x.hit i{background:var(--red)}#pr{position:absolute;left:50%;top:62%;transform:translateX(-50%);text-align:center;font-size:20px;white-space:nowrap}#pr p{margin:4px 0}#pr kbd,.hint kbd{font:inherit;background:var(--bone);color:#111;padding:0 8px;margin-right:8px;text-shadow:none}#pr small{color:var(--dim);font-size:16px;margin-left:8px}#pr .no{color:var(--red)}#pr i{display:block;width:170px;height:4px;background:rgba(255,255,255,.2);margin:6px auto}#pr i b{display:block;height:100%;background:var(--red)}
-#sub{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);max-width:min(760px,60vw);text-align:center;font-size:23px;line-height:1.25}#sub b{color:var(--red);font-weight:600;margin-right:8px}#news{position:absolute;left:0;bottom:24%;background:var(--red);color:#fff;font-size:30px;padding:8px 40px 8px 28px;transform:translateX(-101%);transition:transform .5s cubic-bezier(.2,.8,.2,1);text-shadow:none}#news.on{transform:none}#toast{position:absolute;right:28px;top:38%;text-align:right;font-size:19px}#toast p{animation:tin .25s}#toast .xp{color:var(--red)}@keyframes tin{from{opacity:0;transform:translateX(16px)}}
-#marks{position:absolute;inset:0}.mk{position:absolute;transform:translate(-50%,-50%);font-size:16px;text-align:center;color:#fff;white-space:nowrap}.mk i{display:block;width:11px;height:11px;background:var(--red);transform:rotate(45deg);margin:0 auto 5px}.aw{position:absolute;transform:translate(-50%,-100%);width:26px;height:26px}.bs{position:absolute;left:50%;top:74px;width:min(620px,56vw);transform:translateX(-50%);text-align:center;font-size:22px;display:none}.bs i{display:block;height:8px;background:rgba(255,255,255,.14);margin-top:6px}.bs i b{display:block;height:100%;background:var(--red)}
-.hint{position:absolute;left:28px;top:34%;max-width:300px;background:rgba(5,7,8,.78);border-left:3px solid var(--red);padding:12px 16px;font-size:18px;line-height:1.35;display:none}
-#card{z-index:18;background:#000;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:18px;padding:5vw}#card h1{font-size:clamp(44px,8vw,110px);line-height:.92;color:#fff}#card p{font-size:21px;max-width:680px;line-height:1.4;color:var(--bone);white-space:pre-line}#card .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
-#cine{z-index:25;background:#000;align-items:center;justify-content:center}#cine video{width:100%;height:100%;object-fit:cover}#cine .cap{position:absolute;left:0;right:0;bottom:11%;text-align:center;font-size:clamp(22px,2.6vw,38px);text-shadow:0 2px 10px #000;padding:0 8vw}#cine .skip{position:absolute;right:28px;bottom:22px;color:var(--dim);font-size:17px}
-#note{z-index:16;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}#note div{background:#c9bfa6;color:#1b1713;max-width:480px;padding:36px 40px;font:20px/1.5 Georgia,serif;transform:rotate(-1deg)}#note h4{font:700 24px var(--f);margin-bottom:12px}#note small{display:block;margin-top:18px;font:16px var(--f);color:#5a5040}
-#threat{position:absolute;left:28px;bottom:112px;width:250px;font-size:14px;color:var(--dim)}#threat span{display:flex;justify-content:space-between}#threat b{color:var(--bone)}#threat i{display:block;height:4px;background:rgba(255,255,255,.15);margin-top:5px}#threat i b{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
-#journal .box{max-width:820px}#journal .quest{border:1px solid var(--line);padding:14px;margin-bottom:18px}#journal .quest b{color:#fff;font-size:24px}#journal .quest p{color:var(--bone);margin-top:6px;line-height:1.35;white-space:pre-line}#journal .quest small{display:block;color:var(--dim);margin-top:8px;font-size:16px}#journal .entry{border-left:2px solid var(--red);padding:8px 14px;margin:10px 0;background:rgba(255,255,255,.025)}#journal .entry b{color:var(--red)}#journal .entry small{display:block;color:var(--dim);margin-top:4px;font-size:16px;line-height:1.35}
-@media(prefers-reduced-motion:reduce){#menu .art{animation:none}}
-</style></head><body>
-<canvas id="view"></canvas>
-<div id="hud"><div id="marks"></div><div id="comp"></div><div id="obj"><b></b><small></small></div><div id="clock"></div><div id="threat"><span>THREAT <b id="threatText">CALM</b></span><i><b id="threatFill"></b></i></div><div class="bs" id="boss"><span></span><i><b></b></i></div>
-<div id="vit"><div class="r"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="31" fill="rgba(5,7,8,.55)" stroke="rgba(255,255,255,.14)" stroke-width="7"/><circle id="hpr" cx="37" cy="37" r="31" fill="none" stroke="#e8261a" stroke-width="7" stroke-dasharray="195" transform="rotate(-90 37 37)"/><circle id="str" cx="37" cy="37" r="24" fill="none" stroke="#ddd6c8" stroke-width="3" stroke-dasharray="151" transform="rotate(-90 37 37)"/><text id="lvl" x="37" y="45" text-anchor="middle" fill="#fff" font-size="24"></text></svg><div class="t" id="team"></div></div></div>
-<div id="gun"></div><div id="x"><i></i><i></i><i></i><i></i><i></i></div><div id="pr"></div><div id="toast"></div><div id="sub"></div><div id="news"></div><div class="hint" id="hint"></div></div>
-<div id="menu" class="lay"><div class="art"></div><div class="logo"><b>THE DAMNED</b><span>ARRIVAL</span></div><div class="mb"><nav><button id="mCont" hidden>Continue</button><button id="mNew">New game</button><button id="mHold">Hold the line</button><button id="mKeys">Controls</button><button id="mSet">Settings</button></nav><div class="tag">Build for the night. Fight for the dawn.<small>Keyboard, mouse and headphones recommended. Contains blood and gore.</small></div></div></div>
-<div id="load" class="lay on"><span>Waking the dead</span><i><b></b></i></div>
-<div id="bag" class="lay panel"><div class="box"><div class="cols"><section><h2 id="bagT">Satchel</h2><div class="grid" id="slots"></div><p id="stashL" style="margin-top:12px;color:var(--dim);font-size:16px;line-height:1.35"></p></section><section><h3>Craft</h3><div id="recs"></div><h3 style="margin-top:18px">Workbench</h3><div id="ups"></div></section><section><h3 id="skT">Skills</h3><div class="sk" id="sks"></div></section></div></div></div>
-<div id="journal" class="lay panel"><div class="box"><h2>Field journal</h2><div id="journalBody"></div><p style="margin-top:20px;color:var(--dim);font-size:16px">Press J or Esc to return to the district.</p></div></div>
-<div id="pause" class="lay panel"><div class="box" style="max-width:760px"><h2 id="pT">Paused</h2><div style="display:flex;gap:10px;margin:0 0 18px;flex-wrap:wrap"><button class="btn" id="pRes">Resume</button><button class="btn" id="pCk">Restart from checkpoint</button><button class="btn" id="pQuit">Quit to title</button></div><div id="pBody"></div></div></div>
-<div id="card" class="lay"><h1></h1><p></p><div class="row"></div></div><div id="note" class="lay"><div></div></div>
-<div id="cine" class="lay"><video playsinline preload="none"></video><div class="cap"></div><div class="skip">Press any key to skip</div></div>
-<noscript>This game needs JavaScript.</noscript><script src="game/dist/game.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Damned — Arrival</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23df392f' d='M2 3h28v6H19l-3 22-3-22H2z'/%3E%3C/svg%3E"
+    />
+    <link
+      rel="preload"
+      href="game/assets/fonts/anton-latin-400-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="game/screen.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="hud">
+      <div id="marks"></div>
+      <div id="comp"></div>
+      <div id="obj"></div>
+      <div id="clock"></div>
+      <canvas id="perimeter" width="288" height="256" aria-label="Safehouse perimeter, north up" hidden></canvas>
+      <div id="boss"></div>
+      <div id="vit">
+        <div id="team"></div>
+        <div class="vitals">
+          <div id="lvl"></div>
+          <div class="meters">
+            <div class="health"><span id="hp"></span><span id="state"></span></div>
+            <i><b id="hpr"></b></i><i><b id="str"></b></i>
+          </div>
+        </div>
+        <div id="threat">
+          <span>Threat</span><i><b id="threatFill"></b></i><b id="threatText"></b>
+        </div>
+      </div>
+      <div id="gun"></div>
+      <div id="x"><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="impact"></div>
+      <div id="incoming"></div>
+      <div id="action"></div>
+      <div id="pr"></div>
+      <div id="toast"></div>
+      <div id="sub"></div>
+      <div id="news"></div>
+      <div class="hint" id="hint"></div>
+    </div>
+
+    <main id="menu" class="lay on">
+      <div class="art"></div>
+      <canvas id="weather" aria-hidden="true"></canvas>
+      <div class="menu-content">
+        <h1 class="logo"><strong>The Damned</strong><span>Arrival</span></h1>
+        <nav aria-label="Main menu">
+          <button id="mCont" hidden>Continue</button>
+          <button id="mNew" class="selected">New game</button>
+          <button id="mHold">Hold the line</button>
+          <button id="mKeys">Controls</button>
+          <button id="mSet">Settings</button>
+        </nav>
+        <p id="description">Cross the quarantine bridge and survive the outbreak.</p>
+      </div>
+      <footer>
+        <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span>
+        <button id="sound" aria-label="Mute audio"></button>
+        <button id="screen" aria-label="Enter fullscreen"></button>
+      </footer>
+    </main>
+    <div id="load" class="lay">
+      <div>
+        <span role="status">Entering the district</span><i><b></b></i>
+        <button class="btn" id="retry" hidden>Reload game</button>
+      </div>
+    </div>
+    <div id="bag" class="lay panel">
+      <div class="box">
+        <header>
+          <h2 id="bagT">Satchel</h2>
+          <button class="back">Close <kbd>Tab</kbd></button>
+        </header>
+        <div class="cols">
+          <section>
+            <h3>Inventory</h3>
+            <div class="grid" id="slots"></div>
+            <p id="stashL"></p>
+            <div id="storage"></div>
+          </section>
+          <section>
+            <h3>Craft</h3>
+            <div id="recs"></div>
+            <h3>Workbench</h3>
+            <div id="ups"></div>
+          </section>
+          <section>
+            <h3 id="skT">Skills</h3>
+            <div class="sk" id="sks"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <div id="journal" class="lay panel">
+      <div class="box">
+        <header>
+          <h2>Field journal</h2>
+          <button class="back">Close <kbd>Esc</kbd></button>
+        </header>
+        <div class="journal-layout">
+          <section>
+            <canvas
+              id="map"
+              width="960"
+              height="918"
+              aria-label="District map. Click to mark a destination."
+            ></canvas>
+            <div class="legend">
+              <span>You</span><span>Objective</span><span>Nest</span><span>Waypoint</span>
+            </div>
+          </section>
+          <section>
+            <div id="journalBody"></div>
+            <p id="mapHelp"></p>
+            <button class="btn" id="clearPin">Clear waypoint</button>
+            <h3>Radio log</h3>
+            <div id="events"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <div id="pause" class="lay panel">
+      <div class="box">
+        <header>
+          <h2 id="pT">Paused</h2>
+          <button class="back">Back <kbd>Esc</kbd></button>
+        </header>
+        <div class="row">
+          <button class="btn primary" id="pRes">Resume</button
+          ><button class="btn" id="pCk">Restart from checkpoint</button
+          ><button class="btn" id="pQuit">Quit to title</button>
+        </div>
+        <div id="pBody"></div>
+      </div>
+    </div>
+    <div id="card" class="lay">
+      <h1></h1>
+      <p></p>
+      <div class="row"></div>
+    </div>
+    <div id="note" class="lay"><div></div></div>
+    <div id="cine" class="lay">
+      <video playsinline preload="none"></video>
+      <div class="cap"></div>
+      <div class="skip">Press any key to skip</div>
+    </div>
+    <noscript>This game needs JavaScript and WebGL 2.</noscript>
+    <script src="game/dist/game.js"></script>
+  </body>
+</html>

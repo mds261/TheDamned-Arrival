@@ -1,154 +1,2835 @@
 import * as THREE from 'three';
 import { V, clamp, lerp, damp, dampAng, turnTo, angDiff, rand, pick, dist2, smooth, noise2 } from './util.js';
-import { U, flat } from './gfx.js'; import { Character, makeAxe, makeGun, TRACKS } from './characters.js'; import { Foe, Ally } from './entities.js'; import { UI, cost } from './ui.js';
+import { U, flat } from './gfx.js';
+import { Character, makeAxe, makeGun, TRACKS } from './characters.js';
+import { Foe, Ally } from './entities.js';
+import { UI, cost } from './ui.js';
 import { ITEMS, UPGRADES, LOOT, FORCED, BUILD, SPAWNS, nightWave } from './data.js';
 import { NestField } from './nests.js';
 import { ThreatDirector } from './director.js';
+import { checkpoint, storeCheckpoint, write } from './checkpoints.js';
 import { makeWorld, normalizeWorld } from './state.js';
-const $ = s => document.querySelector(s), _a = V(), _b = V(), _c = V(), _d = V(), PI = Math.PI, C3 = (a) => new THREE.Color(a);
-const fresh = () => ({ world: makeWorld(), mode: 'story', inv: { shells: 6, medkit: 1, cloth: 1 }, stash: {}, sk: {}, up: {}, xp: 0, lvl: 1, pts: 0, nights: 0, night: false, time: 600, home: false, crossed: false, gen: false, mara: false, cole: false, church: false, boss: false, sacs: [], opened: [], dead: [], notes: [], segs: null, slots: null, kills: 0, silent: 0, t: 0, mag: { shotgun: 6, carbine: 0 }, carbine: false, seen: {}, hp: 100 });
-const LIGHT = { dusk: { fog: 0x2c3a40, den: .0118, top: 0x0e1418, hor: 0x3a4c54, gl: .88, fire: 1.48, hemi: 1.12, hc: 0x7e96a2, gc: 0x1a1816, sun: 1.72, sc: 0xa8bcc6, exp: 1.08, env: .78 }, late: { fog: 0x243038, den: .0142, top: 0x0c1216, hor: 0x32444c, gl: .64, fire: 1.28, hemi: 1.08, hc: 0x7490a0, gc: 0x1a1816, sun: 1.18, sc: 0x92a8b6, exp: 1.16, env: .68 }, night: { fog: 0x10181e, den: .0164, top: 0x05080b, hor: 0x142028, gl: .2, fire: 1.55, hemi: .92, hc: 0x64849c, gc: 0x121014, sun: .68, sc: 0x7492b0, exp: 1.38, env: .42 }, dawn: { fog: 0x8d8377, den: .0082, top: 0x4c5358, hor: 0xb5a184, gl: 1.9, fire: .3, hemi: 2.5, hc: 0xd0c4b4, gc: 0x4a4038, sun: 4.4, sc: 0xffd2a0, exp: 1.4, env: 1.25 }, metro: { fog: 0x1a1e1a, den: .018, hemi: .55, hc: 0xa0a490, gc: 0x2c2a24, sun: 0, exp: 1.38, env: .26 }, church: { fog: 0x3e4038, den: .014, hemi: 1.02, hc: 0xb8b098, gc: 0x322c26, sun: 0, exp: 1.34, env: .46 }, shop: { fog: 0x323c44, den: .013, hemi: .82, hc: 0xa0a8a0, gc: 0x2c2a26, sun: .0, exp: 1.34, env: .38 } };
+const $ = (s) => document.querySelector(s),
+  _a = V(),
+  _b = V(),
+  _c = V(),
+  _d = V(),
+  PI = Math.PI,
+  C3 = (a) => new THREE.Color(a);
+const fresh = () => ({
+  world: makeWorld(),
+  mode: 'story',
+  inv: { shells: 6, medkit: 1, cloth: 1 },
+  stash: {},
+  sk: {},
+  up: {},
+  xp: 0,
+  lvl: 1,
+  pts: 0,
+  nights: 0,
+  night: false,
+  time: 600,
+  home: false,
+  crossed: false,
+  gen: false,
+  mara: false,
+  cole: false,
+  church: false,
+  boss: false,
+  sacs: [],
+  opened: [],
+  dead: [],
+  notes: [],
+  segs: null,
+  slots: null,
+  kills: 0,
+  silent: 0,
+  t: 0,
+  mag: { shotgun: 6, carbine: 0 },
+  carbine: false,
+  seen: {},
+  hp: 100
+});
+const LIGHT = {
+  dusk: {
+    fog: 0x586870,
+    den: 0.0168,
+    top: 0x172630,
+    hor: 0x6c7b82,
+    gl: 1.14,
+    fire: 1.83,
+    hemi: 1.52,
+    hc: 0x9bb6c6,
+    gc: 0x45352c,
+    sun: 2.5,
+    sc: 0xffdda9,
+    exp: 1.19,
+    env: 0.93
+  },
+  late: {
+    fog: 0x394b54,
+    den: 0.018,
+    top: 0x0c1216,
+    hor: 0x32444c,
+    gl: 0.64,
+    fire: 1.28,
+    hemi: 1.08,
+    hc: 0x7490a0,
+    gc: 0x1a1816,
+    sun: 1.18,
+    sc: 0x92a8b6,
+    exp: 1.16,
+    env: 0.68
+  },
+  night: {
+    fog: 0x263842,
+    den: 0.019,
+    top: 0x05080b,
+    hor: 0x142028,
+    gl: 0.2,
+    fire: 1.55,
+    hemi: 1.12,
+    hc: 0x749bb9,
+    gc: 0x121014,
+    sun: 0.68,
+    sc: 0x7492b0,
+    exp: 1.38,
+    env: 0.42
+  },
+  dawn: {
+    fog: 0x8d8377,
+    den: 0.0082,
+    top: 0x4c5358,
+    hor: 0xb5a184,
+    gl: 1.9,
+    fire: 0.3,
+    hemi: 2.5,
+    hc: 0xd0c4b4,
+    gc: 0x4a4038,
+    sun: 4.4,
+    sc: 0xffd2a0,
+    exp: 1.4,
+    env: 1.25
+  },
+  metro: { fog: 0x1a1e1a, den: 0.018, hemi: 0.55, hc: 0xa0a490, gc: 0x2c2a24, sun: 0, exp: 1.38, env: 0.26 },
+  church: { fog: 0x3e4038, den: 0.014, hemi: 1.02, hc: 0xb8b098, gc: 0x322c26, sun: 0, exp: 1.34, env: 0.46 },
+  shop: { fog: 0x323c44, den: 0.013, hemi: 0.82, hc: 0xa0a8a0, gc: 0x2c2a26, sun: 0.0, exp: 1.34, env: 0.38 }
+};
 export class Game {
   constructor(gfx, world, audio, opt) {
-    Object.assign(this, { g: gfx, W: world, a: audio, opt, foes: [], allies: [], prompts: [], keys: {}, yaw: PI / 2, pitch: -.05, shake: 0, ts: 1, slow: 0, hitT: 0, senseT: 0, senseC: 0, mode: 'menu', t: 0, picks: [], bombs: [], obj: { t: '' }, holdT: 0, cur: {}, ft: 0, S: fresh() }); this.ui = new UI(this); const s = this.g.scene; world.roofs.forEach((r, i) => i < 4 && gfx.rainU.uZ.value[i].set(...r));
-    const c = new Character('hero'); s.add(c.root); this.P = { c, p: V(-160, 0, 2), v: V(), yaw: PI / 2, hp: 100, max: 100, st: 100, stMax: 100, aim: 0, crouch: 0, spread: 0, mag: this.S.mag, gun: 'shotgun', sp: 0, vy: 0, inv: 0, hurt: (d, e, un) => this.hurtP(d, e, un) }; this.axes = ['L', 'R'].map((x, i) => { const h = makeAxe(), b = makeAxe(); h.position.set(0, -.07, .0); c.b['hand' + x].add(h); b.position.set(i ? -.17 : .17, -.02, -.1); b.rotation.set(1.9, 0, i ? .2 : -.2); c.b.hips.add(b); return { h, b }; }); this.guns = { shotgun: makeGun('shotgun'), carbine: makeGun('carbine') };
+    Object.assign(this, {
+      g: gfx,
+      W: world,
+      a: audio,
+      opt,
+      foes: [],
+      allies: [],
+      prompts: [],
+      keys: {},
+      yaw: PI / 2,
+      pitch: -0.05,
+      shake: 0,
+      ts: 1,
+      slow: 0,
+      hitT: 0,
+      senseT: 0,
+      senseC: 0,
+      mode: 'menu',
+      t: 0,
+      picks: [],
+      bombs: [],
+      obj: { t: '' },
+      holdT: 0,
+      cur: {},
+      ft: 0,
+      S: fresh()
+    });
+    this.ui = new UI(this);
+    const s = this.g.scene;
+    world.roofs.forEach((r, i) => i < 4 && gfx.rainU.uZ.value[i].set(...r));
+    const c = new Character('hero');
+    s.add(c.root);
+    this.P = {
+      c,
+      p: V(-160, 0, 2),
+      v: V(),
+      yaw: PI / 2,
+      hp: 100,
+      max: 100,
+      st: 100,
+      stMax: 100,
+      aim: 0,
+      crouch: 0,
+      spread: 0,
+      mag: this.S.mag,
+      gun: 'shotgun',
+      sp: 0,
+      vy: 0,
+      inv: 0,
+      hurt: (d, e, un) => this.hurtP(d, e, un)
+    };
+    this.axes = ['L', 'R'].map((x, i) => {
+      const h = makeAxe(),
+        b = makeAxe();
+      h.position.set(0, -0.07, 0.0);
+      c.b['hand' + x].add(h);
+      b.position.set(i ? -0.17 : 0.17, -0.02, -0.1);
+      b.rotation.set(1.9, 0, i ? 0.2 : -0.2);
+      c.b.hips.add(b);
+      return { h, b };
+    });
+    this.guns = { shotgun: makeGun('shotgun'), carbine: makeGun('carbine') };
     this.allies = [new Ally(this, 'mara', 128.5, -3), new Ally(this, 'cole', -45.6, -24)];
     this.nests = new NestField(gfx, world);
     this.director = new ThreatDirector(this);
-    this.input(); this.slotMeshes(); this.sentT = 0; this.beam = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: C3(0x8a4cff).multiplyScalar(3), transparent: true, opacity: 0, blending: 2, depthWrite: false })); this.beam.visible = false; s.add(this.beam); this.purL = gfx.light(V(), 0x8a4cff, 160, 24, 0); this.purL.on = false; this.muz = new THREE.Mesh(new THREE.OctahedronGeometry(.07, 1), new THREE.MeshBasicMaterial({ color: C3(0xffb050).multiplyScalar(1.6), transparent: true, blending: 2 })); this.muz.visible = false; s.add(this.muz); this.applyLight(1);
+    this.input();
+    this.slotMeshes();
+    this.sentT = 0;
+    this.beam = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 20, 14),
+      new THREE.MeshBasicMaterial({
+        color: C3(0x8a4cff).multiplyScalar(3),
+        transparent: true,
+        opacity: 0,
+        blending: 2,
+        depthWrite: false
+      })
+    );
+    this.beam.visible = false;
+    s.add(this.beam);
+    this.purL = gfx.light(V(), 0x8a4cff, 160, 24, 0);
+    this.purL.on = false;
+    this.muz = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.07, 1),
+      new THREE.MeshBasicMaterial({ color: C3(0xffb050).multiplyScalar(1.6), transparent: true, blending: 2 })
+    );
+    this.muz.visible = false;
+    s.add(this.muz);
+    this.applyLight(1);
   }
   /* ---------- input ---------- */
   input() {
-    const K = this.keys, cv = this.g.r.domElement; addEventListener('keydown', e => { if (e.repeat) { if (e.code === 'Tab') e.preventDefault(); return; } K[e.code] = 1; if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code) || (e.ctrlKey && this.mode === 'play')) e.preventDefault(); this.key(e.code); }); addEventListener('keyup', e => { K[e.code] = 0; }); addEventListener('blur', () => { for (const k in K) K[k] = 0; this.md = this.rd = 0; });
-    addEventListener('mousemove', e => { if (this.mode !== 'play' || !(document.pointerLockElement || this.drag)) return; const s = .0021 * this.opt.sens * (this.P.aim > .5 ? .6 : 1); this.yaw -= clamp(e.movementX, -160, 160) * s; this.pitch = clamp(this.pitch - clamp(e.movementY, -160, 160) * s * (this.opt.inv ? -1 : 1), -1.15, 1.0); });
-    cv.addEventListener('mousedown', e => { if (this.mode !== 'play') return; if (!document.pointerLockElement && !this.drag) { this.lock(); return; } if (e.button === 0) { this.md = 1; this.mdT = 0; if (this.P.aim > .5) this.fire(); } if (e.button === 2) this.rd = 1; }); addEventListener('mouseup', e => { if (e.button === 0) { if (this.md && this.mode === 'play' && this.P.aim < .5 && this.mdT < .32) this.swing('light'); this.md = 0; } if (e.button === 2) this.rd = 0; }); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('wheel', e => { if (this.mode === 'play' && this.S.carbine && Math.abs(e.deltaY) > 5) this.swap(this.P.gun === 'shotgun' ? 'carbine' : 'shotgun'); });
-    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.mode === 'play' && !this.drag && !this.noPause) this.pause(); });
+    const canvas = this.g.r.domElement;
+    addEventListener('keydown', (event) => {
+      if (this.mode === 'menu' || this.mode === 'cine' || this.mode === 'dead' || this.mode === 'end') return;
+      if (
+        this.mode === 'play' &&
+        ['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)
+      )
+        event.preventDefault();
+      if (event.repeat) return;
+      if (this.mode === 'bag' && event.code === 'Tab') event.preventDefault();
+      if (this.mode === 'play') this.keys[event.code] = 1;
+      this.key(event.code);
+    });
+    addEventListener('keyup', (event) => {
+      this.keys[event.code] = 0;
+    });
+    addEventListener('blur', () => {
+      if (this.mode === 'play' && !this.P.dead) this.pause();
+    });
+    addEventListener('mousemove', (event) => {
+      if (this.mode !== 'play' || !(document.pointerLockElement || this.drag)) return;
+      const speed = 0.0021 * this.opt.sens * (this.P.aim > 0.5 ? 0.6 : 1);
+      this.yaw -= clamp(event.movementX, -160, 160) * speed;
+      this.pitch = clamp(
+        this.pitch - clamp(event.movementY, -160, 160) * speed * (this.opt.inv ? -1 : 1),
+        -1.15,
+        1
+      );
+    });
+    canvas.addEventListener('mousedown', (event) => {
+      if (this.mode !== 'play' || this.P.dead) return;
+      if (!document.pointerLockElement) this.lock();
+      if (event.button === 2) this.rd = true;
+      if (event.button !== 0) return;
+      this.md = true;
+      this.mdT = 0;
+      this.aimClick = this.rd || this.P.aim > 0.5;
+      if (this.aimClick) this.shotBuffer = 0.2;
+    });
+    addEventListener('mouseup', (event) => {
+      if (event.button === 0) {
+        if (this.md && this.mode === 'play' && !this.aimClick && this.mdT < 0.32) this.swing('light');
+        this.md = false;
+      }
+      if (event.button === 2) this.rd = false;
+    });
+    addEventListener('contextmenu', (event) => event.preventDefault());
+    addEventListener('wheel', (event) => {
+      if (this.mode === 'play' && this.S.carbine && Math.abs(event.deltaY) > 5)
+        this.swap(this.P.gun === 'shotgun' ? 'carbine' : 'shotgun');
+    });
+    document.addEventListener('pointerlockerror', () => {
+      this.drag = !document.pointerLockElement;
+    });
+    document.addEventListener('pointerlockchange', () => {
+      if (document.pointerLockElement && this.mode !== 'play') document.exitPointerLock();
+      else if (document.pointerLockElement) this.drag = false;
+      else if (this.mode === 'play' && !this.P.dead && !this.drag) this.pause();
+    });
   }
-  lock() { const cv = this.g.r.domElement; try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { if (this.lockFail = (this.lockFail || 0) + 1, this.lockFail > 2) this.drag = true; }); } catch { this.drag = true; } }
+  async lock() {
+    if (document.pointerLockElement || this.mode !== 'play') return;
+    try {
+      await this.g.r.domElement.requestPointerLock();
+    } catch {
+      this.drag = true;
+    }
+  }
+  clearInput() {
+    this.keys = {};
+    this.md = this.rd = this.aimClick = false;
+    this.shotBuffer = this.holdT = 0;
+    this.holdI = this.use = this.fin = null;
+    this.P.next = null;
+  }
   key(k) {
-    const P = this.P, S = this.S; if (this.mode === 'note') { this.ui.show('#note', false); this.play(); return; } if (this.mode === 'bag') { if (k === 'Tab' || k === 'Escape' || k === 'KeyI') { this.ui.show('#bag', false); this.play(); } return; } if (this.mode === 'pause') { if (k === 'Escape') $('#pRes').click(); return; } if (this.mode === 'journal') { if (k === 'KeyJ' || k === 'Escape') { this.ui.show('#journal', false); this.play(); } return; } if (this.mode !== 'play' || P.dead) return;
-    if (k === 'KeyJ') { this.mode = 'journal'; this.free(); this.ui.journal(); this.ui.show('#journal'); return; }
-    if (k === 'Escape' || k === 'KeyP') { this.pause(); return; } if (k === 'Tab' || k === 'KeyI') { this.mode = 'bag'; this.free(); this.ui.bag(); this.ui.show('#bag'); return; } if (k === 'KeyC') P.wantC = !P.wantC; if (k === 'KeyT') { P.torch = !P.torch; this.a.play('ui'); } if (k === 'KeyR') this.reload(); if (k === 'Digit1') this.swap('shotgun'); if (k === 'Digit2') this.swap('carbine'); if (k === 'KeyH') this.heal(); if (k === 'KeyG') this.throwP(); if (k === 'KeyX') this.sense(); if (k === 'Space') this.dodge(); if (k === 'KeyQ') this.parry(); if (k === 'KeyV') this.swing('heavy'); if (k === 'KeyF' && this.fin) this.fin(); if (k === 'KeyE' && this.use) this.use(); if (k === 'KeyZ') { const on = this.allies.filter(a => a.on); if (on.length) { const h = !on[0].holdP; on.forEach(a => a.holdP = h ? a.p.clone() : null); this.ui.toast(h ? 'Allies: hold here' : 'Allies: follow'); this.a.play('ui'); } }
+    const P = this.P,
+      S = this.S;
+    if (this.mode === 'note') {
+      this.ui.show('#note', false);
+      this.play();
+      return;
+    }
+    if (this.mode === 'bag') {
+      if (k === 'Tab' || k === 'Escape' || k === 'KeyI') {
+        this.ui.show('#bag', false);
+        this.play();
+      }
+      return;
+    }
+    if (this.mode === 'pause') {
+      if (k === 'Escape' || k === 'KeyP') $('#pRes').click();
+      return;
+    }
+    if (this.mode === 'journal') {
+      if (k === 'KeyJ' || k === 'KeyM' || k === 'Escape') {
+        this.ui.show('#journal', false);
+        this.play();
+      }
+      return;
+    }
+    if (this.mode !== 'play' || P.dead) return;
+    if (k === 'KeyJ' || k === 'KeyM') {
+      this.mode = 'journal';
+      this.free();
+      this.ui.journal();
+      this.ui.show('#journal');
+      $('#journal .box').scrollTop = 0;
+      return;
+    }
+    if (k === 'Escape' || k === 'KeyP') {
+      this.pause();
+      return;
+    }
+    if (k === 'Tab' || k === 'KeyI') {
+      this.mode = 'bag';
+      this.free();
+      this.ui.bag();
+      this.ui.show('#bag');
+      $('#bag .box').scrollTop = 0;
+      return;
+    }
+    if (k === 'KeyC') P.wantC = !P.wantC;
+    if (k === 'KeyT') {
+      P.torch = !P.torch;
+      this.a.play('ui');
+    }
+    if (k === 'KeyR') this.reload();
+    if (k === 'Digit1') this.swap('shotgun');
+    if (k === 'Digit2') this.swap('carbine');
+    if (k === 'KeyH') this.heal();
+    if (k === 'KeyG') this.throwP();
+    if (k === 'KeyX') this.sense();
+    if (k === 'Space') this.dodge();
+    if (k === 'KeyQ') this.parry();
+    if (k === 'KeyV') this.swing('heavy');
+    if (k === 'KeyF' && this.fin) this.fin();
+    if (k === 'KeyE' && this.use) this.use();
+    if (k === 'KeyZ') {
+      const on = this.allies.filter((a) => a.on);
+      if (on.length) {
+        const h = !on[0].holdP;
+        on.forEach((a) => (a.holdP = h ? a.p.clone() : null));
+        this.ui.toast(h ? 'Allies: hold here' : 'Allies: follow');
+        this.a.play('ui');
+      }
+    }
   }
-  free() { this.noPause = true; document.exitPointerLock?.(); setTimeout(() => this.noPause = false, 250); this.md = this.rd = 0; }
-  play() { this.mode = 'play'; this.ui.show('#journal', false); this.ui.show('#hud'); this.lock(); } pause() { this.mode = 'pause'; this.free(); $('#pT').textContent = 'Paused'; $('#pBody').innerHTML = this.ui.settings() + '<h3 style="margin-top:20px">Controls</h3>' + this.ui.keys(); this.ui.bindSettings(); this.ui.show('#pause'); }
+  free() {
+    this.clearInput();
+    if (document.pointerLockElement) document.exitPointerLock?.();
+  }
+  play() {
+    this.mode = 'play';
+    this.ui.show('#journal', false);
+    this.ui.show('#hud');
+    this.lock();
+  }
+  pause() {
+    this.mode = 'pause';
+    this.free();
+    $('#pause .row').hidden = false;
+    $('#pause .box').scrollTop = 0;
+    $('#pT').textContent = 'Paused';
+    $('#pBody').innerHTML = this.ui.settings() + '<h3 style="margin-top:20px">Controls</h3>' + this.ui.keys();
+    this.ui.bindSettings();
+    this.ui.show('#pause');
+    $('#pRes').focus();
+  }
   /* ---------- items ---------- */
-  cap() { return this.S.up.bag ? 14 : 10; } used(inv = this.S.inv) { let n = 0; for (const k in inv) n += Math.ceil((inv[k] || 0) / ITEMS[k][1]); return n; } count(k) { return this.S.inv[k] || 0; } atHome() { const p = this.P.p; return Math.abs(p.x) < 29 && p.z > 54 && p.z < 100; } nearBench() { return dist2(this.P.p, this.W.bench) < 2.6; } have(k) { return this.count(k) + (this.atHome() ? this.S.stash[k] || 0 : 0); } can(c) { return Object.entries(c).every(([k, n]) => this.have(k) >= n); } room(k) { const st = ITEMS[k][1], h = this.count(k), fr = this.cap() - this.used(); return (st - h % st) % st + fr * st; }
-  give(k, n, q) { const r = Math.min(n, this.room(k)); if (r > 0) { this.S.inv[k] = this.count(k) + r; if (!q) this.ui.toast(`+${r} ${ITEMS[k][0]}`); } return n - r; } pay(c) { for (const k in c) { let n = c[k]; if (this.atHome()) { const s = Math.min(n, this.S.stash[k] || 0); this.S.stash[k] = (this.S.stash[k] || 0) - s; n -= s; } this.S.inv[k] = this.count(k) - n; } }
-  craft(k, n, c) { this.pay(c); const l = this.give(k, n, 1); if (l > 0) this.S.stash[k] = (this.S.stash[k] || 0) + l; this.a.play('craft'); } recalc() { const P = this.P; P.stMax = this.S.sk.lungs ? 140 : 100; P.max = 100 + (this.S.lvl - 1) * 4; } need() { return Math.round(90 * Math.pow(this.S.lvl, 1.28)); }
-  xp(n, w) { const S = this.S; S.xp += n; this.ui.toast(`+${n} XP${w ? ' ' + w : ''}`, 'xp'); while (S.xp >= this.need()) { S.xp -= this.need(); S.lvl++; S.pts++; this.recalc(); this.P.hp = Math.min(this.P.max, this.P.hp + 20); this.a.play('level'); this.ui.toast('Level ' + S.lvl + '. Press Tab to spend a skill point', 'xp'); } }
+  cap() {
+    return this.S.up.bag ? 14 : 10;
+  }
+  used(inv = this.S.inv) {
+    let n = 0;
+    for (const k in inv) n += Math.ceil((inv[k] || 0) / ITEMS[k][1]);
+    return n;
+  }
+  count(k) {
+    return this.S.inv[k] || 0;
+  }
+  atHome() {
+    const p = this.P.p;
+    return Math.abs(p.x) < 29 && p.z > 54 && p.z < 100;
+  }
+  nearBench() {
+    return dist2(this.P.p, this.W.bench) < 2.6;
+  }
+  have(k) {
+    return this.count(k) + (this.atHome() ? this.S.stash[k] || 0 : 0);
+  }
+  can(c) {
+    return Object.entries(c).every(([k, n]) => this.have(k) >= n);
+  }
+  room(k) {
+    const st = ITEMS[k][1],
+      h = this.count(k),
+      fr = this.cap() - this.used();
+    return ((st - (h % st)) % st) + fr * st;
+  }
+  give(k, n, q) {
+    const r = Math.min(n, this.room(k));
+    if (r > 0) {
+      this.S.inv[k] = this.count(k) + r;
+      if (!q) this.ui.toast(`+${r} ${ITEMS[k][0]}`);
+    }
+    return n - r;
+  }
+  pay(c) {
+    for (const k in c) {
+      let n = c[k];
+      if (this.atHome()) {
+        const s = Math.min(n, this.S.stash[k] || 0);
+        this.S.stash[k] = (this.S.stash[k] || 0) - s;
+        n -= s;
+      }
+      this.S.inv[k] = this.count(k) - n;
+    }
+  }
+  canCraft(k, n, c) {
+    if (!this.can(c)) return false;
+    if (this.atHome()) return true;
+    const inv = { ...this.S.inv };
+    for (const [item, amount] of Object.entries(c)) inv[item] -= amount;
+    inv[k] = (inv[k] || 0) + n;
+    return this.used(inv) <= this.cap();
+  }
+  craft(k, n, c) {
+    if (!this.canCraft(k, n, c)) return;
+    this.pay(c);
+    const l = this.give(k, n, 1);
+    if (l > 0) this.S.stash[k] = (this.S.stash[k] || 0) + l;
+    this.a.play('craft');
+  }
+  recalc() {
+    const P = this.P;
+    P.stMax = this.S.sk.lungs ? 140 : 100;
+    P.max = 100 + (this.S.lvl - 1) * 4;
+  }
+  need() {
+    return Math.round(90 * Math.pow(this.S.lvl, 1.28));
+  }
+  xp(n, w) {
+    const S = this.S;
+    S.xp += n;
+    this.ui.toast(`+${n} XP${w ? ' ' + w : ''}`, 'xp');
+    while (S.xp >= this.need()) {
+      S.xp -= this.need();
+      S.lvl++;
+      S.pts++;
+      this.recalc();
+      this.P.hp = Math.min(this.P.max, this.P.hp + 20);
+      this.a.play('level');
+      this.ui.toast('Level ' + S.lvl + '. Press Tab to spend a skill point', 'xp');
+    }
+  }
   /* ---------- player ---------- */
-  busy() { const P = this.P; return P.roll > 0 || P.tw || P.ex || P.dead || P.useT > 0; } axeDmg() { const S = this.S; return (1 + (S.up.axe1 ? .25 : 0) + (S.up.axe2 ? .25 : 0)) * (S.sk.edge ? 1.2 : 1) * (1 + (S.lvl - 1) * .03); } gunDmg() { return (this.S.sk.steady ? 1.2 : 1) * (1 + (this.S.lvl - 1) * .025); }
-  noise(r, p = this.P.p) { r *= this.S.sk.soft ? .5 : 1; this.director?.noise(r); for (const e of this.foes) e.hear(p, r); }
-  swing(k) { const P = this.P; if (this.busy() || P.aim > .5) return; const A = P.c.act; if (A && P.sw) { if (A.t > A.tr.hit[0] + .04) P.next = k; return; } if (P.st < (k === 'heavy' ? 22 : 7)) return; P.st -= k === 'heavy' ? 24 : 9; P.stD = .6; if (P.reT > 0) P.reT = 0; const n = k === 'heavy' ? 'heavy' : ['slash1', 'slash2', 'slash3'][P.combo = P.comboT > 0 ? ((P.combo || 0) + 1) % 3 : 0]; P.comboT = 1; P.c.play(n, { speed: k === 'heavy' ? (this.S.up.axe2 ? 1.15 : 1) : 1.12 }); P.sw = { n, hit: false, k }; let b = null, bs = 4.6; const mv = this.wish(_a) ? Math.atan2(_a.x, _a.z) : this.yaw; for (const e of this.foes) { if (e.dead || !e.vis) continue; const d = dist2(P.p, e.p) - e.r; if (d > 3.6 || Math.abs(e.p.y - P.p.y) > 2) continue; const an = Math.abs(angDiff(mv, Math.atan2(e.p.x - P.p.x, e.p.z - P.p.z))); const s = d + an * 1.3; if (an < 1.7 && s < bs) { bs = s; b = e; } } P.lock = b; P.face = b ? null : mv; this.a.play('swing', P.p); this.noise(4.5); }
-  swingHit() { const P = this.P, k = P.sw.k, R = k === 'heavy' ? 2.45 : 2.05; let n = 0; for (const e of this.foes) { if (e.dead || e.air) continue; const d = dist2(P.p, e.p) - e.r; if (d > R || Math.abs(e.p.y - P.p.y) > 1.8) continue; const an = Math.abs(angDiff(P.yaw, Math.atan2(e.p.x - P.p.x, e.p.z - P.p.z))); if (an > (P.sw.n === 'slash3' ? 1.5 : 1.1)) continue; const dir = V(e.p.x - P.p.x, 0, e.p.z - P.p.z).normalize(), D = (k === 'heavy' ? 62 : P.sw.n === 'slash3' ? 38 : 27) * this.axeDmg(); e.hurt(D, { type: k === 'heavy' ? 'heavy' : 'axe', dir, poise: k === 'heavy' ? 58 * (this.S.up.axe2 ? 1.4 : 1) : 17, big: k === 'heavy' }); n++; } for (const nest of this.nests?.list || []) if (nest.active && !nest.dead && Math.hypot(nest.x - P.p.x, nest.z - P.p.z) < 2.8) { this.nests.hurt(nest, k === 'heavy' ? 55 : 24, this); n++; } for (const s of this.W.sacs) if (!s.dead && Math.hypot(s.x - P.p.x, s.z - P.p.z) < 2.4) { this.hitSac(s, k === 'heavy' ? 9 : 4); n++; } if (n) { this.stop = k === 'heavy' ? .085 : .05; this.shake = Math.max(this.shake, k === 'heavy' ? .28 : .14); } }
-  dodge() { const P = this.P; if (this.busy()) return; const f = this.wish(_a) ? Math.atan2(_a.x, _a.z) : this.yaw; const fx = Math.sin(f), fz = Math.cos(f); let top = 0; for (const c of this.W.near(P.p.x + fx * .8, P.p.z + fz * .8)) { if (!c.on || c.thin) continue; const [lx, lz] = this.W.loc(c, P.p.x + fx * .8, P.p.z + fz * .8); if (Math.abs(lx) < c.hw + .15 && Math.abs(lz) < c.hd + .15 && c.y1 > P.p.y + .4 && c.y0 < P.p.y + 1.2) top = Math.max(top, c.y1); } if (top && top - P.p.y < 1.75) { const to = V(P.p.x + fx * 1.35, top + .02, P.p.z + fz * 1.35), q = to.clone(); this.W.resolve(q, .3, .1); if (q.distanceTo(to) < .5) { P.tw = { a: P.p.clone(), b: to, t: 0, d: .42 + (top - P.p.y) * .16, up: 1 }; P.yaw = f; P.sw = null; P.c.act = null; return; } } if (P.st < 16) return; P.st -= 19; P.stD = .7; P.roll = .001; P.rollY = f; P.yaw = f; P.sw = null; P.c.act = null; P.reT = 0; this.a.play('swing', P.p); this.noise(5); }
-  parry() { const P = this.P; if (this.busy() || P.aim > .5 || P.parT > -.25) return; P.parT = .3; P.sw = null; P.c.play('parry'); }
-  hurtP(d, e, un) { const P = this.P; if (P.dead || P.ex || this.god) return; if (P.tw && P.tw.kill) return; if (P.roll > 0 && P.roll < .75) { if (e && !P.pd) { P.pd = 1; this.slow = .32; P.st = Math.min(P.stMax, P.st + 14); this.ui.toast('Perfect dodge'); } return; } if (P.parT > 0 && e && !un && e.k !== 'warlord') { this.a.play('clang', P.p); this.g.sparks(_c.copy(P.p).setY(P.p.y + 1.3).add(V(Math.sin(P.yaw) * .6, 0, Math.cos(P.yaw) * .6)), 24); e.poise = 0; e.hurt(4, { type: 'parry', poise: 999 }); this.slow = .35; this.shake = .2; P.parT = 0; this.xp(4, 'parry'); return; } d *= this.S.up.coat ? .8 : 1; P.hp -= d; P.hurtT = 1; this.shake = Math.max(this.shake, .3); this.a.play('hurt'); this.g.blood(P.c.world('chest'), null, 10); if (!P.sw && !P.useT) P.c.play('hit'); if (e) { _a.subVectors(P.p, e.p).setY(0).normalize(); P.v.addScaledVector(_a, un ? 7 : 3); } if (P.useT > 0 && d > 12) { P.useT = 0; P.c.act = null; } if (P.hp <= 0) this.die('You fell in the dark.'); }
-  die(why) { const P = this.P; if (P.dead) return; P.dead = true; P.hp = 0; P.fallT = 0; this.slow = .8; this.a.play('hurt'); this.why = why; }
-  heal() { const P = this.P; if (this.busy() || P.sw || !this.count('medkit') || P.hp >= P.max - 1) return; P.useT = 1.15; P.useF = () => { this.S.inv.medkit--; P.hp = Math.min(P.max, P.hp + 55); this.a.play('heal'); }; P.c.play('use'); this.a.play('loot'); }
-  throwP() { const P = this.P; if (this.busy() || P.sw || !this.count('purge')) return; this.S.inv.purge--; P.c.play('throwIt'); P.thT = .3; P.face = this.yaw; }
-  burnNest(n) { if (!n.active || n.dead || !this.count('purge')) return; this.S.inv.purge--; this.purge(V(n.x, 1, n.z)); }
-  swap(k) { const P = this.P; if (k === P.gun || (k === 'carbine' && !this.S.carbine)) return; P.gun = k; P.reT = 0; this.a.play('reload'); } reload() { const P = this.P, sg = P.gun === 'shotgun', mx = sg ? 6 : 20, am = sg ? 'shells' : 'rounds'; if (P.reT > 0 || P.mag[P.gun] >= mx || !this.count(am) || this.busy()) return; P.reT = (sg ? .42 : 1.4) * (this.S.sk.quick ? .6 : 1); }
-  sense() { if (this.senseC > 0) return; this.senseT = 5; this.senseC = 9; this.a.play('sense'); }
-  aimRay(o, d) { this.g.cam.getWorldPosition(o); this.g.cam.getWorldDirection(d); }
-  holdGun(B, pitch, low = 0) { const c = B.c, g = B.gun; if (!g) return; c.root.updateMatrixWorld(true); const y = B.yaw - low * .7, kick = B.kick = damp(B.kick || 0, 0, 14, 1 / 60); const S = c.world('armR', _a), f = V(Math.sin(y) * Math.cos(pitch), Math.sin(pitch), Math.cos(y) * Math.cos(pitch)); g.position.copy(S).addScaledVector(f, .36 - kick * .08); g.position.y += low ? -.22 : .015; const r = V(-Math.cos(B.yaw), 0, Math.sin(B.yaw)); g.position.addScaledVector(r, -.07 - low * .12); g.rotation.set(-pitch - kick * .12, y, 0, 'YXZ'); g.updateMatrixWorld(true); const pole = V(r.x * .5, -1, r.z * .5), R = V(0, -.05, -.03).applyMatrix4(g.matrixWorld), L = V(0, -.04, g.userData.fore).applyMatrix4(g.matrixWorld); c.ik('R', R, pole); c.ik('L', L, V(-r.x * .4, -1, -r.z * .4)); }
-  muzzle(gun, dir) { gun.updateMatrixWorld(true); const m = V(0, .035, gun.userData.muzzle).applyMatrix4(gun.matrixWorld); this.muz.position.copy(m); this.muz.visible = true; this.muz.scale.setScalar(rand(.7, 1.3)); this.muT = .045; this.g.flash.position.copy(m); this.g.flash.intensity = 26; this.g.puff(m, 6, { c: [.16, .15, .14], a: .3, dir, sp: 2, s: .08, life: .6, g: -1, grow: .8 }); this.g.puff(m, 5, { c: [2.4, 1.1, .3], a: 0, dir, sp: 7, s: .009, life: .1, g: 0, sprd: .4 }); return m; }
+  busy() {
+    const P = this.P;
+    return P.roll > 0 || P.tw || P.ex || P.dead || P.useT > 0 || P.thT > 0;
+  }
+  axeDmg() {
+    const S = this.S;
+    return (
+      (1 + (S.up.axe1 ? 0.25 : 0) + (S.up.axe2 ? 0.25 : 0)) * (S.sk.edge ? 1.2 : 1) * (1 + (S.lvl - 1) * 0.03)
+    );
+  }
+  gunDmg() {
+    return (this.S.sk.steady ? 1.2 : 1) * (1 + (this.S.lvl - 1) * 0.025);
+  }
+  noise(r, p = this.P.p) {
+    r *= p === this.P.p && this.S.sk.soft ? 0.5 : 1;
+    this.director?.noise(r);
+    for (const e of this.foes) e.hear(p, r);
+  }
+  spendStamina(amount) {
+    if (this.P.st < amount) {
+      this.ui.toast('Recover stamina');
+      return false;
+    }
+    this.P.st -= amount;
+    return true;
+  }
+  swing(k) {
+    const P = this.P;
+    if (this.busy() || P.aim > 0.5) return;
+    const A = P.c.act;
+    if (A && P.sw) {
+      if (A.t >= A.tr.hit[0] - 0.1) P.next = k;
+      return;
+    }
+    if (!this.spendStamina(k === 'heavy' ? 24 : 9)) return;
+    P.stD = 0.6;
+    if (P.reT > 0) P.reT = 0;
+    const n =
+      k === 'heavy'
+        ? 'heavy'
+        : ['slash1', 'slash2', 'slash3'][(P.combo = P.comboT > 0 ? ((P.combo || 0) + 1) % 3 : 0)];
+    P.comboT = 1;
+    P.c.play(n, { speed: k === 'heavy' ? (this.S.up.axe2 ? 1.15 : 1) : 1.12 });
+    P.sw = { n, hit: false, k };
+    let b = null,
+      bs = 4.6;
+    const mv = this.wish(_a) ? Math.atan2(_a.x, _a.z) : this.yaw;
+    for (const e of this.foes) {
+      if (e.dead || !e.vis) continue;
+      const d = dist2(P.p, e.p) - e.r;
+      if (d > 3.6 || Math.abs(e.p.y - P.p.y) > 2 || !this.W.canReach(P.p, e.p)) continue;
+      const an = Math.abs(angDiff(mv, Math.atan2(e.p.x - P.p.x, e.p.z - P.p.z)));
+      const s = d + an * 1.3;
+      if (an < 1.7 && s < bs) {
+        bs = s;
+        b = e;
+      }
+    }
+    P.lock = b;
+    P.face = b ? null : mv;
+    this.a.play('swing', P.p);
+    this.noise(4.5);
+  }
+  swingHit() {
+    const P = this.P,
+      k = P.sw.k,
+      R = k === 'heavy' ? 2.45 : 2.05;
+    let n = 0;
+    for (const e of this.foes) {
+      if (e.dead || e.air) continue;
+      const d = dist2(P.p, e.p) - e.r;
+      if (d > R || Math.abs(e.p.y - P.p.y) > 1.8 || !this.W.canReach(P.p, e.p)) continue;
+      const an = Math.abs(angDiff(P.yaw, Math.atan2(e.p.x - P.p.x, e.p.z - P.p.z)));
+      if (an > (P.sw.n === 'slash3' ? 1.5 : 1.1)) continue;
+      const dir = V(e.p.x - P.p.x, 0, e.p.z - P.p.z).normalize(),
+        D = (k === 'heavy' ? 62 : P.sw.n === 'slash3' ? 38 : 27) * this.axeDmg();
+      e.hurt(D, {
+        type: k === 'heavy' ? 'heavy' : 'axe',
+        dir,
+        poise: k === 'heavy' ? 58 * (this.S.up.axe2 ? 1.4 : 1) : 17,
+        big: k === 'heavy'
+      });
+      n++;
+    }
+    for (const nest of this.nests?.list || [])
+      if (nest.active && !nest.dead && Math.hypot(nest.x - P.p.x, nest.z - P.p.z) < 2.8) {
+        this.nests.hurt(nest, k === 'heavy' ? 55 : 24, this);
+        n++;
+      }
+    for (const s of this.W.sacs)
+      if (!s.dead && Math.hypot(s.x - P.p.x, s.z - P.p.z) < 2.4) {
+        this.hitSac(s, k === 'heavy' ? 9 : 4);
+        n++;
+      }
+    if (n) {
+      this.hitT = 0.12;
+      this.hitKind = 'hit';
+      this.stop = k === 'heavy' ? 0.085 : 0.05;
+      this.shake = Math.max(this.shake, k === 'heavy' ? 0.28 : 0.14);
+    }
+  }
+  dodge() {
+    const P = this.P;
+    if (this.busy()) return;
+    const f = this.wish(_a) ? Math.atan2(_a.x, _a.z) : this.yaw;
+    const fx = Math.sin(f),
+      fz = Math.cos(f);
+    let top = 0;
+    for (const c of this.W.near(P.p.x + fx * 0.8, P.p.z + fz * 0.8)) {
+      if (!c.on || c.thin) continue;
+      const [lx, lz] = this.W.loc(c, P.p.x + fx * 0.8, P.p.z + fz * 0.8);
+      if (
+        Math.abs(lx) < c.hw + 0.15 &&
+        Math.abs(lz) < c.hd + 0.15 &&
+        c.y1 > P.p.y + 0.4 &&
+        c.y0 < P.p.y + 1.2
+      )
+        top = Math.max(top, c.y1);
+    }
+    if (top && top - P.p.y < 1.75) {
+      const to = V(P.p.x + fx * 1.35, top + 0.02, P.p.z + fz * 1.35),
+        q = to.clone();
+      this.W.resolve(q, 0.3, 0.1);
+      if (q.distanceTo(to) < 0.5) {
+        P.tw = { a: P.p.clone(), b: to, t: 0, d: 0.42 + (top - P.p.y) * 0.16, up: 1 };
+        P.yaw = f;
+        P.sw = null;
+        P.c.act = null;
+        return;
+      }
+    }
+    if (!this.spendStamina(19)) return;
+    P.next = null;
+    P.stD = 0.7;
+    P.roll = 0.001;
+    P.rollY = f;
+    P.yaw = f;
+    P.sw = null;
+    P.c.act = null;
+    P.reT = 0;
+    this.a.play('swing', P.p);
+    this.noise(5);
+  }
+  parry() {
+    const P = this.P;
+    if (this.busy() || P.aim > 0.5 || P.parT > -0.25) return;
+    P.parT = 0.3;
+    P.reT = 0;
+    P.sw = P.next = null;
+    P.c.play('parry');
+  }
+  hurtP(d, e, un) {
+    const P = this.P;
+    if (P.dead || P.ex || this.god) return;
+    if (P.tw && P.tw.kill) return;
+    if (P.roll > 0 && P.roll < 0.75) {
+      if (e && !P.pd) {
+        P.pd = 1;
+        this.slow = 0.32;
+        P.st = Math.min(P.stMax, P.st + 14);
+        this.ui.toast('Perfect dodge');
+      }
+      return;
+    }
+    if (P.parT > 0 && e && !un && e.k !== 'warlord') {
+      this.a.play('clang', P.p);
+      this.g.sparks(
+        _c
+          .copy(P.p)
+          .setY(P.p.y + 1.3)
+          .add(V(Math.sin(P.yaw) * 0.6, 0, Math.cos(P.yaw) * 0.6)),
+        24
+      );
+      e.poise = 0;
+      e.hurt(4, { type: 'parry', poise: 999 });
+      this.slow = 0.35;
+      this.shake = 0.2;
+      P.parT = 0;
+      this.xp(4, 'parry');
+      return;
+    }
+    d *= this.S.up.coat ? 0.8 : 1;
+    P.hp -= d;
+    P.hurtT = 1;
+    this.damageAngle = e ? Math.atan2(e.p.x - P.p.x, e.p.z - P.p.z) : null;
+    this.shake = Math.max(this.shake, 0.3);
+    this.a.play('hurt');
+    this.g.blood(P.c.world('chest'), null, 10);
+    if (!P.sw && !P.useT) P.c.play('hit');
+    if (e) {
+      _a.subVectors(P.p, e.p).setY(0).normalize();
+      P.v.addScaledVector(_a, un ? 7 : 3);
+    }
+    if (P.useT > 0 && d > 12) {
+      P.useT = 0;
+      P.c.act = null;
+    }
+    if (P.hp <= 0) this.die('You fell in the dark.');
+  }
+  die(why) {
+    const P = this.P;
+    if (P.dead) return;
+    P.dead = true;
+    P.hp = 0;
+    P.fallT = 0;
+    this.slow = 0.8;
+    this.a.play('hurt');
+    this.why = why;
+  }
+  heal() {
+    const P = this.P;
+    if (this.busy() || P.sw || !this.count('medkit') || P.hp >= P.max - 1) return;
+    P.reT = 0;
+    P.useT = 1.15;
+    P.useF = () => {
+      if (!this.count('medkit')) return;
+      this.S.inv.medkit--;
+      P.hp = Math.min(P.max, P.hp + 55);
+      this.a.play('heal');
+    };
+    P.c.play('use');
+    this.a.play('loot');
+  }
+  throwP() {
+    const P = this.P;
+    if (this.busy() || P.sw || !this.count('purge')) return;
+    P.reT = 0;
+    this.S.inv.purge--;
+    P.c.play('throwIt');
+    P.thT = 0.3;
+    P.face = this.yaw;
+  }
+  burnNest(n) {
+    if (!n.active || n.dead || !this.count('purge')) return;
+    this.S.inv.purge--;
+    this.purge(V(n.x, 1, n.z));
+  }
+  swap(k) {
+    const P = this.P;
+    if (k === P.gun || (k === 'carbine' && !this.S.carbine)) return;
+    P.gun = k;
+    P.reT = 0;
+    this.a.play('reload');
+  }
+  reload() {
+    const P = this.P,
+      sg = P.gun === 'shotgun',
+      mx = sg ? 6 : 20,
+      am = sg ? 'shells' : 'rounds';
+    if (P.sw || P.reT > 0 || P.mag[P.gun] >= mx || !this.count(am) || this.busy()) return;
+    P.reT = P.reloadDuration = (sg ? 0.42 : 1.4) * (this.S.sk.quick ? 0.6 : 1);
+  }
+  sense() {
+    if (this.senseC > 0) return;
+    this.senseT = 5;
+    this.senseC = 9;
+    this.a.play('sense');
+  }
+  aimRay(o, d) {
+    this.g.cam.getWorldPosition(o);
+    this.g.cam.getWorldDirection(d);
+  }
+  holdGun(B, pitch, low = 0) {
+    const c = B.c,
+      g = B.gun;
+    if (!g) return;
+    c.root.updateMatrixWorld(true);
+    const y = B.yaw - low * 0.7,
+      kick = (B.kick = damp(B.kick || 0, 0, 14, this.simDt));
+    const S = c.world('armR', _a),
+      f = V(Math.sin(y) * Math.cos(pitch), Math.sin(pitch), Math.cos(y) * Math.cos(pitch));
+    g.position.copy(S).addScaledVector(f, 0.36 - kick * 0.08);
+    g.position.y += low ? -0.22 : 0.015;
+    const r = V(-Math.cos(B.yaw), 0, Math.sin(B.yaw));
+    g.position.addScaledVector(r, -0.07 - low * 0.12);
+    g.rotation.set(-pitch - kick * 0.12, y, 0, 'YXZ');
+    g.updateMatrixWorld(true);
+    const pole = V(r.x * 0.5, -1, r.z * 0.5),
+      R = V(0, -0.05, -0.03).applyMatrix4(g.matrixWorld),
+      L = V(0, -0.04, g.userData.fore).applyMatrix4(g.matrixWorld);
+    c.ik('R', R, pole);
+    c.ik('L', L, V(-r.x * 0.4, -1, -r.z * 0.4));
+  }
+  muzzle(gun, dir) {
+    gun.updateMatrixWorld(true);
+    const m = V(0, 0.035, gun.userData.muzzle).applyMatrix4(gun.matrixWorld);
+    this.muz.position.copy(m);
+    this.muz.visible = true;
+    this.muz.scale.setScalar(rand(0.7, 1.3));
+    this.muT = 0.045;
+    this.g.flash.position.copy(m);
+    this.g.flash.intensity = 26;
+    this.g.puff(m, 6, { c: [0.16, 0.15, 0.14], a: 0.3, dir, sp: 2, s: 0.08, life: 0.6, g: -1, grow: 0.8 });
+    this.g.puff(m, 5, { c: [2.4, 1.1, 0.3], a: 0, dir, sp: 7, s: 0.009, life: 0.1, g: 0, sprd: 0.4 });
+    return m;
+  }
   fire() {
-    const P = this.P, sg = P.gun === 'shotgun'; if (P.aim < .6 || P.fcd > 0 || this.busy() || P.thT > 0) return; if (P.mag[P.gun] <= 0) { this.a.play('dry'); if (this.count(sg ? 'shells' : 'rounds')) this.reload(); return; } if (P.reT > 0) P.reT = 0; P.mag[P.gun]--; P.fcd = sg ? .82 : .15; this.a.play(P.gun, P.p); const o = V(), d = V(); this.aimRay(o, d); this.muzzle(this.guns[P.gun], d); P.kick = 1; this.pitch += sg ? .045 : .012; this.yaw += rand(-.008, .008); this.shake = Math.max(this.shake, sg ? .22 : .08); this.noise(sg ? 34 : 28); const n = sg ? 9 : 1, hits = new Map(), sp = (sg ? (this.S.up.choke ? .03 : .045) : .003) + P.spread * .06, back = o.distanceTo(P.p) - .8;
-    for (let i = 0; i < n; i++) { const q = d.clone().add(V(rand(-sp, sp), rand(-sp, sp), rand(-sp, sp))).normalize(), L = 70, end = o.clone().addScaledVector(q, L); let wall = this.W.ray(o.clone().addScaledVector(q, Math.max(0, back)), end) * (L - back) + back; if (q.y < 0) { const gy = -o.y / q.y; if (gy > 0 && gy < wall) wall = gy; } let best = wall, hit = null, head = false; for (const e of this.foes) { if (e.dead || !e.vis) continue; const s = e.c.scale; const T = (c, r) => { const x = c.x - o.x, y = c.y - o.y, z = c.z - o.z, t = x * q.x + y * q.y + z * q.z; if (t < back || t > best + r) return -1; const dd = x * x + y * y + z * z - t * t; return dd < r * r ? t - Math.sqrt(r * r - dd) : -1; }; const H = e.c.world('head', _a); H.y += .08 * s; let t = T(H, .17 * s); if (t > 0 && t < best) { best = t; hit = e; head = true; } for (const [b, r] of [['chest', .31], ['hips', .27], ['shinL', .2], ['shinR', .2]]) { t = T(e.c.world(b, _a), r * s); if (t > 0 && t < best - .12) { best = t; hit = e; head = false; } } } let sac = null; for (const s of this.W.sacs) if (!s.dead) { const x = s.x - o.x, y = s.y - o.y, z = s.z - o.z, t = x * q.x + y * q.y + z * q.z; if (t > 0 && t < best && x * x + y * y + z * z - t * t < .9) { best = t; hit = null; sac = s; } } const at = o.clone().addScaledVector(q, best); if (sac) { this.hitSac(sac, sg ? 2.2 : 5); this.g.blood(at, q.clone().negate(), 5); } else if (hit) { const h = hits.get(hit) || { d: 0, head: 0, at }; const f = sg ? clamp(1.35 - best / 26, .25, 1) : 1; h.d += (sg ? 14 : 31) * f * (head ? 2.3 : 1) * (sg && this.S.up.choke ? 1.2 : 1); h.head += head ? 1 : 0; hits.set(hit, h); } else if (best < 69) { this.g.puff(at, 3, { c: [.2, .19, .17], a: .4, sp: 1.4, s: .05, life: .4, grow: .4 }); if (Math.random() < .5) this.g.sparks(at, 3); } }
-    for (const [e, h] of hits) { const hd = h.head >= (sg ? 3 : 1); e.hurt(h.d * this.gunDmg(), { type: 'gun', dir: d.clone().setY(0).normalize(), at: h.at, head: hd, poise: h.d * (hd && this.S.sk.deadeye ? 3 : sg ? .8 : .7), big: sg }); this.hitT = .12; }
+    const P = this.P,
+      sg = P.gun === 'shotgun';
+    if (P.aim < 0.6 || P.fcd > 0 || this.busy() || P.thT > 0) return;
+    if (P.mag[P.gun] <= 0) {
+      this.a.play('dry');
+      if (this.count(sg ? 'shells' : 'rounds')) this.reload();
+      this.md = false;
+      return;
+    }
+    if (P.reT > 0) P.reT = 0;
+    P.mag[P.gun]--;
+    P.fcd = sg ? 0.82 : 0.15;
+    this.a.play(P.gun, P.p);
+    const o = V(),
+      d = V();
+    this.aimRay(o, d);
+    this.muzzle(this.guns[P.gun], d);
+    P.kick = 1;
+    this.pitch = Math.min(1, this.pitch + (sg ? 0.045 : 0.012));
+    this.yaw += rand(-0.008, 0.008);
+    this.shake = Math.max(this.shake, sg ? 0.22 : 0.08);
+    this.noise(sg ? 34 : 28);
+    const n = sg ? 9 : 1,
+      hits = new Map(),
+      sp = (sg ? (this.S.up.choke ? 0.03 : 0.045) : 0.003) + P.spread * 0.06,
+      back = o.distanceTo(P.p) - 0.8;
+    for (let i = 0; i < n; i++) {
+      const q = d
+          .clone()
+          .add(V(rand(-sp, sp), rand(-sp, sp), rand(-sp, sp)))
+          .normalize(),
+        L = 70,
+        end = o.clone().addScaledVector(q, L);
+      let wall = this.W.ray(o.clone().addScaledVector(q, Math.max(0, back)), end) * (L - back) + back;
+      if (q.y < 0) {
+        const gy = -o.y / q.y;
+        if (gy > 0 && gy < wall) wall = gy;
+      }
+      let best = wall,
+        hit = null,
+        head = false;
+      for (const e of this.foes) {
+        if (e.dead || !e.vis) continue;
+        const s = e.c.scale;
+        const T = (c, r) => {
+          const x = c.x - o.x,
+            y = c.y - o.y,
+            z = c.z - o.z,
+            t = x * q.x + y * q.y + z * q.z;
+          if (t < back || t > best + r) return -1;
+          const dd = x * x + y * y + z * z - t * t;
+          return dd < r * r ? t - Math.sqrt(r * r - dd) : -1;
+        };
+        const H = e.c.world('head', _a);
+        H.y += 0.08 * s;
+        let t = T(H, 0.17 * s);
+        if (t > 0 && t < best) {
+          best = t;
+          hit = e;
+          head = true;
+        }
+        for (const [b, r] of [
+          ['chest', 0.31],
+          ['hips', 0.27],
+          ['shinL', 0.2],
+          ['shinR', 0.2]
+        ]) {
+          t = T(e.c.world(b, _a), r * s);
+          if (t > 0 && t < best - 0.12) {
+            best = t;
+            hit = e;
+            head = false;
+          }
+        }
+      }
+      let sac = null;
+      for (const s of this.W.sacs)
+        if (!s.dead) {
+          const x = s.x - o.x,
+            y = s.y - o.y,
+            z = s.z - o.z,
+            t = x * q.x + y * q.y + z * q.z;
+          if (t > 0 && t < best && x * x + y * y + z * z - t * t < 0.9) {
+            best = t;
+            hit = null;
+            sac = s;
+          }
+        }
+      const at = o.clone().addScaledVector(q, best);
+      if (sac) {
+        this.hitSac(sac, sg ? 2.2 : 5);
+        this.g.blood(at, q.clone().negate(), 5);
+      } else if (hit) {
+        const h = hits.get(hit) || { d: 0, head: 0, at };
+        const f = sg ? clamp(1.35 - best / 26, 0.25, 1) : 1;
+        h.d += (sg ? 14 : 31) * f * (head ? 2.3 : 1) * (sg && this.S.up.choke ? 1.2 : 1);
+        h.head += head ? 1 : 0;
+        hits.set(hit, h);
+      } else if (best < 69) {
+        this.g.puff(at, 3, { c: [0.2, 0.19, 0.17], a: 0.4, sp: 1.4, s: 0.05, life: 0.4, grow: 0.4 });
+        if (Math.random() < 0.5) this.g.sparks(at, 3);
+      }
+    }
+    for (const [e, h] of hits) {
+      const hd = h.head >= (sg ? 3 : 1);
+      e.hurt(h.d * this.gunDmg(), {
+        type: 'gun',
+        dir: d.clone().setY(0).normalize(),
+        at: h.at,
+        head: hd,
+        poise: h.d * (hd && this.S.sk.deadeye ? 3 : sg ? 0.8 : 0.7),
+        big: sg
+      });
+      this.hitT = 0.16;
+      this.hitKind = e.dead ? 'kill' : hd ? 'head' : 'hit';
+    }
   }
-  wish(o) { const K = this.keys, x = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0), z = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0); if (!x && !z) return false; const s = Math.sin(this.yaw), c = Math.cos(this.yaw); o.set(s * z - c * x, 0, c * z + s * x).normalize(); return true; }
+  wish(o) {
+    const K = this.keys,
+      x = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0),
+      z = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0);
+    if (!x && !z) return false;
+    const s = Math.sin(this.yaw),
+      c = Math.cos(this.yaw);
+    o.set(s * z - c * x, 0, c * z + s * x).normalize();
+    return true;
+  }
   player(dt) {
-    const P = this.P, K = this.keys, S = this.S, c = P.c, W = this.W, s = {}; for (const k of ['fcd', 'comboT', 'stD', 'inv', 'hurtT']) P[k] = Math.max(0, (P[k] || 0) - dt); P.parT = (P.parT ?? -1) - dt; if (P.stD <= 0) P.st = Math.min(P.stMax, P.st + 27 * dt); if (this.md && P.aim < .5) { this.mdT += dt; if (this.mdT > .32) { this.md = 0; this.swing('heavy'); } } if (this.md && P.aim > .6 && P.gun === 'carbine') this.fire();
-    if (P.dead) { P.fallT += dt; P.v.multiplyScalar(Math.exp(-6 * dt)); c.update(dt, { dead: 1 }); this.place(); this.show(false); if (P.fallT > 2.6 && this.mode === 'play') { this.mode = 'dead'; this.free(); this.ui.show('#hud', false); this.ui.card('The night took you', this.why, [['Return to checkpoint', () => this.load()], ['Quit to title', () => this.title()]]); } return; }
-    const w = this.wish(_d), aim = this.rd && !P.sw && !this.busy(); P.aim = damp(P.aim, aim ? 1 : 0, 13, dt); if (P.aim < .01) P.aim = 0; P.crouch = damp(P.crouch, P.wantC ? 1 : 0, 10, dt); const run = w && K.ShiftLeft && !aim && P.st > 1 && !P.sw && P.useT <= 0; if (run) { P.st -= 15 * dt; P.stD = .5; P.wantC = false; if (P.st < 1) P.stD = 1.4; }
-    if (P.reT > 0) { P.reT -= dt; if (P.reT <= 0) { const sg = P.gun === 'shotgun', am = sg ? 'shells' : 'rounds', n = sg ? 1 : Math.min(20 - P.mag.carbine, this.count('rounds')); P.mag[P.gun] += n; S.inv[am] -= n; this.a.play('reload'); if (sg && P.mag.shotgun < 6 && this.count('shells')) this.reload(); } }
-    if (P.useT > 0) { P.useT -= dt; if (P.useT <= 0) { P.useT = 0; P.useF && P.useF(); } } if (P.thT > 0) { P.thT -= dt; if (P.thT <= 0) { P.thT = 0; this.launch(); } }
-    if (P.tw) { const T = P.tw; T.t += dt / T.d; const t = Math.min(1, T.t), e = T.lin ? t : smooth(0, 1, t); if (T.up) { P.p.x = lerp(T.a.x, T.b.x, smooth(.45, 1, t)); P.p.z = lerp(T.a.z, T.b.z, smooth(.45, 1, t)); P.p.y = lerp(T.a.y, T.b.y, smooth(0, .75, t)); } else { P.p.lerpVectors(T.a, T.b, e); if (T.h) P.p.y += Math.sin(t * PI) * T.h; } s.air = T.kill ? 1 : 0; s.crouch = T.up ? .8 : 0; if (T.climb) { s.speed = 1.5; } c.update(dt, s); this.place(); this.show(false); if (t >= 1) { P.tw = null; P.v.set(0, 0, 0); P.vy = 0; T.done && T.done(); } return; }
-    if (P.ex) { const X = P.ex; X.t += dt; P.v.set(0, 0, 0); if (X.e) { X.e.yaw = X.back ? P.yaw : P.yaw + PI; } const a = c.act; if (a) for (let i = 0; i < 2; i++) if (X.n === i && a.t > TRACKS.exec.hit[i]) { X.n++; const at = X.e.c.world(i ? 'neck' : 'chest'), dir = V(Math.sin(P.yaw), 0, Math.cos(P.yaw)); this.a.play('flesh', P.p); this.g.blood(at, dir, 40); this.shake = .3; if (i) { this.slow = .4; X.kill(); } } if (!a || X.t > 1.5) { if (X.n < 2) X.kill(); X.e.locked = false; P.ex = null; } c.update(dt, {}); this.place(); this.show(false); return; }
-    if (P.roll > 0) { P.roll += dt / .56; const r = P.roll; const q = 7.4 * (1 - r * .55); P.v.set(Math.sin(P.rollY) * q, 0, Math.cos(P.rollY) * q); s.roll = r; s.rollA = smooth(0, 1, r) * PI * 2; if (r >= 1) { P.roll = 0; P.pd = 0; s.roll = 0; s.rollA = 0; } this.move(dt); c.update(dt, s); this.place(); this.show(false); return; }
-    let sp = run ? 6.1 : aim ? 1.9 : P.crouch > .5 ? 2.1 : 3.7; if (P.useT > 0) sp = 1.4; if (P.sw) { const A = c.act; if (!A || A.n !== P.sw.n) { P.sw = null; if (P.next) { const n = P.next; P.next = null; this.swing(n); } } else { const h = A.tr.hit[0]; if (P.lock && !P.lock.dead) P.yaw = turnTo(P.yaw, Math.atan2(P.lock.p.x - P.p.x, P.lock.p.z - P.p.z), 14 * dt); else if (P.face != null) P.yaw = turnTo(P.yaw, P.face, 14 * dt); const d = P.lock ? dist2(P.p, P.lock.p) - P.lock.r : 9, q = A.t < h + .03 && d > .75 ? A.tr.push * (P.lock ? clamp(d / 1.5, .4, 1.7) : .5) : 0; P.v.x = damp(P.v.x, Math.sin(P.yaw) * q, 16, dt); P.v.z = damp(P.v.z, Math.cos(P.yaw) * q, 16, dt); if (!P.sw.hit && A.t >= h) { P.sw.hit = true; this.swingHit(); } if (P.next && A.t > h + .13) { const n = P.next; P.next = null; P.sw = null; this.swing(n); } } } if (!P.sw) { const k = w ? 11 : 13; P.v.x = damp(P.v.x, w ? _d.x * sp : 0, k, dt); P.v.z = damp(P.v.z, w ? _d.z * sp : 0, k, dt); if (P.aim > .3 || P.thT > 0) P.yaw = dampAng(P.yaw, this.yaw, 18, dt); else if (w) P.yaw = dampAng(P.yaw, Math.atan2(_d.x, _d.z), 11, dt); }
-    this.move(dt); P.spread = damp(P.spread, .05 + Math.min(1, P.sp / 4) * .5 + (P.crouch > .5 ? -.04 : 0), 7, dt); P.hid = P.crouch > .6 && W.inTall(P.p.x, P.p.z) && !this.foes.some(e => e.hunting && !e.dead && e.dist < 5); s.speed = P.sp; s.rel = P.sp > .3 ? angDiff(P.yaw, Math.atan2(P.v.x, P.v.z)) : 0; if (P.aim < .3) s.rel = 0; s.crouch = P.crouch; s.aim = P.aim > .3 ? 1 : 0; s.pitch = this.pitch; s.look = angDiff(P.yaw, this.yaw) * .5; c.update(dt, s); if (c.step) { this.a.play('step', P.p); this.noise(P.crouch > .5 ? 1.3 : run ? 10 : 4.4); if (this.W.indoors(P.p.x, P.p.z) < 0) this.g.puff(_a.copy(P.p).setY(P.p.y + .04), 3, { c: [.1, .11, .12], a: .2, sp: .9, up: 1, s: .02, life: .3 }); } this.place(); this.show(P.aim > .3);
+    const P = this.P,
+      K = this.keys,
+      S = this.S,
+      c = P.c,
+      W = this.W,
+      s = {};
+    for (const k of ['fcd', 'comboT', 'stD', 'inv', 'hurtT']) P[k] = Math.max(0, (P[k] || 0) - dt);
+    P.parT = (P.parT ?? -1) - dt;
+    if (P.stD <= 0) P.st = Math.min(P.stMax, P.st + 27 * dt);
+    if (this.md && !this.aimClick && P.aim < 0.5) {
+      this.mdT += dt;
+      if (this.mdT > 0.32) {
+        this.md = 0;
+        this.swing('heavy');
+      }
+    }
+    if (P.dead) {
+      P.fallT += dt;
+      P.v.multiplyScalar(Math.exp(-6 * dt));
+      c.update(dt, { dead: 1 });
+      this.place();
+      this.show(false);
+      if (P.fallT > 2.6 && this.mode === 'play') {
+        this.mode = 'dead';
+        this.free();
+        this.ui.show('#hud', false);
+        this.ui.card('The night took you', this.why, [
+          ['Return to checkpoint', () => this.load()],
+          ['Quit to title', () => this.title()]
+        ]);
+      }
+      return;
+    }
+    const w = this.wish(_d),
+      aim = (this.rd || this.shotBuffer > 0) && !P.sw && !this.busy();
+    P.aim = damp(P.aim, aim ? 1 : 0, 13, dt);
+    if (P.aim < 0.01) P.aim = 0;
+    P.crouch = damp(P.crouch, P.wantC ? 1 : 0, 10, dt);
+    if (P.st >= 20) P.winded = false;
+    const run = w && (K.ShiftLeft || K.ShiftRight) && !aim && !P.winded && P.st > 1 && !P.sw && !this.busy();
+    if (run) {
+      P.st -= 15 * dt;
+      P.stD = 0.5;
+      P.wantC = false;
+      if (P.st <= 1) {
+        P.stD = 0.85;
+        P.winded = true;
+      }
+    }
+    if (P.reT > 0) {
+      P.reT -= dt;
+      if (P.reT <= 0) {
+        const sg = P.gun === 'shotgun',
+          am = sg ? 'shells' : 'rounds',
+          n = sg ? Math.min(1, this.count(am)) : Math.min(20 - P.mag.carbine, this.count('rounds'));
+        P.mag[P.gun] += n;
+        S.inv[am] -= n;
+        this.a.play('reload');
+        if (sg && P.mag.shotgun < 6 && this.count('shells')) this.reload();
+      }
+    }
+    if (P.useT > 0) {
+      P.useT -= dt;
+      if (P.useT <= 0) {
+        P.useT = 0;
+        P.useF && P.useF();
+      }
+    }
+    if (P.thT > 0) {
+      P.thT -= dt;
+      if (P.thT <= 0) {
+        P.thT = 0;
+        this.launch();
+      }
+    }
+    if (P.tw) {
+      const T = P.tw;
+      T.t += dt / T.d;
+      const t = Math.min(1, T.t),
+        e = T.lin ? t : smooth(0, 1, t);
+      if (T.up) {
+        P.p.x = lerp(T.a.x, T.b.x, smooth(0.45, 1, t));
+        P.p.z = lerp(T.a.z, T.b.z, smooth(0.45, 1, t));
+        P.p.y = lerp(T.a.y, T.b.y, smooth(0, 0.75, t));
+      } else {
+        P.p.lerpVectors(T.a, T.b, e);
+        if (T.h) P.p.y += Math.sin(t * PI) * T.h;
+      }
+      s.air = T.kill ? 1 : 0;
+      s.crouch = T.up ? 0.8 : 0;
+      if (T.climb) {
+        s.speed = 1.5;
+      }
+      c.update(dt, s);
+      this.place();
+      this.show(false);
+      if (t >= 1) {
+        P.tw = null;
+        P.v.set(0, 0, 0);
+        P.vy = 0;
+        T.done && T.done();
+      }
+      return;
+    }
+    if (P.ex) {
+      const X = P.ex;
+      X.t += dt;
+      P.v.set(0, 0, 0);
+      if (X.e) {
+        X.e.yaw = X.back ? P.yaw : P.yaw + PI;
+      }
+      const a = c.act;
+      if (a)
+        for (let i = 0; i < 2; i++)
+          if (X.n === i && a.t > TRACKS.exec.hit[i]) {
+            X.n++;
+            const at = X.e.c.world(i ? 'neck' : 'chest'),
+              dir = V(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+            this.a.play('flesh', P.p);
+            this.g.blood(at, dir, 40);
+            this.shake = 0.3;
+            if (i) {
+              this.slow = 0.4;
+              X.kill();
+            }
+          }
+      if (!a || X.t > 1.5) {
+        if (X.n < 2) X.kill();
+        X.e.locked = false;
+        P.ex = null;
+      }
+      c.update(dt, {});
+      this.place();
+      this.show(false);
+      return;
+    }
+    if (P.roll > 0) {
+      P.roll += dt / 0.56;
+      const r = P.roll;
+      const q = 7.4 * (1 - r * 0.55);
+      P.v.set(Math.sin(P.rollY) * q, 0, Math.cos(P.rollY) * q);
+      s.roll = r;
+      s.rollA = smooth(0, 1, r) * PI * 2;
+      if (r >= 1) {
+        P.roll = 0;
+        P.pd = 0;
+        s.roll = 0;
+        s.rollA = 0;
+      }
+      this.move(dt);
+      c.update(dt, s);
+      this.place();
+      this.show(false);
+      return;
+    }
+    let sp = run ? 6.1 : aim ? 1.9 : P.crouch > 0.5 ? 2.1 : 3.7;
+    if (P.useT > 0) sp = 1.4;
+    if (P.sw) {
+      const A = c.act;
+      if (!A || A.n !== P.sw.n) {
+        P.sw = null;
+        if (P.next) {
+          const n = P.next;
+          P.next = null;
+          this.swing(n);
+        }
+      } else {
+        const h = A.tr.hit[0];
+        if (P.lock && !P.lock.dead)
+          P.yaw = turnTo(P.yaw, Math.atan2(P.lock.p.x - P.p.x, P.lock.p.z - P.p.z), 14 * dt);
+        else if (P.face != null) P.yaw = turnTo(P.yaw, P.face, 14 * dt);
+        const d = P.lock ? dist2(P.p, P.lock.p) - P.lock.r : 9,
+          q = A.t < h + 0.03 && d > 0.75 ? A.tr.push * (P.lock ? clamp(d / 1.5, 0.4, 1.7) : 0.5) : 0;
+        P.v.x = damp(P.v.x, Math.sin(P.yaw) * q, 16, dt);
+        P.v.z = damp(P.v.z, Math.cos(P.yaw) * q, 16, dt);
+        if (!P.sw.hit && A.t >= h) {
+          P.sw.hit = true;
+          this.swingHit();
+        }
+        if (P.next && A.t > h + 0.13) {
+          const n = P.next;
+          P.next = null;
+          P.sw = null;
+          this.swing(n);
+        }
+      }
+    }
+    if (!P.sw) {
+      const k = w ? 11 : 13;
+      P.v.x = damp(P.v.x, w ? _d.x * sp : 0, k, dt);
+      P.v.z = damp(P.v.z, w ? _d.z * sp : 0, k, dt);
+      if (P.aim > 0.3 || P.thT > 0) P.yaw = dampAng(P.yaw, this.yaw, 18, dt);
+      else if (w) P.yaw = dampAng(P.yaw, Math.atan2(_d.x, _d.z), 11, dt);
+    }
+    this.move(dt);
+    P.spread = damp(P.spread, 0.05 + Math.min(1, P.sp / 4) * 0.5 + (P.crouch > 0.5 ? -0.04 : 0), 7, dt);
+    P.hid =
+      P.crouch > 0.6 && W.inTall(P.p.x, P.p.z) && !this.foes.some((e) => e.hunting && !e.dead && e.dist < 5);
+    s.speed = P.sp;
+    s.rel = P.sp > 0.3 ? angDiff(P.yaw, Math.atan2(P.v.x, P.v.z)) : 0;
+    if (P.aim < 0.3) s.rel = 0;
+    s.crouch = P.crouch;
+    s.aim = P.aim > 0.3 ? 1 : 0;
+    s.pitch = this.pitch;
+    s.look = angDiff(P.yaw, this.yaw) * 0.5;
+    c.update(dt, s);
+    if (c.step) {
+      this.a.play('step', P.p);
+      this.noise(P.crouch > 0.5 ? 1.3 : run ? 10 : 4.4);
+      if (this.W.indoors(P.p.x, P.p.z) < 0)
+        this.g.puff(_a.copy(P.p).setY(P.p.y + 0.04), 3, {
+          c: [0.1, 0.11, 0.12],
+          a: 0.2,
+          sp: 0.9,
+          up: 1,
+          s: 0.02,
+          life: 0.3
+        });
+    }
+    this.place();
+    this.show(P.aim > 0.3);
   }
-  move(dt) { const P = this.P, W = this.W, ox = P.p.x, oz = P.p.z; P.p.x += P.v.x * dt; P.p.z += P.v.z * dt; for (const e of this.foes) if (!e.dead && !e.air) { const dx = P.p.x - e.p.x, dz = P.p.z - e.p.z, d = Math.hypot(dx, dz), m = e.r + .3; if (d < m && d > .01 && Math.abs(e.p.y - P.p.y) < 1.5) { P.p.x += dx / d * (m - d) * .6; P.p.z += dz / d * (m - d) * .6; } } W.resolve(P.p, .32); P.p.x = clamp(P.p.x, -180, 133); const f = W.floor(P.p.x, P.p.z, P.p.y); if (P.p.y > f + .03) { P.vy += 20 * dt; P.p.y = Math.max(f, P.p.y - P.vy * dt); if (P.p.y === f) { if (P.vy > 13) this.hurtP((P.vy - 12) * 12, null); if (P.vy > 5) { this.a.play('heavy', P.p); this.noise(7); } P.vy = 0; } } else { P.vy = 0; P.p.y = damp(P.p.y, f, 16, dt); } P.sp = Math.hypot(P.p.x - ox, P.p.z - oz) / Math.max(dt, .001); }
-  place() { const P = this.P; P.c.root.position.copy(P.p); P.c.root.rotation.y = P.yaw; }
-  show(aim) { const P = this.P, s = this.g.scene; this.axes.forEach(a => { a.h.visible = !aim; a.b.visible = aim; }); for (const k in this.guns) { const g = this.guns[k]; g.visible = k === 'shotgun' || this.S.carbine; if (aim && k === P.gun) { if (g.parent !== s) s.add(g); P.gunM = g; } else if (g.parent !== P.c.b.chest) { P.c.b.chest.add(g); g.position.set(k === 'shotgun' ? .12 : -.1, -.12, k === 'shotgun' ? -.2 : -.24); g.rotation.set(-1.15, k === 'shotgun' ? .0 : .3, k === 'shotgun' ? .75 : -.75, 'ZXY'); } } if (aim) this.holdGun({ c: P.c, gun: this.guns[P.gun], yaw: P.yaw, get kick() { return P.kick; }, set kick(v) { P.kick = v; } }, this.pitch + (P.reT > 0 ? -.25 : 0)); }
-  launch() { const P = this.P, d = V(); this.g.cam.getWorldDirection(d); const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.085, 1), new THREE.MeshBasicMaterial({ color: C3(0x9a5cff).multiplyScalar(4) })), p = P.c.world('handR'); m.position.copy(p); this.g.scene.add(m); this.bombs.push({ m, v: d.multiplyScalar(15).add(V(0, 3.2, 0)), t: 0 }); this.a.play('fuse', p); }
-  purge(p) { this.a.play('purge', p); this.shake = .5; this.beam.visible = true; this.beam.position.copy(p); this.beamT = 1; this.purL.p.copy(p).y += .8; this.purL.on = true; this.g.puff(p, 70, { c: [2.2, .7, 5], a: 0, sp: 11, s: .035, life: .8, g: 4 }); this.g.puff(p, 26, { c: [.3, .16, .5], a: .4, sp: 5, s: .3, life: 1.1, g: -1, grow: .7 }); this.noise(30, p); for (const n of this.nests?.list || []) if (n.active && !n.dead && Math.hypot(n.x - p.x, n.z - p.z) < 6) this.nests.hurt(n, 200, this); for (const e of this.foes) if (!e.dead) { const d = e.p.distanceTo(p); if (d < 7) { e.burn = 3; e.hurt(190 * (1 - d / 9) * (e.k === 'warlord' ? 1.4 : 1), { type: 'purge', dir: V(e.p.x - p.x, 0, e.p.z - p.z).normalize(), poise: 160 }); } } for (const s of this.W.sacs) if (!s.dead && Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z) < 6) this.hitSac(s, 200); }
-  hitSac(s, d) { if (s.dead) return; s.hp -= d; s.t = 1; if (s.hp <= 0) { s.dead = true; s.m.visible = false; const p = V(s.x, s.y, s.z); this.a.play('break', p); this.g.blood(p, null, 60); this.g.puff(p, 40, { c: [.35, .06, .05], a: .8, sp: 6, s: .12, life: 1 }); for (let i = 0; i < 4; i++) this.g.decal(s.x + rand(-1.5, 1.5), s.z + rand(-1.5, 1.5), rand(.8, 1.6)); this.S.sacs.push(this.W.sacs.indexOf(s)); const n = this.W.sacs.filter(q => !q.dead).length; if (this.S.church) { this.xp(50, 'brood sac'); if (n) { this.ui.say('INES', n === 1 ? 'One left. The walls are screaming, I can hear it from here.' : pick(['That is one. Keep burning.', 'It felt that. Everything felt that.', 'Good. Do not stop moving.'])); for (let i = 0; i < 3; i++) this.addFoe(pick(['thrall', 'thrall', 'ripper']), rand(-5, 5), rand(-146, -138), { hunt: 1 }); } else this.bossIn(); } } }
+  move(dt) {
+    const P = this.P,
+      W = this.W,
+      ox = P.p.x,
+      oz = P.p.z;
+    P.p.x += P.v.x * dt;
+    P.p.z += P.v.z * dt;
+    for (const e of this.foes)
+      if (!e.dead && !e.air) {
+        const dx = P.p.x - e.p.x,
+          dz = P.p.z - e.p.z,
+          d = Math.hypot(dx, dz),
+          m = e.r + 0.3;
+        if (d < m && d > 0.01 && Math.abs(e.p.y - P.p.y) < 1.5) {
+          P.p.x += (dx / d) * (m - d) * 0.6;
+          P.p.z += (dz / d) * (m - d) * 0.6;
+        }
+      }
+    W.resolve(P.p, 0.32);
+    P.p.x = clamp(P.p.x, -180, 133);
+    const f = W.floor(P.p.x, P.p.z, P.p.y);
+    if (P.p.y > f + 0.03) {
+      P.vy += 20 * dt;
+      P.p.y = Math.max(f, P.p.y - P.vy * dt);
+      if (P.p.y === f) {
+        if (P.vy > 13) this.hurtP((P.vy - 12) * 12, null);
+        if (P.vy > 5) {
+          this.a.play('heavy', P.p);
+          this.noise(7);
+        }
+        P.vy = 0;
+      }
+    } else {
+      P.vy = 0;
+      P.p.y = damp(P.p.y, f, 16, dt);
+    }
+    P.sp = Math.hypot(P.p.x - ox, P.p.z - oz) / Math.max(dt, 0.001);
+  }
+  place() {
+    const P = this.P;
+    P.c.root.position.copy(P.p);
+    P.c.root.rotation.y = P.yaw;
+  }
+  show(aim) {
+    const P = this.P,
+      s = this.g.scene;
+    this.axes.forEach((a) => {
+      a.h.visible = !aim;
+      a.b.visible = aim;
+    });
+    for (const k in this.guns) {
+      const g = this.guns[k];
+      g.visible = k === 'shotgun' || this.S.carbine;
+      if (aim && k === P.gun) {
+        if (g.parent !== s) s.add(g);
+        P.gunM = g;
+      } else if (g.parent !== P.c.b.chest) {
+        P.c.b.chest.add(g);
+        g.position.set(k === 'shotgun' ? 0.12 : -0.1, -0.12, k === 'shotgun' ? -0.329 : -0.362);
+        g.rotation.set(-1.6, 0, k === 'shotgun' ? 0.75 : -0.75, 'ZXY');
+      }
+    }
+    if (aim)
+      this.holdGun(
+        {
+          c: P.c,
+          gun: this.guns[P.gun],
+          yaw: P.yaw,
+          get kick() {
+            return P.kick;
+          },
+          set kick(v) {
+            P.kick = v;
+          }
+        },
+        this.pitch + (P.reT > 0 ? -0.25 : 0)
+      );
+  }
+  launch() {
+    const P = this.P,
+      d = V();
+    this.g.cam.getWorldDirection(d);
+    const m = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.085, 1),
+        new THREE.MeshBasicMaterial({ color: C3(0x9a5cff).multiplyScalar(4) })
+      ),
+      p = P.c.world('handR');
+    m.position.copy(p);
+    this.g.scene.add(m);
+    this.bombs.push({ m, v: d.multiplyScalar(15).add(V(0, 3.2, 0)), t: 0 });
+    this.a.play('fuse', p);
+  }
+  purge(p) {
+    this.a.play('purge', p);
+    this.shake = 0.5;
+    this.beam.visible = true;
+    this.beam.position.copy(p);
+    this.beamT = 1;
+    this.purL.p.copy(p).y += 0.8;
+    this.purL.on = true;
+    this.g.puff(p, 70, { c: [2.2, 0.7, 5], a: 0, sp: 11, s: 0.035, life: 0.8, g: 4 });
+    this.g.puff(p, 26, { c: [0.3, 0.16, 0.5], a: 0.4, sp: 5, s: 0.3, life: 1.1, g: -1, grow: 0.7 });
+    this.noise(30, p);
+    for (const n of this.nests?.list || [])
+      if (n.active && !n.dead && Math.hypot(n.x - p.x, n.z - p.z) < 6) this.nests.hurt(n, 200, this);
+    for (const e of this.foes)
+      if (!e.dead) {
+        const d = e.p.distanceTo(p);
+        if (d < 7) {
+          e.burn = 3;
+          e.hurt(190 * (1 - d / 9) * (e.k === 'warlord' ? 1.4 : 1), {
+            type: 'purge',
+            dir: V(e.p.x - p.x, 0, e.p.z - p.z).normalize(),
+            poise: 160
+          });
+        }
+      }
+    for (const s of this.W.sacs)
+      if (!s.dead && Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z) < 6) this.hitSac(s, 200);
+  }
+  hitSac(s, d) {
+    if (s.dead) return;
+    s.hp -= d;
+    s.t = 1;
+    if (s.hp <= 0) {
+      s.dead = true;
+      s.m.visible = false;
+      const p = V(s.x, s.y, s.z);
+      this.a.play('break', p);
+      this.g.blood(p, null, 60);
+      this.g.puff(p, 40, { c: [0.35, 0.06, 0.05], a: 0.8, sp: 6, s: 0.12, life: 1 });
+      for (let i = 0; i < 4; i++) this.g.decal(s.x + rand(-1.5, 1.5), s.z + rand(-1.5, 1.5), rand(0.8, 1.6));
+      this.S.sacs.push(this.W.sacs.indexOf(s));
+      const n = this.W.sacs.filter((q) => !q.dead).length;
+      if (this.S.church) {
+        this.xp(50, 'brood sac');
+        if (n) {
+          this.ui.say(
+            'INES',
+            n === 1
+              ? 'One left. The walls are screaming, I can hear it from here.'
+              : pick([
+                  'That is one. Keep burning.',
+                  'It felt that. Everything felt that.',
+                  'Good. Do not stop moving.'
+                ])
+          );
+          for (let i = 0; i < 3; i++)
+            this.addFoe(pick(['thrall', 'thrall', 'ripper']), rand(-5, 5), rand(-146, -138), { hunt: 1 });
+        } else this.bossIn();
+      }
+    }
+  }
   /* ---------- world state ---------- */
-  inside(p) { return Math.abs(p.x) < 20 && p.z > 62 && p.z < 98; } token(e) { let n = 0; for (const f of this.foes) if (f !== e && (f.atk && !f.atk.T.structure || f.air && !f.air.safe)) n++; return n < (this.S.night ? 3 : 2); }
-  addFoe(k, x, z, o = {}) { const e = new Foe(this, k, x, z, o); if (o.hunt) { e.hunting = true; e.aw = 1; e.st = 'hunt'; } this.foes.push(e); return e; }
-  spawnDay() { this.clearFoes(); const S = this.S; SPAWNS.forEach(([k, x, z, day, feed], i) => { if (S.dead.includes(i) || day > S.nights || (S.mode === 'hold' && !this.inside(V(x, 0, z)) && i % 3 === 0)) return; if (x < -62 && S.nights > 0 && i % 2) return; this.addFoe(k, x, z, { id: i, feed, hpx: 1 + S.nights * .08 }); }); } clearFoes() { this.foes.forEach(e => e.dispose()); this.foes = []; this.boss = null; }
-  killed(e, o) { const S = this.S; S.kills++; if (e.id !== undefined) S.dead.push(e.id); if (o.silent) S.silent++; this.xp(e.D.xp + (o.silent ? 12 : 0), o.silent ? 'silent' : o.head ? 'headshot' : ''); if (e.st1 === 'siege' || e.st === 'siege' || e.side) this.siege && (this.siege.k++); if (e === this.boss) return this.win(); if (Math.random() < (S.night ? .2 : .26) + (e.D.armor ? 1 : 0)) { const sg = !S.carbine || Math.random() < .55; this.drop(e.p, sg ? 'shells' : 'rounds', sg ? 2 : 6); } if (e.D.armor && e.k === 'knight') this.drop(e.p, 'purge', 1); }
-  drop(p, k, n) { const m = new THREE.Mesh(new THREE.BoxGeometry(.2, .14, .15), new THREE.MeshStandardMaterial({ color: k === 'purge' ? 0x5a2aaa : k === 'shells' ? 0x8a1a12 : 0x5c6246, emissive: k === 'purge' ? 0x4a1aa0 : 0x401408, roughness: .5 })); m.position.set(p.x + rand(-.4, .4), .09, p.z + rand(-.4, .4)); m.rotation.y = rand(6); this.g.scene.add(m); this.picks.push({ m, k, n, t: 90 }); }
-  hitSeg(s, d) { if (s.broken) return; s.hp -= d * 1.35; s.shake = .4; this.a.play('fence', V(s.x, 1, s.z)); if (s.hp <= 0) { s.hp = 0; s.broken = true; this.W.restamp(s.col, false); this.a.play('break', V(s.x, 1, s.z)); this.ui.news('The ' + s.n + ' is down'); this.shake = .3; this.g.puff(V(s.x, 1, s.z), 40, { c: [.3, .26, .22], a: .5, sp: 5, s: .1, life: 1 }); } }
-  hitGen(d) { const G = this.W.gen; G.hp -= d * .55; this.g.sparks(V(G.x, 1.2, G.z), 10); this.a.play('clang', V(G.x, 1, G.z)); if (!this.genW && G.hp < G.max * .6) { this.genW = 1; this.ui.say('INES', 'They are on the generator! Get them off it!'); } if (G.hp <= 0 && !this.P.dead) { G.hp = 0; this.die('The generator died, and the dark came over the fence.'); this.a.play('break', V(G.x, 1, G.z)); } }
-  setGate(o, q) { const s = this.W.segs[1]; if (s.broken) return; s.open = o; this.W.restamp(s.col, !o); if (!q) this.a.play('fence', V(s.x, 1, s.z)); }
-  segCost(s) { return s.broken ? [{ wood: 3, scrap: 2 }, 'Rebuild the ' + s.n] : s.hp < s.max * .97 ? [{ wood: 1 }, 'Repair the ' + s.n] : s.lvl < 3 ? [{ wood: 4, scrap: 1 }, 'Brace the ' + s.n] : null; }
-  doSeg(s) { const c = this.segCost(s); if (!c || !this.can(c[0])) return; this.pay(c[0]); this.a.play('hammer', V(s.x, 1, s.z)); if (s.broken) { s.broken = false; s.hp = s.max * .6; if (!s.open) this.W.restamp(s.col, true); } else if (s.hp < s.max * .97) s.hp = Math.min(s.max, s.hp + s.max * .4); else { s.lvl++; s.max += 170; s.hp = s.max; this.boards(s); this.xp(10, 'built'); } this.checkBuilt(); }
-  boards(s) { while (s.boards.length) { s.g.remove(s.boards.pop()); } const bg = new THREE.Group(); this.wm ||= new THREE.MeshStandardMaterial({ color: 0x9a8468, roughness: .85 }); for (let l = 0; l < s.lvl; l++) for (let i = 0; i < 4; i++) { const h = rand(1.8, 2.7), m = new THREE.Mesh(new THREE.BoxGeometry(l === 1 ? s.L * .24 : .19, l === 1 ? .19 : h, .06), this.wm); m.position.set((i + .5 - 2) * s.L / 4 + rand(-.5, .5), l === 1 ? rand(.7, 1.8) : h / 2, .1 + l * .06); m.rotation.z = rand(-.45, .45); m.castShadow = true; bg.add(m); } if (s.lvl) { flat(bg); s.g.add(bg); s.boards.push(bg); } }
-  slotMeshes() { const M = (c, m = .7) => new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: m }), dk = M(0x232528), wd = M(0x8a7458, 0); this.ghost = new THREE.MeshBasicMaterial({ color: 0xe8261a, transparent: true, opacity: .16, depthWrite: false }); for (const s of this.W.slots) { const g = new THREE.Group(), add = (ge, m, x, y, z, rx = 0, rz = 0) => { const q = new THREE.Mesh(ge, m); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); q.castShadow = true; g.add(q); return q; }; if (s.k === 'spikes') { for (let i = 0; i < 9; i++) { const q = add(new THREE.ConeGeometry(.07, 1.7, 5), wd, (i - 4) * .85, .62, 0, i % 2 ? .75 : -.75); } add(new THREE.CylinderGeometry(.07, .07, 7.4, 6), wd, 0, .42, 0, 0, PI / 2); } else if (s.k === 'sentry') { for (let i = 0; i < 3; i++) { const a = i * 2.09; add(new THREE.CylinderGeometry(.03, .03, 1.2, 6), dk, Math.sin(a) * .3, .5, Math.cos(a) * .3, Math.cos(a) * .55, -Math.sin(a) * .55); } const h = s.head = new THREE.Group(); h.position.y = 1.15; const q = new THREE.Mesh(new THREE.BoxGeometry(.24, .26, .5), dk), b = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .7, 8), dk); b.rotation.x = PI / 2; b.position.z = .5; const l = new THREE.Mesh(new THREE.SphereGeometry(.03, 6, 5), new THREE.MeshBasicMaterial({ color: C3(0xff2010).multiplyScalar(4) })); l.position.set(.08, .1, .26); h.add(q, b, l); g.add(h); } else { add(new THREE.CylinderGeometry(.05, .07, 2.6, 8), dk, 0, 1.3, 0); add(new THREE.BoxGeometry(1.1, .5, .2), dk, 0, 2.7, 0, .2); s.em = add(new THREE.BoxGeometry(1, .4, .04), new THREE.MeshBasicMaterial({ color: 0x151018 }), 0, 2.7, .12, .2); s.L = this.g.light(V(s.x, 2.2, s.z - 4), 0x7a3cff, 70, 15, .06); s.L.on = false; } flat(g, [s.em]); g.position.set(s.x, 0, s.z); g.rotation.y = s.ry; g.visible = false; this.g.scene.add(g); s.g = g; const gh = new THREE.Mesh(new THREE.BoxGeometry(s.k === 'spikes' ? 7 : .9, s.k === 'uv' ? 2.6 : 1.1, .9), this.ghost); gh.position.set(s.x, s.k === 'uv' ? 1.3 : .55, s.z); gh.rotation.y = s.ry; gh.layers.set(1); this.g.scene.add(gh); s.gh = gh; } }
-  doSlot(s) { const c = BUILD[s.k][1]; if (s.lvl || !this.can(c)) return; this.pay(c); s.lvl = 1; s.hp = 100; s.g.visible = true; this.a.play('hammer', V(s.x, 1, s.z)); this.xp(15, 'built'); this.checkBuilt(); } checkBuilt() { this.S.built = (this.S.built || 0) + 1; }
-  defences(dt) { const W = this.W, on = W.gen.on && W.gen.hp > 0 && !(this.director?.blackoutT > 0), P = this.P; for (const s of W.slots) { s.gh.visible = !s.lvl && dist2(P.p, s) < 14 && !this.S.night; if (!s.lvl) continue; s.cd -= dt; if (s.k === 'spikes') { for (const e of this.foes) if (!e.dead && !e.air && e.k !== 'warlord') { const dx = Math.abs(s.ry ? e.p.z - s.z : e.p.x - s.x), dz = Math.abs(s.ry ? e.p.x - s.x : e.p.z - s.z); if (dx < 3.9 && dz < .9 && !(e.spk > this.t)) { e.spk = this.t + 1.1; e.slow = 1.2; e.hurt(24, { type: 'trap', poise: 12 }); s.hp -= 3.4; if (s.hp <= 0) { s.lvl = 0; s.g.visible = false; this.a.play('break', V(s.x, 1, s.z)); break; } } } } else if (s.k === 'uv') { s.L.on = on; s.em.material.color.set(on ? 0x8a4cff : 0x151018); if (on) s.em.material.color.multiplyScalar(4); if (on) for (const e of this.foes) if (!e.dead && Math.abs(e.p.x - s.x) < 5.5 && e.p.z < s.z && e.p.z > s.z - 11) e.burn = Math.max(e.burn, .3); } else if (on) { let b = null, bd = 23; for (const e of this.foes) if (!e.dead && e.vis && (e.hunting || e.st === 'siege')) { const d = dist2(e.p, s); if (d < bd) { bd = d; b = e; } } if (b) { const a = Math.atan2(b.p.x - s.x, b.p.z - s.z) - s.ry; s.head.rotation.y = turnTo(s.head.rotation.y, a, 5 * dt); if (s.cd <= 0 && Math.abs(angDiff(s.head.rotation.y, a)) < .15) { s.cd = .3; const dir = V(b.p.x - s.x, 0, b.p.z - s.z).normalize(), m = V(s.x, 1.15, s.z).addScaledVector(dir, .9); this.a.play('pistol', m); this.g.puff(m, 4, { c: [6, 3, .8], a: 0, dir, sp: 12, s: .014, life: .12, g: 0, sprd: .3 }); this.g.flash.position.copy(m); this.g.flash.intensity = 34; b.hurt(7, { type: 'gun', dir, ally: 1, poise: 5 }); } } } }
-    for (const s of W.segs) { if (s.shake > 0) s.shake -= dt; const t = s.broken ? -1.42 : s.open ? 0 : 0; s.g.rotation.order = 'YXZ'; s.g.rotation.x = damp(s.g.rotation.x, t + (s.shake > 0 ? Math.sin(this.t * 50) * .03 : 0) - (1 - s.hp / s.max) * .12, 7, dt); if (s.gate) s.g.position.x = damp(s.g.position.x, s.open ? s.x + 11 : s.x, 4, dt); } for (const T of W.towers) { T.L.on = on; T.e.color.setHex(on ? 0xffffff : 0x0a0303); if (on) T.e.color.multiplyScalar(3 + noise2(this.t * 6, T.x) * .8); } W.gen.led.material.color.set(on ? 0x20ff60 : 0xff2010).multiplyScalar(4); W.gen.light.c.set(on ? 0x30ff70 : 0xff2010); W.gen.light.i = on ? 6 : 14; if (on) W.gen.g.position.y = Math.sin(this.t * 70) * .006; }
+  inside(p) {
+    return Math.abs(p.x) < 20 && p.z > 62 && p.z < 98;
+  }
+  token(e) {
+    let n = 0;
+    for (const f of this.foes)
+      if (f !== e && (f.callT > 0 || (f.atk && !f.atk.T.structure) || (f.air && !f.air.safe))) n++;
+    return n < (this.S.night ? 3 : 2);
+  }
+  addFoe(k, x, z, o = {}) {
+    const e = new Foe(this, k, x, z, o);
+    if (o.id === 0) e.yaw = Math.PI / 2;
+    if (o.hunt) {
+      e.hunting = true;
+      e.aw = 1;
+      e.st = 'hunt';
+    }
+    this.foes.push(e);
+    return e;
+  }
+  spawnDay() {
+    this.clearFoes();
+    const S = this.S;
+    SPAWNS.forEach(([k, x, z, day, feed], i) => {
+      if (
+        S.dead.includes(i) ||
+        day > S.nights ||
+        (S.mode === 'hold' && !this.inside(V(x, 0, z)) && i % 3 === 0)
+      )
+        return;
+      if (x < -62 && S.nights > 0 && i % 2) return;
+      this.addFoe(k, x, z, { id: i, feed, hpx: 1 + S.nights * 0.08 });
+    });
+  }
+  clearFoes() {
+    this.foes.forEach((e) => e.dispose());
+    this.foes = [];
+    this.boss = null;
+  }
+  killed(e, o) {
+    const S = this.S;
+    S.kills++;
+    if (e.id !== undefined) S.dead.push(e.id);
+    if (o.silent) S.silent++;
+    this.xp(e.D.xp + (o.silent ? 12 : 0), o.silent ? 'silent' : o.head ? 'headshot' : '');
+    if (e.st1 === 'siege' || e.st === 'siege' || e.side) this.siege && this.siege.k++;
+    if (e === this.boss) return this.win();
+    if (Math.random() < (S.night ? 0.2 : 0.26) + (e.D.armor ? 1 : 0)) {
+      const sg = !S.carbine || Math.random() < 0.55;
+      this.drop(e.p, sg ? 'shells' : 'rounds', sg ? 2 : 6);
+    }
+    if (e.D.armor && e.k === 'knight') this.drop(e.p, 'purge', 1);
+  }
+  drop(p, k, n) {
+    const m = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 0.14, 0.15),
+      new THREE.MeshStandardMaterial({
+        color: k === 'purge' ? 0x5a2aaa : k === 'shells' ? 0x8a1a12 : 0x5c6246,
+        emissive: k === 'purge' ? 0x4a1aa0 : 0x401408,
+        roughness: 0.5
+      })
+    );
+    m.position.set(p.x + rand(-0.4, 0.4), 0.09, p.z + rand(-0.4, 0.4));
+    m.rotation.y = rand(6);
+    this.g.scene.add(m);
+    this.picks.push({ m, k, n, t: 90 });
+  }
+  hitSeg(s, d) {
+    if (s.broken) return;
+    s.hp -= d * 1.35;
+    s.shake = 0.4;
+    this.a.play('fence', V(s.x, 1, s.z));
+    if (s.hp <= 0) {
+      s.hp = 0;
+      s.broken = true;
+      this.W.restamp(s.col, false);
+      this.a.play('break', V(s.x, 1, s.z));
+      this.ui.news('The ' + s.n + ' is down');
+      this.shake = 0.3;
+      this.g.puff(V(s.x, 1, s.z), 40, { c: [0.3, 0.26, 0.22], a: 0.5, sp: 5, s: 0.1, life: 1 });
+    }
+  }
+  hitGen(d) {
+    const G = this.W.gen;
+    G.hp -= d * 0.55;
+    this.g.sparks(V(G.x, 1.2, G.z), 10);
+    this.a.play('clang', V(G.x, 1, G.z));
+    if (!this.genW && G.hp < G.max * 0.6) {
+      this.genW = 1;
+      this.ui.say('INES', 'They are on the generator! Get them off it!');
+    }
+    if (G.hp <= 0 && !this.P.dead) {
+      G.hp = 0;
+      this.die('The generator died, and the dark came over the fence.');
+      this.a.play('break', V(G.x, 1, G.z));
+    }
+  }
+  setGate(o, q) {
+    const s = this.W.segs[1];
+    if (s.broken) return;
+    s.open = o;
+    this.W.restamp(s.col, !o);
+    if (!q) this.a.play('fence', V(s.x, 1, s.z));
+  }
+  segCost(s) {
+    return s.broken
+      ? [{ wood: 3, scrap: 2 }, 'Rebuild the ' + s.n]
+      : s.hp < s.max * 0.97
+        ? [{ wood: 1 }, 'Repair the ' + s.n]
+        : s.lvl < 3
+          ? [{ wood: 4, scrap: 1 }, 'Brace the ' + s.n]
+          : null;
+  }
+  doSeg(s) {
+    const c = this.segCost(s);
+    if (!c || !this.can(c[0])) return;
+    this.pay(c[0]);
+    this.a.play('hammer', V(s.x, 1, s.z));
+    if (s.broken) {
+      s.broken = false;
+      s.hp = s.max * 0.6;
+      if (!s.open) this.W.restamp(s.col, true);
+    } else if (s.hp < s.max * 0.97) s.hp = Math.min(s.max, s.hp + s.max * 0.4);
+    else {
+      s.lvl++;
+      s.max += 170;
+      s.hp = s.max;
+      this.boards(s);
+      this.xp(10, 'built');
+    }
+    this.checkBuilt();
+  }
+  boards(s) {
+    while (s.boards.length) {
+      s.g.remove(s.boards.pop());
+    }
+    const bg = new THREE.Group();
+    this.wm ||= new THREE.MeshStandardMaterial({ color: 0x9a8468, roughness: 0.85 });
+    for (let l = 0; l < s.lvl; l++)
+      for (let i = 0; i < 4; i++) {
+        const h = rand(1.8, 2.7),
+          m = new THREE.Mesh(
+            new THREE.BoxGeometry(l === 1 ? s.L * 0.24 : 0.19, l === 1 ? 0.19 : h, 0.06),
+            this.wm
+          );
+        m.position.set(
+          ((i + 0.5 - 2) * s.L) / 4 + rand(-0.5, 0.5),
+          l === 1 ? rand(0.7, 1.8) : h / 2,
+          0.1 + l * 0.06
+        );
+        m.rotation.z = rand(-0.45, 0.45);
+        m.castShadow = true;
+        bg.add(m);
+      }
+    if (s.lvl) {
+      flat(bg);
+      s.g.add(bg);
+      s.boards.push(bg);
+    }
+  }
+  slotMeshes() {
+    const M = (c, m = 0.7) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: m }),
+      dk = M(0x232528),
+      wd = M(0x8a7458, 0);
+    this.ghost = new THREE.MeshBasicMaterial({
+      color: 0xe8261a,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false
+    });
+    for (const s of this.W.slots) {
+      const g = new THREE.Group(),
+        add = (ge, m, x, y, z, rx = 0, rz = 0) => {
+          const q = new THREE.Mesh(ge, m);
+          q.position.set(x, y, z);
+          q.rotation.set(rx, 0, rz);
+          q.castShadow = true;
+          g.add(q);
+          return q;
+        };
+      if (s.k === 'spikes') {
+        for (let i = 0; i < 9; i++) {
+          const q = add(
+            new THREE.ConeGeometry(0.07, 1.7, 5),
+            wd,
+            (i - 4) * 0.85,
+            0.62,
+            0,
+            i % 2 ? 0.75 : -0.75
+          );
+        }
+        add(new THREE.CylinderGeometry(0.07, 0.07, 7.4, 6), wd, 0, 0.42, 0, 0, PI / 2);
+      } else if (s.k === 'sentry') {
+        for (let i = 0; i < 3; i++) {
+          const a = i * 2.09;
+          add(
+            new THREE.CylinderGeometry(0.03, 0.03, 1.2, 6),
+            dk,
+            Math.sin(a) * 0.3,
+            0.5,
+            Math.cos(a) * 0.3,
+            Math.cos(a) * 0.55,
+            -Math.sin(a) * 0.55
+          );
+        }
+        const h = (s.head = new THREE.Group());
+        h.position.y = 1.15;
+        const q = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 0.5), dk),
+          b = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 8), dk);
+        b.rotation.x = PI / 2;
+        b.position.z = 0.5;
+        const l = new THREE.Mesh(
+          new THREE.SphereGeometry(0.03, 6, 5),
+          new THREE.MeshBasicMaterial({ color: C3(0xff2010).multiplyScalar(4) })
+        );
+        l.position.set(0.08, 0.1, 0.26);
+        h.add(q, b, l);
+        g.add(h);
+      } else {
+        add(new THREE.CylinderGeometry(0.05, 0.07, 2.6, 8), dk, 0, 1.3, 0);
+        add(new THREE.BoxGeometry(1.1, 0.5, 0.2), dk, 0, 2.7, 0, 0.2);
+        s.em = add(
+          new THREE.BoxGeometry(1, 0.4, 0.04),
+          new THREE.MeshBasicMaterial({ color: 0x151018 }),
+          0,
+          2.7,
+          0.12,
+          0.2
+        );
+        s.L = this.g.light(V(s.x, 2.2, s.z - 4), 0x7a3cff, 70, 15, 0.06);
+        s.L.on = false;
+      }
+      flat(g, [s.em]);
+      g.position.set(s.x, 0, s.z);
+      g.rotation.y = s.ry;
+      g.visible = false;
+      this.g.scene.add(g);
+      s.g = g;
+      const gh = new THREE.Mesh(
+        new THREE.BoxGeometry(s.k === 'spikes' ? 7 : 0.9, s.k === 'uv' ? 2.6 : 1.1, 0.9),
+        this.ghost
+      );
+      gh.position.set(s.x, s.k === 'uv' ? 1.3 : 0.55, s.z);
+      gh.rotation.y = s.ry;
+      gh.layers.set(1);
+      this.g.scene.add(gh);
+      s.gh = gh;
+    }
+  }
+  doSlot(s) {
+    const c = BUILD[s.k][1];
+    if (s.lvl || !this.can(c)) return;
+    this.pay(c);
+    s.lvl = 1;
+    s.hp = 100;
+    s.g.visible = true;
+    this.a.play('hammer', V(s.x, 1, s.z));
+    this.xp(15, 'built');
+    this.checkBuilt();
+  }
+  checkBuilt() {
+    this.S.built = (this.S.built || 0) + 1;
+  }
+  defences(dt) {
+    const W = this.W,
+      on = W.gen.on && W.gen.hp > 0 && !(this.director?.blackoutT > 0),
+      P = this.P;
+    for (const s of W.slots) {
+      s.gh.visible = !s.lvl && dist2(P.p, s) < 14 && !this.S.night;
+      if (!s.lvl) continue;
+      s.cd -= dt;
+      if (s.k === 'spikes') {
+        for (const e of this.foes)
+          if (!e.dead && !e.air && e.k !== 'warlord') {
+            const dx = Math.abs(s.ry ? e.p.z - s.z : e.p.x - s.x),
+              dz = Math.abs(s.ry ? e.p.x - s.x : e.p.z - s.z);
+            if (dx < 3.9 && dz < 0.9 && !(e.spk > this.t)) {
+              e.spk = this.t + 1.1;
+              e.slow = 1.2;
+              e.hurt(24, { type: 'trap', poise: 12 });
+              s.hp -= 3.4;
+              if (s.hp <= 0) {
+                s.lvl = 0;
+                s.g.visible = false;
+                this.a.play('break', V(s.x, 1, s.z));
+                break;
+              }
+            }
+          }
+      } else if (s.k === 'uv') {
+        s.L.on = on;
+        s.em.material.color.set(on ? 0x8a4cff : 0x151018);
+        if (on) s.em.material.color.multiplyScalar(4);
+        if (on)
+          for (const e of this.foes)
+            if (!e.dead && Math.abs(e.p.x - s.x) < 5.5 && e.p.z < s.z && e.p.z > s.z - 11)
+              e.burn = Math.max(e.burn, 0.3);
+      } else if (on) {
+        let b = null,
+          bd = 23;
+        for (const e of this.foes)
+          if (!e.dead && e.vis && (e.hunting || e.st === 'siege')) {
+            const d = dist2(e.p, s);
+            if (d < bd) {
+              bd = d;
+              b = e;
+            }
+          }
+        if (b) {
+          const a = Math.atan2(b.p.x - s.x, b.p.z - s.z) - s.ry;
+          s.head.rotation.y = turnTo(s.head.rotation.y, a, 5 * dt);
+          if (s.cd <= 0 && Math.abs(angDiff(s.head.rotation.y, a)) < 0.15) {
+            s.cd = 0.3;
+            const dir = V(b.p.x - s.x, 0, b.p.z - s.z).normalize(),
+              m = V(s.x, 1.15, s.z).addScaledVector(dir, 0.9);
+            this.a.play('pistol', m);
+            this.g.puff(m, 4, { c: [6, 3, 0.8], a: 0, dir, sp: 12, s: 0.014, life: 0.12, g: 0, sprd: 0.3 });
+            this.g.flash.position.copy(m);
+            this.g.flash.intensity = 34;
+            b.hurt(7, { type: 'gun', dir, ally: 1, poise: 5 });
+          }
+        }
+      }
+    }
+    for (const beacon of W.beacons) beacon.i = this.S.night ? 22 + 16 * Math.sin(this.t * 5) : 7;
+    for (const s of W.segs) {
+      if (s.shake > 0) s.shake -= dt;
+      const t = s.broken ? -1.42 : s.open ? 0 : 0;
+      s.g.rotation.order = 'YXZ';
+      s.g.rotation.x = damp(
+        s.g.rotation.x,
+        t + (s.shake > 0 ? Math.sin(this.t * 50) * 0.03 : 0) - (1 - s.hp / s.max) * 0.12,
+        7,
+        dt
+      );
+      if (s.gate) s.g.position.x = damp(s.g.position.x, s.open ? s.x + 11 : s.x, 4, dt);
+    }
+    for (const T of W.towers) {
+      T.L.on = on;
+      T.e.color.setHex(on ? 0xffffff : 0x0a0303);
+      if (on) T.e.color.multiplyScalar(3 + noise2(this.t * 6, T.x) * 0.8);
+    }
+    W.gen.led.material.color.set(on ? 0x20ff60 : 0xff2010).multiplyScalar(4);
+    W.gen.light.c.set(on ? 0x30ff70 : 0xff2010);
+    W.gen.light.i = on ? 6 : 14;
+    if (on) W.gen.g.position.y = Math.sin(this.t * 70) * 0.006;
+  }
   /* ---------- interaction ---------- */
   interact(dt) {
-    const P = this.P, S = this.S, W = this.W, K = this.keys, pr = this.prompts = []; this.use = null; this.fin = null; if (P.dead || this.busy()) return; let build = null; const near = (o, r) => Math.hypot(o.x - P.p.x, o.z - P.p.z) < r && Math.abs((o.y || 0) - P.p.y) < 1.5;
+    const P = this.P,
+      S = this.S,
+      W = this.W,
+      K = this.keys,
+      pr = (this.prompts = []);
+    this.use = null;
+    this.fin = null;
+    if (this.busy()) {
+      this.holdT = 0;
+      return;
+    }
+    let build = null;
+    const near = (o, r) => Math.hypot(o.x - P.p.x, o.z - P.p.z) < r && Math.abs((o.y || 0) - P.p.y) < 1.5;
     // finishers
-    if (P.aim < .5) { let b = null, bd = 1e9, kd; const rp = S.sk.reaper ? 1.4 : 1; for (const e of this.foes) { if (e.dead || e.air || !e.vis || e.locked) continue; const d = dist2(P.p, e.p) - e.r, dy = P.p.y - e.p.y, an = Math.abs(angDiff(this.yaw, Math.atan2(e.p.x - P.p.x, e.p.z - P.p.z))); let k = null; if (dy > 2.2 && d < 5.2 * rp && an < .8 && e.st !== 'cling') k = 'leap'; else if (Math.abs(dy) < 1 && e.st === 'stag' && d < 2.2) k = 'fin'; else if (Math.abs(dy) < 1 && !e.hunting && e.st !== 'siege' && d < 1.7 * rp && Math.abs(angDiff(e.yaw, Math.atan2(P.p.x - e.p.x, P.p.z - e.p.z))) > 1.5) k = 'silent'; if (k && d + an < bd) { bd = d + an; b = e; kd = k; } } if (b) { pr.push({ k: 'F', t: { leap: 'Leap kill', fin: 'Finish', silent: 'Silent kill' }[kd] }); this.fin = () => this.execute(b, kd); } }
-    for (const n of this.nests?.list || []) if (n.active && !n.dead && near(n, 2.8)) { pr.push({ k: 'E', t: 'Burn brood nest', s: this.count('purge') ? '1 purge charge' : 'Requires a purge charge', no: !this.count('purge') }); if (this.count('purge')) this.use = () => this.burnNest(n); break; }
-    if (!this.use) for (const l of W.loot) if (!l.open && near(l, 1.55)) { pr.push({ k: 'E', t: 'Search' }); this.use = () => this.openLoot(l); break; }
-    if (!this.use) for (const n of W.notes) if (!n.got && near(n, 1.6)) { pr.push({ k: 'E', t: 'Read' }); this.use = () => { n.got = true; S.notes.push(W.notes.indexOf(n)); this.mode = 'note'; this.free(); $('#note div').innerHTML = `<h4>${n.t}</h4>${n.b}<small>Press any key to put it down</small>`; this.ui.show('#note'); this.xp(15, 'note'); this.a.play('loot'); }; break; }
-    if (!this.use) for (const l of W.climbs) { if (Math.hypot(l.x - P.p.x, l.z - P.p.z) < 1.3 && Math.abs(P.p.y - l.y0) < 1) { pr.push({ k: 'E', t: 'Climb' }); this.use = () => { P.yaw = l.ry; P.tw = { a: V(l.x, l.y0, l.z + Math.cos(l.ry + PI) * .35), b: V(l.x, l.y1, l.z + .2), t: 0, d: 1.7, lin: 1, climb: 1, done: () => { P.tw = { a: P.p.clone(), b: V(l.tx, l.y1 + .02, l.tz), t: 0, d: .3 }; } }; }; } }
-    for (const a of this.allies) { if (a.show === false) continue; if (a.down && near(a.p, 1.9)) { pr.push({ k: 'E', t: 'Hold to help ' + a.name + ' up' }); if (this.held('KeyE', 'rev' + a.name, 1.5, dt)) { a.up(); this.a.play('heal'); this.ui.say(a.name.toUpperCase(), 'I owe you one.'); this.xp(20, 'revive'); } } else if (!a.on && near(a.p, 2.6) && !this.use) { const foe = this.foes.some(e => !e.dead && dist2(e.p, a.p) < 15 && (e.hunting || a.k === 'cole')); if (foe) pr.push({ k: 'E', t: 'Clear the vampires first', no: 1 }); else { pr.push({ k: 'E', t: 'Talk to ' + a.name }); this.use = () => this.recruit(a); } } }
-    if (this.inside(P.p) || P.p.z > 55 && Math.abs(P.p.x) < 28) { const G = W.gen; if (!G.on && near(G, 2.6)) { const c = { fuel: 2, parts: 2 }, ok = this.can(c); pr.push({ k: 'E', t: 'Hold to start the generator', s: cost(c, k => this.have(k)), no: !ok }); if (ok && this.held('KeyE', 'gen', 2.2, dt)) this.startGen(); } else if (G.on && G.hp < G.max * .97 && near(G, 2.6)) { const c = { parts: 1 }; pr.push({ k: 'B', t: 'Repair the generator', s: cost(c, k => this.have(k)), no: !this.can(c) }); build = { id: 'g', f: () => { if (this.can(c)) { this.pay(c); G.hp = Math.min(G.max, G.hp + 160); this.a.play('hammer'); } } }; }
-      if (!this.use && near(W.stash, 2)) { pr.push({ k: 'E', t: 'Stash materials', s: 'keeps ammo, dressings and charges on you' }); this.use = () => { let n = 0; for (const k in S.inv) if (!['shells', 'rounds', 'medkit', 'purge'].includes(k) && S.inv[k]) { S.stash[k] = (S.stash[k] || 0) + S.inv[k]; n += S.inv[k]; S.inv[k] = 0; } this.ui.toast(n ? `Stashed ${n} items` : 'Nothing to stash'); this.a.play('loot'); }; } if (!this.use && this.nearBench()) { pr.push({ k: 'E', t: 'Workbench' }); this.use = () => this.key('Tab'); } if (!this.use && !S.night && near(W.bell, 1.8) && this.canNight()) { pr.push({ k: 'E', t: 'Ring the bell', s: 'brings the night on now' }); this.use = () => { this.a.play('bell', P.p); this.nightfall(); }; }
-      const g = W.segs[1]; if (!this.use && !g.broken && Math.abs(P.p.x) < 6 && Math.abs(P.p.z - 62) < 2.4) { pr.push({ k: 'E', t: g.open ? 'Close the gate' : 'Open the gate' }); this.use = () => this.setGate(!g.open); } if (!build) for (const s of W.slots) if (!s.lvl && dist2(P.p, s) < (s.k === 'spikes' ? 4 : 2.2)) { const b = BUILD[s.k]; pr.push({ k: 'B', t: 'Hold to build: ' + b[0], s: cost(b[1], k => this.have(k)), no: !this.can(b[1]) }); build = { id: 's' + W.slots.indexOf(s), f: () => this.doSlot(s) }; break; } if (!build) for (const s of W.segs) { const al = Math.abs(s.nx) > .5, a = al ? Math.abs(P.p.z - s.z) : Math.abs(P.p.x - s.x), b = al ? Math.abs(P.p.x - s.x) : Math.abs(P.p.z - s.z); if (a < s.L / 2 && b < 2.1) { const c = this.segCost(s); if (c) { pr.push({ k: 'B', t: c[1], s: cost(c[0], k => this.have(k)) + ` &nbsp; ${Math.ceil(s.hp)}/${s.max}`, no: !this.can(c[0]) }); build = { id: 'f' + s.n + s.lvl, f: () => this.doSeg(s) }; } break; } } } if (build && this.held('KeyB', build.id, .7, dt)) build.f(); if (!this.keys.KeyE && !this.keys.KeyB) { this.holdT = 0; this.holdI = null; this.holdDone = false; } if (this.holdT > 0) pr.push({ bar: clamp(this.holdT / this.holdD) });
+    if (P.aim < 0.5) {
+      let b = null,
+        bd = 1e9,
+        kd;
+      const rp = S.sk.reaper ? 1.4 : 1;
+      for (const e of this.foes) {
+        if (e.dead || e.air || !e.vis || e.locked) continue;
+        const d = dist2(P.p, e.p) - e.r,
+          dy = P.p.y - e.p.y,
+          an = Math.abs(angDiff(this.yaw, Math.atan2(e.p.x - P.p.x, e.p.z - P.p.z)));
+        let k = null;
+        if (dy > 2.2 && d < 5.2 * rp && an < 0.8 && e.st !== 'cling') k = 'leap';
+        else if (Math.abs(dy) < 1 && e.st === 'stag' && d < 2.2) k = 'fin';
+        else if (
+          Math.abs(dy) < 1 &&
+          !e.hunting &&
+          e.st !== 'siege' &&
+          d < 1.7 * rp &&
+          Math.abs(angDiff(e.yaw, Math.atan2(P.p.x - e.p.x, P.p.z - e.p.z))) > 1.5
+        )
+          k = 'silent';
+        if (k && d + an < bd && this.W.canReach(P.p, e.p)) {
+          bd = d + an;
+          b = e;
+          kd = k;
+        }
+      }
+      if (b) {
+        pr.push({ k: 'F', t: { leap: 'Leap kill', fin: 'Finish', silent: 'Silent kill' }[kd] });
+        this.fin = () => this.execute(b, kd);
+      }
+    }
+    for (const n of this.nests?.list || [])
+      if (n.active && !n.dead && near(n, 2.8)) {
+        pr.push({
+          k: 'E',
+          t: 'Burn brood nest',
+          s: this.count('purge') ? '1 purge charge' : 'Requires a purge charge',
+          no: !this.count('purge')
+        });
+        if (this.count('purge')) this.use = () => this.burnNest(n);
+        break;
+      }
+    if (!this.use)
+      for (const l of W.loot)
+        if (!l.open && near(l, 1.55)) {
+          pr.push({ k: 'E', t: 'Search' });
+          this.use = () => this.openLoot(l);
+          break;
+        }
+    if (!this.use)
+      for (const n of W.notes)
+        if (!n.got && near(n, 1.6)) {
+          pr.push({ k: 'E', t: 'Read' });
+          this.use = () => {
+            n.got = true;
+            S.notes.push(W.notes.indexOf(n));
+            this.mode = 'note';
+            this.free();
+            $('#note div').innerHTML = `<h4>${n.t}</h4>${n.b}<small>Press any key to put it down</small>`;
+            this.ui.show('#note');
+            this.xp(15, 'note');
+            this.a.play('loot');
+          };
+          break;
+        }
+    if (!this.use)
+      for (const l of W.climbs) {
+        if (Math.hypot(l.x - P.p.x, l.z - P.p.z) < 1.3 && Math.abs(P.p.y - l.y0) < 1) {
+          pr.push({ k: 'E', t: 'Climb' });
+          this.use = () => {
+            P.yaw = l.ry;
+            P.tw = {
+              a: V(l.x, l.y0, l.z + Math.cos(l.ry + PI) * 0.35),
+              b: V(l.x, l.y1, l.z + 0.2),
+              t: 0,
+              d: 1.7,
+              lin: 1,
+              climb: 1,
+              done: () => {
+                P.tw = { a: P.p.clone(), b: V(l.tx, l.y1 + 0.02, l.tz), t: 0, d: 0.3 };
+              }
+            };
+          };
+        }
+      }
+    for (const a of this.allies) {
+      if (a.show === false) continue;
+      if (a.down && near(a.p, 1.9)) {
+        pr.push({ k: 'E', t: 'Hold to help ' + a.name + ' up' });
+        if (this.held('KeyE', 'rev' + a.name, 1.5, dt)) {
+          a.up();
+          this.a.play('heal');
+          this.ui.say(a.name.toUpperCase(), 'I owe you one.');
+          this.xp(20, 'revive');
+        }
+      } else if (!a.on && near(a.p, 2.6) && !this.use) {
+        const foe = this.foes.some((e) => !e.dead && dist2(e.p, a.p) < 15 && (e.hunting || a.k === 'cole'));
+        if (foe) pr.push({ k: 'E', t: 'Clear the vampires first', no: 1 });
+        else {
+          pr.push({ k: 'E', t: 'Talk to ' + a.name });
+          this.use = () => this.recruit(a);
+        }
+      }
+    }
+    if (this.inside(P.p) || (P.p.z > 55 && Math.abs(P.p.x) < 28)) {
+      const G = W.gen;
+      if (!G.on && near(G, 2.6)) {
+        const c = { fuel: 2, parts: 2 },
+          ok = this.can(c);
+        pr.push({ k: 'E', t: 'Hold to start the generator', s: cost(c, (k) => this.have(k)), no: !ok });
+        if (ok && this.held('KeyE', 'gen', 2.2, dt)) this.startGen();
+      } else if (G.on && G.hp < G.max * 0.97 && near(G, 2.6)) {
+        const c = { parts: 1 };
+        pr.push({ k: 'B', t: 'Repair the generator', s: cost(c, (k) => this.have(k)), no: !this.can(c) });
+        build = {
+          id: 'g',
+          f: () => {
+            if (this.can(c)) {
+              this.pay(c);
+              G.hp = Math.min(G.max, G.hp + 160);
+              this.a.play('hammer');
+            }
+          }
+        };
+      }
+      if (!this.use && near(W.stash, 2)) {
+        pr.push({ k: 'E', t: 'Stash materials', s: 'keeps ammo, dressings and charges on you' });
+        this.use = () => {
+          let n = 0;
+          for (const k in S.inv)
+            if (!['shells', 'rounds', 'medkit', 'purge'].includes(k) && S.inv[k]) {
+              S.stash[k] = (S.stash[k] || 0) + S.inv[k];
+              n += S.inv[k];
+              S.inv[k] = 0;
+            }
+          this.ui.toast(n ? `Stashed ${n} items` : 'Nothing to stash');
+          this.a.play('loot');
+        };
+      }
+      if (!this.use && this.nearBench()) {
+        pr.push({ k: 'E', t: 'Workbench' });
+        this.use = () => this.key('Tab');
+      }
+      if (!this.use && !S.night && near(W.bell, 1.8) && this.canNight()) {
+        pr.push({ k: 'E', t: 'Ring the bell', s: 'brings the night on now' });
+        this.use = () => {
+          this.a.play('bell', P.p);
+          this.nightfall();
+        };
+      }
+      const g = W.segs[1];
+      if (!this.use && !g.broken && Math.abs(P.p.x) < 6 && Math.abs(P.p.z - 62) < 2.4) {
+        pr.push({ k: 'E', t: g.open ? 'Close the gate' : 'Open the gate' });
+        this.use = () => this.setGate(!g.open);
+      }
+      if (!build)
+        for (const s of W.slots)
+          if (!s.lvl && dist2(P.p, s) < (s.k === 'spikes' ? 4 : 2.2)) {
+            const b = BUILD[s.k];
+            pr.push({
+              k: 'B',
+              t: 'Hold to build: ' + b[0],
+              s: cost(b[1], (k) => this.have(k)),
+              no: !this.can(b[1])
+            });
+            build = { id: 's' + W.slots.indexOf(s), f: () => this.doSlot(s) };
+            break;
+          }
+      if (!build)
+        for (const s of W.segs) {
+          const al = Math.abs(s.nx) > 0.5,
+            a = al ? Math.abs(P.p.z - s.z) : Math.abs(P.p.x - s.x),
+            b = al ? Math.abs(P.p.x - s.x) : Math.abs(P.p.z - s.z);
+          if (a < s.L / 2 && b < 2.1) {
+            const c = this.segCost(s);
+            if (c) {
+              pr.push({
+                k: 'B',
+                t: c[1],
+                s: cost(c[0], (k) => this.have(k)) + ` &nbsp; ${Math.ceil(s.hp)}/${s.max}`,
+                no: !this.can(c[0])
+              });
+              build = { id: 'f' + s.n + s.lvl, f: () => this.doSeg(s) };
+            }
+            break;
+          }
+        }
+    }
+    if (build && this.held('KeyB', build.id, 0.7, dt)) build.f();
+    if (this.holdFrame !== this.t) {
+      this.holdT = 0;
+      this.holdI = null;
+      this.holdDone = false;
+    }
+    if (this.holdT > 0) pr.push({ bar: clamp(this.holdT / this.holdD) });
   }
-  held(k, id, d, dt) { if (!this.keys[k]) return false; if (this.holdI !== id) { this.holdI = id; this.holdT = 0; } if (this.holdDone && this.holdDone > this.t) return false; this.holdD = d; this.holdT += dt; if (this.holdT >= d) { this.holdT = 0; this.holdDone = this.t + .25; return true; } return false; }
-  execute(e, k) { const P = this.P, S = this.S, big = e.k === 'warlord'; const fin = (sil) => { const dir = V(Math.sin(P.yaw), 0, Math.cos(P.yaw)); const dm = big ? 260 * this.axeDmg() : e.D.armor ? (sil ? 260 : 330) * this.axeDmg() : 9999; e.locked = false; if (e.st === 'stag' && !big) e.stT = .1; e.poise = Math.max(e.poise, 1); e.hurt(dm, { type: 'exec', silent: sil, big: 1, poise: sil && e.D.armor ? 999 : 0 }); if (S.sk.feast) P.hp = Math.min(P.max, P.hp + 25); }; P.sw = null; if (k === 'leap') { const b = e.p.clone(); P.yaw = Math.atan2(b.x - P.p.x, b.z - P.p.z); b.x -= Math.sin(P.yaw) * (e.r + .3); b.z -= Math.cos(P.yaw) * (e.r + .3); e.locked = true; this.slow = .3; this.a.play('swing', P.p); P.tw = { a: P.p.clone(), b, t: 0, d: .62, h: 1.1, kill: 1, lin: 1, done: () => { this.a.play('heavy', P.p); this.a.play('flesh', P.p); this.g.blood(e.c.world('chest'), V(Math.sin(P.yaw), 0, Math.cos(P.yaw)), 50); this.shake = .45; this.slow = .3; const sil = !e.hunting; P.c.play('heavy', { speed: 2.4 }); fin(sil); this.noise(5); } }; return; } P.yaw = Math.atan2(e.p.x - P.p.x, e.p.z - P.p.z); if (!big) { e.p.x = P.p.x + Math.sin(P.yaw) * (e.r + .62); e.p.z = P.p.z + Math.cos(P.yaw) * (e.r + .62); } e.locked = true; P.c.play('exec', { speed: k === 'silent' ? 1.25 : 1.1 }); P.ex = { e, t: 0, n: 0, back: k === 'silent' || big, kill: () => fin(k === 'silent') }; if (big) P.ex.e = { c: e.c, set yaw(v) { }, set locked(v) { e.locked = v; } }; this.noise(k === 'silent' ? 3 : 6); }
-  openLoot(l) { const S = this.S, i = this.W.loot.indexOf(l); if (l.left) { const rest = {}; for (const k in l.left) { const q = this.give(k, l.left[k]); if (q > 0) rest[k] = q; } if (Object.keys(rest).length) { l.left = rest; this.ui.toast('Satchel full'); return; } l.left = null; this.shut(l, i); return; } const got = {}; const zi = this.W.loot.filter((q, j) => q.zone === l.zone && j < i).length, F = FORCED[l.zone]; if (F && zi < F.length && !S.restock) Object.assign(got, F[zi]); const T = LOOT[l.zone], pool = Object.entries(T).flatMap(([k, v]) => Array(v[2]).fill(k)); const n = l.type === 'locker' || l.type === 'ammo' ? 3 : 2; for (let q = 0; q < n; q++) { const k = pick(pool), r = T[k]; got[k] = (got[k] || 0) + Math.round(rand(r[0], r[1])); } if (l.type === 'crate' || l.type === 'locker') got[l.type === 'crate' ? 'wood' : 'scrap'] = (got[l.type === 'crate' ? 'wood' : 'scrap'] || 0) + 1 + (Math.random() * 2 | 0); if ('rounds' in got && !S.carbine) { got.shells = (got.shells || 0) + 2; delete got.rounds; } this.a.play('loot', this.P.p); this.P.c.play('use', { speed: 1.8 }); this.P.useT = .45; this.P.useF = null; this.noise(3); l.left = got; this.openLoot(l); }
-  shut(l, i) { l.open = true; if (!this.S.opened.includes(i)) this.S.opened.push(i); if (l.type === 'locker') { l.lid.position.set(-.28, .85, .42); l.lid.rotation.y = -1.9; } else { l.lid.userData.p ||= l.lid.position.clone(); l.lid.rotation.x = -1.25; l.lid.position.set(0, l.lid.userData.p.y + .2, -.3); } } unshut(l) { l.open = false; l.left = null; if (l.type === 'locker') { l.lid.position.set(0, .85, .22); l.lid.rotation.y = 0; } else if (l.lid.userData.p) { l.lid.position.copy(l.lid.userData.p); l.lid.rotation.x = 0; } }
-  recruit(a) { a.met = a.on = true; this.S[a.k] = true; this.a.play('quest'); this.xp(80, a.name + ' joined'); if (a.k === 'mara') { this.S.carbine = true; this.give('rounds', 24); this.P.mag.carbine = 20; this.ui.say('MARA', 'Three days with that train for company. Take my spare carbine. You will want it.'); this.ui.say('MARA', 'The tall ones in plate? Bullets slide off. Break their balance, then break them.'); this.ui.hint('<kbd>1</kbd><kbd>2</kbd> switch guns. <kbd>Z</kbd> tells allies to hold or follow.'); } else { this.ui.say('COLE', 'They kept us in the yard like cattle. I stopped being polite about it.'); this.ui.say('COLE', 'I know that cathedral. There are things growing on the pillars. Violet fire is all that hurts them.'); } this.checkpoint(); }
-  startGen() { const S = this.S; this.pay({ fuel: 2, parts: 2 }); S.gen = this.W.gen.on = true; this.a.play('engine', V(0, 1, 80)); this.a.play('quest'); this.xp(60, 'power restored'); this.ui.say('INES', 'Lights! Real lights. Every dead thing in the city can see us now.'); this.ui.say('INES', 'Brace the fence before dark. Ring the bell when you are ready, or wait for them.'); this.checkpoint(); }
-  canNight() { const S = this.S; return S.home && !S.church; } noClock() { return this.S.church || !this.S.home; }
-  nightfall() { const S = this.S; if (S.night) return; const go = () => { S.night = true; this.genW = 0; this.W.gen.hp = this.W.gen.max; this.clearFoes(); const w = nightWave(S.nights), q = []; for (const k in w) for (let i = 0; i < w[k]; i++) q.push([k, k === 'thrall' ? rand() * .92 : k === 'ripper' ? rand(.2, 1) : rand(.4, 1)]); q.sort((a, b) => a[1] - b[1]); this.siege = { q: q.map(e => e[0]), n: q.length, k: 0, t: 5 }; this.setGate(false, 1); this.a.play('quest'); this.a.play('thunder'); this.ui.news(S.nights === 0 ? 'Containment has failed' : 'Night ' + (S.nights + 1) + '. They are coming'); this.ui.say('INES', S.nights === 0 ? 'Every eye in that field just opened. Hold the fence. Protect the generator.' : pick(['More of them tonight. Bigger, too.', 'Same fence, worse company. Hold it.'])); if (!this.inside(this.P.p)) this.ui.say('INES', 'You are outside the wire! Get back here!'); this.W.horde.forEach(h => h.visible = true); }; this.save(this.P.p.z > 40 && Math.abs(this.P.p.x) < 40 ? this.P.p : V(0, 0, 74)); if (S.nights === 0 && S.mode === 'story') this.cine('trailer_S08_00001_.mp4', [[.3, 'The fuel holds. The fence might not.'], [4, 'Beyond the wire, the field opens its eyes.']], go); else go(); }
-  nightLeft() { return this.siege ? this.siege.n - this.siege.k : 0; }
-  siegeTick(dt) { const s = this.siege; if (!s) return; s.t -= dt; const al = this.foes.filter(e => !e.dead).length; if (s.q.length && s.t <= 0 && al < (this.g.q.lights > 8 ? 17 : 13)) { s.t = rand(.5, 1.9) * (this.S.nights ? .62 : 1.1); const k = s.q.shift(), r = Math.random(); const [x, z] = r < .5 ? [rand(-9, 9), rand(41, 46)] : r < .75 ? [rand(-54, -46), rand(66, 92)] : [rand(46, 54), rand(66, 92)]; const e = this.addFoe(k, x, z, { st: 'siege', side: 1, hpx: 1 + this.S.nights * .08 }); e.yaw = Math.atan2(-x, 80 - z); } if (s.k >= s.n || (!s.q.length && al === 0)) this.dawn(); }
-  dawn() { const S = this.S; this.siege = null; S.night = false; S.nights++; this.nests.grow(); this.nests.onDawn(); this.director.onDawn(); S.time = S.mode === 'hold' ? 150 : 600; S.dead = []; this.W.horde.forEach(h => h.visible = false); this.W.gen.hp = this.W.gen.max; this.a.play('bell', V(3.6, 2, 85)); this.a.play('quest'); this.ui.news('Dawn. ' + S.nights + (S.nights === 1 ? ' night' : ' nights') + ' survived'); this.xp(120 + S.nights * 40, 'survived the night'); for (const s of this.W.segs) if (!s.broken) s.hp = Math.min(s.max, s.hp + s.max * .25); S.restock = 1; S.opened = S.opened.filter(i => { if (Math.random() < .55) { this.unshut(this.W.loot[i]); return false; } return true; }); this.spawnDay(); if (S.mode === 'story') { if (S.nights === 1) { this.ui.say('INES', 'You are alive. Good. I have two voices on the radio, Mara and Cole.'); this.ui.say('INES', 'She is in the metro, east. He is in the courtyard, north-west. We need them both.'); } else if (S.mara && S.cole) { this.ui.say('COLE', 'They come from the cathedral. All of them. We end it there.'); } } else { this.S.stash.wood = (this.S.stash.wood || 0) + 8; this.S.stash.scrap = (this.S.stash.scrap || 0) + 8; this.S.stash.powder = (this.S.stash.powder || 0) + 3; this.S.stash.shells = (this.S.stash.shells || 0) + 10; this.S.stash.parts = (this.S.stash.parts || 0) + 2; this.ui.toast('Supplies added to the stash'); this.setGate(true, 1); } this.checkpoint(V(0, 0, 74)); }
-  bossIn() { const go = () => { this.clearFoes(); const b = this.boss = this.addFoe('warlord', 0, -139, { hunt: 1 }); b.p.y = 14; b.yaw = 0; b.air = { a: V(0, 15, -138), b: V(0, 0, -136), t: 0, d: .7, h: 0 }; this.S.boss = true; this.a.play('roar', b.p); this.ui.say('MARA', 'What in God’s name...', 2); this.ui.say('COLE', 'Not His. Together. Now!'); this.P.p.set(0, 0, -122); this.P.v.set(0, 0, 0); this.yaw = PI; this.allies.forEach((a, i) => { if (a.on) { a.p.set(i ? 2.5 : -2.5, 0, -119); a.down = false; a.hp = a.max; } }); this.ui.hint('Sweeps can be dodged through. When he raises both fists, get clear. Purge charges break his armour.', 12); }; this.checkpoint(V(0, 0, -112)); this.cine('trailer_S06_00001_.mp4', [[.2, 'The last sac burns.'], [4.6, 'And what it was feeding wakes up.']], go); }
-  bossAdds(n) { for (let i = 0; i < 3 + n; i++) { const s = i % 2 ? 1 : -1; this.addFoe(i < n ? 'ripper' : 'thrall', s * rand(9.6, 13), rand(-146, -100), { hunt: 1 }); } for (const s of [-1, 1]) this.drop(V(s * 4, 0, -112 - n * 8), n === 1 ? 'shells' : 'purge', n === 1 ? 6 : 1); }
-  win() { this.won = 1; this.slow = 1.4; this.foes.forEach(e => { if (!e.dead) e.die(); }); this.S.done = true; this.clearSave(); localStorage.damnedDone = 1; setTimeout(() => { this.ui.news('The Warlord is dead'); this.ui.say('INES', 'They stopped. All of them, all at once. They just... stopped.'); this.ui.say('MARA', 'Is that light? Is that actual light?'); }, 2500); this.endT = 11; }
-  cine(f, caps, done) { this.mode = 'cine'; this.free(); this.ui.show('#hud', false); this.ui.cine(f, caps, () => { this.play(); done(); }); }
+  held(k, id, d, dt) {
+    if (!this.keys[k]) return false;
+    this.holdFrame = this.t;
+    if (this.holdI !== id) {
+      this.holdI = id;
+      this.holdT = 0;
+    }
+    if (this.holdDone && this.holdDone > this.t) return false;
+    this.holdD = d;
+    this.holdT += dt;
+    if (this.holdT >= d) {
+      this.holdT = 0;
+      this.holdDone = this.t + 0.25;
+      return true;
+    }
+    return false;
+  }
+  execute(e, k) {
+    const P = this.P,
+      S = this.S,
+      big = e.k === 'warlord';
+    const fin = (sil) => {
+      const dir = V(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+      const dm = big ? 260 * this.axeDmg() : e.D.armor ? (sil ? 260 : 330) * this.axeDmg() : 9999;
+      e.locked = false;
+      if (e.st === 'stag' && !big) e.stT = 0.1;
+      e.poise = Math.max(e.poise, 1);
+      e.hurt(dm, { type: 'exec', silent: sil, big: 1, poise: sil && e.D.armor ? 999 : 0 });
+      if (S.sk.feast) P.hp = Math.min(P.max, P.hp + 25);
+    };
+    P.sw = P.next = null;
+    P.reT = 0;
+    if (k === 'leap') {
+      const b = e.p.clone();
+      P.yaw = Math.atan2(b.x - P.p.x, b.z - P.p.z);
+      b.x -= Math.sin(P.yaw) * (e.r + 0.3);
+      b.z -= Math.cos(P.yaw) * (e.r + 0.3);
+      e.locked = true;
+      this.slow = 0.3;
+      this.a.play('swing', P.p);
+      P.tw = {
+        a: P.p.clone(),
+        b,
+        t: 0,
+        d: 0.62,
+        h: 1.1,
+        kill: 1,
+        lin: 1,
+        done: () => {
+          this.a.play('heavy', P.p);
+          this.a.play('flesh', P.p);
+          this.g.blood(e.c.world('chest'), V(Math.sin(P.yaw), 0, Math.cos(P.yaw)), 50);
+          this.shake = 0.45;
+          this.slow = 0.3;
+          const sil = !e.hunting;
+          P.c.play('heavy', { speed: 2.4 });
+          fin(sil);
+          this.noise(5);
+        }
+      };
+      return;
+    }
+    P.yaw = Math.atan2(e.p.x - P.p.x, e.p.z - P.p.z);
+    if (!big) {
+      e.p.x = P.p.x + Math.sin(P.yaw) * (e.r + 0.62);
+      e.p.z = P.p.z + Math.cos(P.yaw) * (e.r + 0.62);
+    }
+    e.locked = true;
+    P.c.play('exec', { speed: k === 'silent' ? 1.25 : 1.1 });
+    P.ex = { e, t: 0, n: 0, back: k === 'silent' || big, kill: () => fin(k === 'silent') };
+    if (big)
+      P.ex.e = {
+        c: e.c,
+        set yaw(v) {},
+        set locked(v) {
+          e.locked = v;
+        }
+      };
+    if (k !== 'silent') this.noise(6);
+  }
+  openLoot(l) {
+    const S = this.S,
+      i = this.W.loot.indexOf(l);
+    if (l.left) {
+      const rest = {};
+      for (const k in l.left) {
+        const q = this.give(k, l.left[k]);
+        if (q > 0) rest[k] = q;
+      }
+      if (Object.keys(rest).length) {
+        l.left = rest;
+        this.ui.toast('Satchel full');
+        return;
+      }
+      l.left = null;
+      this.shut(l, i);
+      return;
+    }
+    const got = {};
+    const zi = this.W.loot.filter((q, j) => q.zone === l.zone && j < i).length,
+      F = FORCED[l.zone];
+    if (F && zi < F.length && !S.restock) Object.assign(got, F[zi]);
+    const T = LOOT[l.zone],
+      pool = Object.entries(T).flatMap(([k, v]) => Array(v[2]).fill(k));
+    const n = l.type === 'locker' || l.type === 'ammo' ? 3 : 2;
+    for (let q = 0; q < n; q++) {
+      const k = pick(pool),
+        r = T[k];
+      got[k] = (got[k] || 0) + Math.round(rand(r[0], r[1]));
+    }
+    if (l.type === 'crate' || l.type === 'locker')
+      got[l.type === 'crate' ? 'wood' : 'scrap'] =
+        (got[l.type === 'crate' ? 'wood' : 'scrap'] || 0) + 1 + ((Math.random() * 2) | 0);
+    if ('rounds' in got && !S.carbine) {
+      got.shells = (got.shells || 0) + 2;
+      delete got.rounds;
+    }
+    this.a.play('loot', this.P.p);
+    this.P.c.play('use', { speed: 1.8 });
+    this.P.useT = 0.45;
+    this.P.useF = null;
+    this.noise(3);
+    l.left = got;
+    this.openLoot(l);
+  }
+  shut(l, i) {
+    l.open = true;
+    if (!this.S.opened.includes(i)) this.S.opened.push(i);
+    if (l.type === 'locker') {
+      l.lid.position.set(-0.28, 0.85, 0.42);
+      l.lid.rotation.y = -1.9;
+    } else {
+      l.lid.userData.p ||= l.lid.position.clone();
+      l.lid.rotation.x = -1.25;
+      l.lid.position.set(0, l.lid.userData.p.y + 0.2, -0.3);
+    }
+  }
+  unshut(l) {
+    l.open = false;
+    l.left = null;
+    if (l.type === 'locker') {
+      l.lid.position.set(0, 0.85, 0.22);
+      l.lid.rotation.y = 0;
+    } else if (l.lid.userData.p) {
+      l.lid.position.copy(l.lid.userData.p);
+      l.lid.rotation.x = 0;
+    }
+  }
+  recruit(a) {
+    a.met = a.on = true;
+    this.S[a.k] = true;
+    this.a.play('quest');
+    this.xp(80, a.name + ' joined');
+    if (a.k === 'mara') {
+      this.S.carbine = true;
+      this.give('rounds', 24);
+      this.P.mag.carbine = 20;
+      this.ui.say('MARA', 'Three days with that train for company. Take my spare carbine. You will want it.');
+      this.ui.say('MARA', 'The tall ones in plate? Bullets slide off. Break their balance, then break them.');
+      this.ui.hint('<kbd>1</kbd><kbd>2</kbd> switch guns. <kbd>Z</kbd> tells allies to hold or follow.');
+    } else {
+      this.ui.say('COLE', 'They kept us in the yard like cattle. I stopped being polite about it.');
+      this.ui.say(
+        'COLE',
+        'I know that cathedral. There are things growing on the pillars. Violet fire is all that hurts them.'
+      );
+    }
+    this.checkpoint();
+  }
+  startGen() {
+    const S = this.S;
+    this.pay({ fuel: 2, parts: 2 });
+    S.gen = this.W.gen.on = true;
+    this.a.play('engine', V(0, 1, 80));
+    this.a.play('quest');
+    this.xp(60, 'power restored');
+    this.ui.say('INES', 'Lights! Real lights. Every dead thing in the city can see us now.');
+    this.ui.say('INES', 'Brace the fence before dark. Ring the bell when you are ready, or wait for them.');
+    this.checkpoint();
+  }
+  canNight() {
+    return Boolean(this.S.home && this.S.gen && !this.S.church && !this.S.done);
+  }
+  noClock() {
+    return !this.canNight();
+  }
+  nightfall() {
+    const S = this.S;
+    if (S.night || !this.canNight()) return;
+    const go = () => {
+      S.night = true;
+      this.ui.hint(
+        'Guard the generator. <kbd>B</kbd> repairs damaged fences. <kbd>Q</kbd> parries an incoming strike.',
+        8
+      );
+      this.genW = 0;
+      this.W.gen.hp = this.W.gen.max;
+      this.clearFoes();
+      const w = nightWave(S.nights),
+        q = [];
+      for (const k in w)
+        for (let i = 0; i < w[k]; i++)
+          q.push([k, k === 'thrall' ? rand() * 0.92 : k === 'ripper' ? rand(0.2, 1) : rand(0.4, 1)]);
+      q.sort((a, b) => a[1] - b[1]);
+      this.siege = { q: q.map((e) => e[0]), n: q.length, k: 0, t: 5 };
+      this.setGate(false, 1);
+      this.a.play('quest');
+      this.a.play('thunder');
+      this.ui.news(
+        S.nights === 0 ? 'Containment has failed' : 'Night ' + (S.nights + 1) + '. They are coming'
+      );
+      this.ui.say(
+        'INES',
+        S.nights === 0
+          ? 'Every eye in that field just opened. Hold the fence. Protect the generator.'
+          : pick(['More of them tonight. Bigger, too.', 'Same fence, worse company. Hold it.'])
+      );
+      if (!this.inside(this.P.p)) this.ui.say('INES', 'You are outside the wire! Get back here!');
+      this.W.horde.forEach((h) => (h.visible = true));
+    };
+    this.save(this.P.p.z > 40 && Math.abs(this.P.p.x) < 40 ? this.P.p : V(0, 0, 74));
+    if (S.nights === 0 && S.mode === 'story')
+      this.cine(
+        'trailer_S08_00001_.mp4',
+        [
+          [0.3, 'The fuel holds. The fence might not.'],
+          [4, 'Beyond the wire, the field opens its eyes.']
+        ],
+        go
+      );
+    else go();
+  }
+  nightLeft() {
+    return this.siege ? this.siege.n - this.siege.k : 0;
+  }
+  siegeTick(dt) {
+    const s = this.siege;
+    if (!s) return;
+    s.t -= dt;
+    const al = this.foes.filter((e) => !e.dead).length;
+    if (s.q.length && s.t <= 0 && al < (this.g.q.lights > 8 ? 17 : 13)) {
+      s.t = rand(0.5, 1.9) * (this.S.nights ? 0.62 : 1.1);
+      const k = s.q.shift(),
+        r = Math.random();
+      const [x, z] =
+        r < 0.5
+          ? [rand(-9, 9), rand(41, 46)]
+          : r < 0.75
+            ? [rand(-54, -46), rand(66, 92)]
+            : [rand(46, 54), rand(66, 92)];
+      const e = this.addFoe(k, x, z, { st: 'siege', side: 1, hpx: 1 + this.S.nights * 0.08 });
+      e.yaw = Math.atan2(-x, 80 - z);
+    }
+    if (s.k >= s.n || (!s.q.length && al === 0)) this.dawn();
+  }
+  dawn() {
+    const S = this.S;
+    this.siege = null;
+    S.night = false;
+    S.nights++;
+    this.nests.grow();
+    this.nests.onDawn();
+    this.director.onDawn();
+    S.time = S.mode === 'hold' ? 150 : 600;
+    S.dead = [];
+    this.W.horde.forEach((h) => (h.visible = false));
+    this.W.gen.hp = this.W.gen.max;
+    this.a.play('bell', V(3.6, 2, 85));
+    this.a.play('quest');
+    this.ui.news('Dawn. ' + S.nights + (S.nights === 1 ? ' night' : ' nights') + ' survived');
+    this.xp(120 + S.nights * 40, 'survived the night');
+    for (const s of this.W.segs) if (!s.broken) s.hp = Math.min(s.max, s.hp + s.max * 0.25);
+    S.restock = 1;
+    S.opened = S.opened.filter((i) => {
+      if (Math.random() < 0.55) {
+        this.unshut(this.W.loot[i]);
+        return false;
+      }
+      return true;
+    });
+    this.spawnDay();
+    if (S.mode === 'story') {
+      if (S.nights === 1) {
+        this.ui.say('INES', 'You are alive. Good. I have two voices on the radio, Mara and Cole.');
+        this.ui.say(
+          'INES',
+          'She is in the metro, east. He is in the courtyard, north-west. We need them both.'
+        );
+      } else if (S.mara && S.cole) {
+        this.ui.say('COLE', 'They come from the cathedral. All of them. We end it there.');
+      }
+    } else {
+      this.S.stash.wood = (this.S.stash.wood || 0) + 8;
+      this.S.stash.scrap = (this.S.stash.scrap || 0) + 8;
+      this.S.stash.powder = (this.S.stash.powder || 0) + 3;
+      this.S.stash.shells = (this.S.stash.shells || 0) + 10;
+      this.S.stash.parts = (this.S.stash.parts || 0) + 2;
+      this.ui.toast('Supplies added to the stash');
+      this.setGate(true, 1);
+    }
+    this.checkpoint(V(0, 0, 74));
+  }
+  bossIn(retry = false) {
+    const go = () => {
+      this.clearFoes();
+      const b = (this.boss = this.addFoe('warlord', 0, -139, { hunt: 1 }));
+      b.p.y = 14;
+      b.yaw = 0;
+      b.air = { a: V(0, 15, -138), b: V(0, 0, -136), t: 0, d: 0.7, h: 0 };
+      this.S.boss = true;
+      this.a.play('roar', b.p);
+      this.ui.say('MARA', 'What in God’s name...', 2);
+      this.ui.say('COLE', 'Not His. Together. Now!');
+      this.P.p.set(0, 0, -122);
+      this.P.v.set(0, 0, 0);
+      this.yaw = PI;
+      this.allies.forEach((a, i) => {
+        if (a.on) {
+          a.p.set(i ? 2.5 : -2.5, 0, -119);
+          a.down = false;
+          a.hp = a.max;
+        }
+      });
+      this.ui.hint(
+        'Sweeps can be dodged through. When he raises both fists, get clear. Purge charges break his armour.',
+        12
+      );
+    };
+    if (retry) return go();
+    this.S.boss = true;
+    this.checkpoint(V(0, 0, -112));
+    this.cine(
+      'trailer_S06_00001_.mp4',
+      [
+        [0.2, 'The last sac burns.'],
+        [4.6, 'And what it was feeding wakes up.']
+      ],
+      go
+    );
+  }
+  bossAdds(n) {
+    for (let i = 0; i < 3 + n; i++) {
+      const s = i % 2 ? 1 : -1;
+      this.addFoe(i < n ? 'ripper' : 'thrall', s * rand(9.6, 13), rand(-146, -100), { hunt: 1 });
+    }
+    for (const s of [-1, 1])
+      this.drop(V(s * 4, 0, -112 - n * 8), n === 1 ? 'shells' : 'purge', n === 1 ? 6 : 1);
+  }
+  win() {
+    this.won = 1;
+    this.slow = 1.4;
+    this.foes.forEach((e) => {
+      if (!e.dead) e.die();
+    });
+    this.S.done = true;
+    this.clearSave();
+    write('damnedDone', 1);
+    this.winTimer = setTimeout(() => {
+      this.ui.news('The Warlord is dead');
+      this.ui.say('INES', 'They stopped. All of them, all at once. They just... stopped.');
+      this.ui.say('MARA', 'Is that light? Is that actual light?');
+    }, 2500);
+    this.endT = 11;
+  }
+  cine(f, caps, done) {
+    this.mode = 'cine';
+    this.free();
+    this.ui.show('#hud', false);
+    this.ui.cine(f, caps, () => {
+      this.play();
+      done();
+    });
+  }
   /* ---------- story ---------- */
   story(dt) {
-    const S = this.S, P = this.P, p = P.p, W = this.W, ui = this.ui, M = (x, z, l, y) => ({ x, z, l, y }), once = (k, f) => { if (!S.seen[k]) { S.seen[k] = 1; f(); } }; let o; const hv = k => this.count(k) + (S.stash[k] || 0);
-    if (S.done) o = { t: 'It is over', d: 'Watch the sun come up' }; else if (S.night) { const br = W.segs.filter(s => s.broken); o = { t: 'Hold the line until dawn', d: 'Protect the generator' + (br.length ? '\nBreach: ' + br.map(s => s.n).join(', ') : ''), m: this.inside(p) ? br.map(s => M(s.x, s.z, 'Breach')) : [M(0, 64, 'Safehouse')] }; } else if (!S.crossed) { o = { t: 'Cross the quarantine bridge', d: 'Head east into the city', m: [M(-60, 0, 'City')] }; if (p.x > -61) { S.crossed = true; ui.say('INES', 'Someone actually crossed. Follow the red flares south. There is a fence with my light on it.'); this.checkpoint(); } } else if (!S.home) { o = { t: 'Reach the safehouse', d: 'Follow the main street south', m: [M(0, 64, 'Safehouse')] }; if (this.inside(p)) { S.home = true; S.time = 660; this.a.play('quest'); ui.say('INES', 'Welcome to what is left. The generator is dead, and at nightfall so are we.'); ui.say('INES', 'Fuel yard is north-east. The army camp, north-west, has parts. Take what you can carry.'); ui.hint('<kbd>E</kbd> at the stash stores materials. <kbd>Tab</kbd> opens your satchel, crafting and skills. <kbd>X</kbd> shows nearby loot.', 14); this.checkpoint(); } }
-    else if (S.mode === 'hold') o = { t: 'Prepare for night ' + (S.nights + 1), d: 'Build, craft, then ring the bell', m: [M(3.6, 85.4, 'Bell')] }; else if (!S.gen) { const f = hv('fuel'), q = hv('parts'), ok = f >= 2 && q >= 2; o = { t: 'Restore the power', d: `Fuel ${Math.min(f, 2)}/2\nMachine parts ${Math.min(q, 2)}/2` + (ok ? '\nReturn to the generator' : ''), m: ok ? [M(0, 80, 'Generator')] : [...(f < 2 ? [M(38, 20, 'Fuel yard')] : []), ...(q < 2 ? [M(-36, 14, 'Army camp')] : [])] }; } else if (S.nights < 1) o = { t: 'Prepare for the night', d: 'Brace the fence and build traps\nRing the bell when ready', m: [M(3.6, 85.4, 'Bell')] }; else if (!S.mara || !S.cole) o = { t: 'Find the other hunters', d: `Mara: ${S.mara ? 'with you' : 'metro tunnel, east'}\nCole: ${S.cole ? 'with you' : 'courtyard, north-west'}`, m: [...(S.mara ? [] : [M(p.x > 58 ? 128 : 58, p.x > 58 ? -3 : -1, 'Mara')]), ...(S.cole ? [] : [p.x > -16 ? M(-10, -43, 'Cole') : M(-45.6, -24, 'Cole')])] }; else if (S.nights < 2) o = { t: 'Survive one more night', d: 'Get ready, then ring the bell', m: [M(3.6, 85.4, 'Bell')] }; else if (!S.church) { o = { t: 'End it at the cathedral', d: `Purge charges ${hv('purge')} (craft at least 3)`, m: [M(0, -88, 'Cathedral')] }; if (p.z < -92 && Math.abs(p.x) < 16) { S.church = true; this.clearFoes(); this.a.play('quest'); ui.say('MARA', 'Five sacs on the pillars. Violet fire, up close.'); for (const [k, x, z] of [['thrall', 3, -110], ['thrall', -4, -118], ['ripper', 1, -128], ['stalker', 9, -122], ['thrall', 4, -136], ['ripper', -3, -140]]) this.addFoe(k, x, z, {}); this.checkpoint(V(0, 0, -94)); } } else if (!S.boss) { const s = W.sacs.filter(q => !q.dead); o = { t: 'Burn the brood sacs', d: `${5 - s.length}/5 destroyed\nThrow purge charges with G`, m: s.map(q => M(q.x, q.z, '', q.y + 1.3)) }; } else o = { t: 'Kill the Warlord', d: 'Dodge, break his balance, finish him' }; this.obj = o;
-    if (S.home && !S.night && !this.noClock() && !S.done) { const pt = S.time; S.time -= dt; for (const [a, m] of [[120, 'Two minutes of light left. Start walking.'], [30, 'Thirty seconds. Get inside the wire!']]) if (pt > a && S.time <= a) ui.say('INES', m); if (S.time <= 0) this.nightfall(); }
-    if (S.mode === 'story') { if (p.x < -150) once('h1', () => ui.hint('<kbd>W A S D</kbd> move, <kbd>Shift</kbd> sprint, <kbd>Mouse</kbd> look.<br>Follow the red diamond.')); if (p.x > -150 && p.x < -120) once('h2', () => ui.hint('One of them is feeding with its back to you. <kbd>C</kbd> to crouch. Get close behind it and press <kbd>F</kbd>.', 12)); if (p.x > -120 && p.x < -80) once('h3', () => ui.hint('<kbd>Left click</kbd> axes. Hold for a heavy blow. <kbd>Space</kbd> dodges, <kbd>Q</kbd> parries. Staggered enemies can be finished with <kbd>F</kbd>.', 13)); if (p.x > -86 && p.x < -62) once('h4', () => ui.hint('<kbd>Right click</kbd> to aim, <kbd>Left click</kbd> to fire, <kbd>R</kbd> to reload. Aim for the head. Gunshots carry.', 12)); if (S.gen) once('h5', () => ui.hint('Hold <kbd>B</kbd> at a fence to brace it, or at a red outline to build a trap.', 14)); if (p.x < -20 && p.z < -20 && p.z > -60) once('h6', () => ui.hint('A ladder in the north-east corner leads to the balcony. Drop on them from above with <kbd>F</kbd>.', 12)); if (this.foes.some(e => e.k === 'knight' && e.dist < 18)) once('h7', () => ui.hint('Dread Knight. Plate turns bullets and light blows. Use heavy attacks, parries or purge charges.', 12)); }
-    if (this.endT > 0 && (this.endT -= dt) <= 0) { this.mode = 'end'; this.free(); ui.show('#hud', false); const m = S.t / 60 | 0; ui.card('Dawn', `Build for the night. Fight for the dawn.\n\n${S.kills} vampires destroyed, ${S.silent} without a sound\n${S.nights} nights survived, level ${S.lvl}\n${m} ${m === 1 ? 'minute' : 'minutes'}`, [['Hold the line: endless nights', () => this.start('hold')], ['Title screen', () => this.title()]]); }
+    const S = this.S,
+      P = this.P,
+      p = P.p,
+      W = this.W,
+      ui = this.ui,
+      M = (x, z, l, y) => ({ x, z, l, y }),
+      once = (k, f) => {
+        if (!S.seen[k]) {
+          S.seen[k] = 1;
+          f();
+        }
+      };
+    let o;
+    const hv = (k) => this.count(k) + (S.stash[k] || 0);
+    if (S.done) o = { t: 'It is over', d: 'Watch the sun come up' };
+    else if (S.night) {
+      const br = W.segs.filter((s) => s.broken);
+      o = {
+        t: 'Hold the line until dawn',
+        d: 'Protect the generator' + (br.length ? '\nBreach: ' + br.map((s) => s.n).join(', ') : ''),
+        m: this.inside(p) ? br.map((s) => M(s.x, s.z, 'Breach')) : [M(0, 64, 'Safehouse')]
+      };
+    } else if (!S.crossed) {
+      o = { t: 'Cross the quarantine bridge', d: 'Head east into the city', m: [M(-60, 0, 'City')] };
+      if (p.x > -61) {
+        S.crossed = true;
+        ui.say(
+          'INES',
+          'Someone actually crossed. Follow the red flares south. There is a fence with my light on it.'
+        );
+        this.checkpoint();
+      }
+    } else if (!S.home) {
+      o = { t: 'Reach the safehouse', d: 'Follow the main street south', m: [M(0, 64, 'Safehouse')] };
+      if (this.inside(p)) {
+        S.home = true;
+        S.time = 660;
+        this.a.play('quest');
+        ui.say('INES', 'Welcome to what is left. The generator is dead, and at nightfall so are we.');
+        ui.say(
+          'INES',
+          'Fuel yard is north-east. The army camp, north-west, has parts. Take what you can carry.'
+        );
+        ui.hint(
+          '<kbd>E</kbd> at the stash stores materials. <kbd>Tab</kbd> opens your satchel, crafting and skills. <kbd>X</kbd> shows nearby loot.',
+          14
+        );
+        this.checkpoint();
+      }
+    } else if (S.mode === 'hold')
+      o = {
+        t: 'Prepare for night ' + (S.nights + 1),
+        d: 'Build, craft, then ring the bell',
+        m: [M(3.6, 85.4, 'Bell')]
+      };
+    else if (!S.gen) {
+      const f = hv('fuel'),
+        q = hv('parts'),
+        ok = f >= 2 && q >= 2;
+      o = {
+        t: 'Restore the power',
+        d:
+          `Fuel ${Math.min(f, 2)}/2\nMachine parts ${Math.min(q, 2)}/2` +
+          (ok ? '\nReturn to the generator' : ''),
+        m: ok
+          ? [M(0, 80, 'Generator')]
+          : [...(f < 2 ? [M(38, 20, 'Fuel yard')] : []), ...(q < 2 ? [M(-36, 14, 'Army camp')] : [])]
+      };
+    } else if (S.nights < 1)
+      o = {
+        t: 'Prepare for the night',
+        d: 'Brace the fence and build traps\nRing the bell when ready',
+        m: [M(3.6, 85.4, 'Bell')]
+      };
+    else if (!S.mara || !S.cole)
+      o = {
+        t: 'Find the other hunters',
+        d: `Mara: ${S.mara ? 'with you' : 'metro tunnel, east'}\nCole: ${S.cole ? 'with you' : 'courtyard, north-west'}`,
+        m: [
+          ...(S.mara ? [] : [M(p.x > 58 ? 128 : 58, p.x > 58 ? -3 : -1, 'Mara')]),
+          ...(S.cole ? [] : [p.x > -16 ? M(-10, -43, 'Cole') : M(-45.6, -24, 'Cole')])
+        ]
+      };
+    else if (S.nights < 2)
+      o = { t: 'Survive one more night', d: 'Get ready, then ring the bell', m: [M(3.6, 85.4, 'Bell')] };
+    else if (!S.church) {
+      o = {
+        t: 'End it at the cathedral',
+        d: `Purge charges ${hv('purge')} (craft at least 3)`,
+        m: [M(0, -88, 'Cathedral')]
+      };
+      if (p.z < -92 && Math.abs(p.x) < 16) {
+        S.church = true;
+        this.clearFoes();
+        this.a.play('quest');
+        ui.say('MARA', 'Five sacs on the pillars. Violet fire, up close.');
+        for (const [k, x, z] of [
+          ['thrall', 3, -110],
+          ['thrall', -4, -118],
+          ['ripper', 1, -128],
+          ['stalker', 9, -122],
+          ['thrall', 4, -136],
+          ['ripper', -3, -140]
+        ])
+          this.addFoe(k, x, z, {});
+        if (W.sacs.every((s) => s.dead)) this.bossIn();
+        else this.checkpoint(V(0, 0, -94));
+      }
+    } else if (!S.boss) {
+      const s = W.sacs.filter((q) => !q.dead);
+      o = {
+        t: 'Burn the brood sacs',
+        d: `${5 - s.length}/5 destroyed\nThrow purge charges with G`,
+        m: s.map((q) => M(q.x, q.z, '', q.y + 1.3))
+      };
+    } else o = { t: 'Kill the Warlord', d: 'Dodge, break his balance, finish him' };
+    this.obj = o;
+    if (S.home && !S.night && !this.noClock() && !S.done) {
+      const pt = S.time;
+      S.time -= dt;
+      for (const [a, m] of [
+        [120, 'Two minutes of light left. Start walking.'],
+        [30, 'Thirty seconds. Get inside the wire!']
+      ])
+        if (pt > a && S.time <= a) ui.say('INES', m);
+      if (S.time <= 0) this.nightfall();
+    }
+    if (S.mode === 'story') {
+      if (p.x < -150)
+        once('h1', () =>
+          ui.hint(
+            '<kbd>W A S D</kbd> move, <kbd>Shift</kbd> sprint, <kbd>Mouse</kbd> look.<br>Follow the gold diamond. <kbd>M</kbd> opens your map.'
+          )
+        );
+      if (p.x > -150 && p.x < -120 && this.foes.some((e) => e.id === 0 && !e.dead && !e.hunting))
+        once('h2', () =>
+          ui.hint(
+            'One of them is feeding with its back to you. <kbd>C</kbd> to crouch. Get close behind it and press <kbd>F</kbd>.',
+            12
+          )
+        );
+      if (p.x > -120 && p.x < -80)
+        once('h3', () =>
+          ui.hint(
+            '<kbd>Left click</kbd> axes. Hold for a heavy blow. <kbd>Space</kbd> dodges, <kbd>Q</kbd> parries. Staggered enemies can be finished with <kbd>F</kbd>.',
+            13
+          )
+        );
+      if (p.x > -86 && p.x < -62)
+        once('h4', () =>
+          ui.hint(
+            '<kbd>Right click</kbd> to aim, <kbd>Left click</kbd> to fire, <kbd>R</kbd> to reload. Aim for the head. Gunshots carry.',
+            12
+          )
+        );
+      if (S.gen && !S.church && !S.night)
+        once('h5', () =>
+          ui.hint('Hold <kbd>B</kbd> at a fence to brace it, or at a red outline to build a trap.', 14)
+        );
+      if (p.x < -20 && p.z < -20 && p.z > -60)
+        once('h6', () =>
+          ui.hint(
+            'A ladder in the north-east corner leads to the balcony. Drop on them from above with <kbd>F</kbd>.',
+            12
+          )
+        );
+      if (this.foes.some((e) => e.k === 'knight' && e.dist < 18))
+        once('h7', () =>
+          ui.hint(
+            'Dread Knight. Plate turns bullets and light blows. Use heavy attacks, parries or purge charges.',
+            12
+          )
+        );
+    }
+    if (this.endT > 0 && (this.endT -= dt) <= 0) {
+      this.mode = 'end';
+      this.free();
+      ui.show('#hud', false);
+      const m = (S.t / 60) | 0;
+      ui.card(
+        'Dawn',
+        `Build for the night. Fight for the dawn.\n\n${S.kills} vampires destroyed, ${S.silent} without a sound\n${S.nights} nights survived, level ${S.lvl}\n${m} ${m === 1 ? 'minute' : 'minutes'}`,
+        [
+          ['Hold the line: endless nights', () => this.start('hold')],
+          ['Title screen', () => this.title()]
+        ]
+      );
+    }
   }
   /* ---------- save ---------- */
-  save(pos) { const S = this.S, W = this.W; S.hp = Math.max(40, this.P.hp); S.mag = this.P.mag; S.segs = W.segs.map(s => [s.hp, s.max, s.lvl, s.broken]); S.slots = W.slots.map(s => [s.lvl, s.hp]); if (!S.world) S.world = makeWorld(); S.world.nests = this.nests.serialize(); localStorage.damnedSave = JSON.stringify({ S: { ...S, night: false }, pos: [pos.x, pos.y, pos.z], yaw: this.yaw, atNight: S.night }); } checkpoint(p) { this.save(p || this.P.p); this.ui.toast('Checkpoint saved'); } clearSave() { localStorage.removeItem('damnedSave'); }
-  load() { let d; try { d = JSON.parse(localStorage.damnedSave); } catch { return this.start('story'); } this.reset({ ...fresh(), ...d.S }, d.pos, d.yaw); this.play(); if (this.S.boss) { this.S.boss = false; this.bossIn(); } }
-  reset(S, pos, yaw) { this.S = S; this.S.world = normalizeWorld(S.world, S.world?.seed); this.nests.reset(this.S.world.nests, this.S.world.seed, S.nights || 0); this.director.reset(); const P = this.P, W = this.W; Object.assign(P, { dead: false, roll: 0, tw: null, ex: null, sw: null, useT: 0, reT: 0, thT: 0, aim: 0, wantC: false, crouch: 0, vy: 0, st: 100, gun: 'shotgun', mag: S.mag, hurtT: 0, fcd: 0, next: null, lock: null }); this.recalc(); P.hp = Math.min(P.max, S.hp); P.p.set(...pos); P.v.set(0, 0, 0); P.yaw = this.yaw = yaw; this.pitch = -.05; P.c.act = null; P.c.fall = 0; P.c.body.rotation.x = 0; this.siege = null; this.won = 0; this.endT = 0; this.camP = null; this.ui.clearSubs(); this.picks.forEach(q => this.g.scene.remove(q.m)); this.picks = []; this.bombs.forEach(q => this.g.scene.remove(q.m)); this.bombs = []; W.loot.forEach((l, i) => S.opened.includes(i) ? this.shut(l, i) : this.unshut(l)); W.notes.forEach((n, i) => n.got = S.notes.includes(i)); W.segs.forEach((s, i) => { const q = S.segs?.[i] || [260, 260, 0, false]; s.hp = q[0]; s.max = q[1]; s.lvl = q[2]; s.broken = q[3]; s.open = false; W.restamp(s.col, !s.broken); this.boards(s); }); this.setGate(!S.night, 1); W.slots.forEach((s, i) => { const q = S.slots?.[i] || [0, 0]; s.lvl = q[0]; s.hp = q[1]; s.g.visible = !!s.lvl; if (s.L && !s.lvl) s.L.on = false; }); W.gen.on = S.gen; W.gen.hp = W.gen.max; W.sacs.forEach((s, i) => { s.dead = S.sacs.includes(i); s.hp = 100; s.m.visible = !s.dead; }); W.horde.forEach(h => h.visible = false); const home = [[128.5, -3], [-45.6, -24]]; this.allies.forEach((a, i) => { a.on = a.met = !!S[a.k]; a.down = false; a.hp = a.max; a.holdP = null; a.show = true; if (a.on) a.p.set(pos[0] + (i ? 1.5 : -1.5), pos[1], pos[2] + 1.5); else a.p.set(home[i][0], 0, home[i][1]); }); if (S.church) { this.clearFoes(); if (!S.boss) for (const [k, x, z] of [['thrall', 3, -110], ['ripper', 1, -128], ['thrall', 4, -136]]) this.addFoe(k, x, z, {}); } else this.spawnDay(); this.applyLight(1); this.ui.show('#hud'); }
-  start(m) { this.a.start(); if (m === 'hold') { const S = fresh(); Object.assign(S, { mode: 'hold', home: true, crossed: true, gen: true, mara: true, cole: true, carbine: true, time: 150, nights: 0, lvl: 4, pts: 3, mag: { shotgun: 6, carbine: 20 }, inv: { shells: 12, rounds: 40, medkit: 2, purge: 2 }, stash: { wood: 24, scrap: 24, cloth: 8, alcohol: 4, powder: 8, silver: 4, parts: 10 } }); this.reset(S, [0, 0, 74], PI); this.play(); this.save(this.P.p); this.ui.hint('Hold <kbd>B</kbd> at fences and red outlines to build. Ring the bell when you are ready.', 12); return; } this.clearSave(); this.reset(fresh(), [-162, 0, 1.5], PI / 2); this.cine('trailer_S01_00001_.mp4', [[.4, 'The army held the bridge for nine hours.'], [3.6, 'Then the lights went out.']], () => { this.save(this.P.p); this.ui.news('Containment has failed'); this.ui.say('INES', 'If anyone can hear this, stay off the bridge.'); this.ui.say('INES', 'If you are already on it, do not stop walking.'); }); }
-  title() { this.mode = 'menu'; this.free(); this.ui.show('#hud', false); this.ui.show('#menu'); $('#mCont').hidden = !localStorage.damnedSave; }
+  save(pos) {
+    const S = this.S,
+      W = this.W;
+    S.hp = Math.max(40, this.P.hp);
+    S.mag = this.P.mag;
+    S.segs = W.segs.map((s) => [s.hp, s.max, s.lvl, s.broken]);
+    S.slots = W.slots.map((s) => [s.lvl, s.hp]);
+    if (!S.world) S.world = makeWorld();
+    S.world.nests = this.nests.serialize();
+    S.partialLoot = {};
+    W.loot.forEach((l, i) => {
+      if (l.left && !l.open) S.partialLoot[i] = l.left;
+    });
+    const saved = storeCheckpoint(S.mode, { S: { ...S, night: false }, pos: pos.toArray(), yaw: this.yaw });
+    if (!saved) this.ui.toast('Storage unavailable · checkpoint kept for this session');
+    return saved;
+  }
+  checkpoint(p) {
+    if (this.save(p || this.P.p)) this.ui.toast('Checkpoint saved');
+  }
+  clearSave() {
+    storeCheckpoint(this.S.mode, null);
+  }
+  load(mode = this.S.mode) {
+    const d = checkpoint(mode);
+    if (!d) return this.start(mode);
+    const state = structuredClone(d.S);
+    // Give players a moment to prepare if the daylight timer expired on the save frame.
+    if (state.gen && state.time <= 0) state.time = 30;
+    this.reset({ ...fresh(), ...state, mode }, d.pos, d.yaw);
+    this.play();
+    // Older saves could have five destroyed sacs but no active boss.
+    if (this.S.boss || (this.S.church && this.W.sacs.every((s) => s.dead))) this.bossIn(true);
+  }
+  reset(S, pos, yaw) {
+    this.clearInput();
+    clearTimeout(this.winTimer);
+    this.holdDone = false;
+    this.stop = this.hitT = this.slow = this.shake = this.senseC = this.senseT = 0;
+    this.cd = this.cy = undefined;
+    this.ts = 1;
+    this.rk = this.exk = this.ft = 0;
+    this.beamT = this.muT = 0;
+    this.muz.visible = this.beam.visible = this.purL.on = false;
+    this.ui.reset();
+    this.S = S;
+    this.S.world = normalizeWorld(S.world, S.world?.seed);
+    this.nests.reset(this.S.world.nests, this.S.world.seed, S.nights || 0);
+    this.director.reset();
+    const P = this.P,
+      W = this.W;
+    Object.assign(P, {
+      dead: false,
+      kick: 0,
+      spread: 0,
+      sp: 0,
+      hid: false,
+      useF: null,
+      winded: false,
+      torch: false,
+      pd: 0,
+      comboT: 0,
+      stD: 0,
+      parT: -1,
+      roll: 0,
+      tw: null,
+      ex: null,
+      sw: null,
+      useT: 0,
+      reT: 0,
+      thT: 0,
+      aim: 0,
+      wantC: false,
+      crouch: 0,
+      vy: 0,
+      st: 100,
+      gun: 'shotgun',
+      mag: S.mag,
+      hurtT: 0,
+      fcd: 0,
+      next: null,
+      lock: null
+    });
+    this.recalc();
+    P.st = P.stMax;
+    P.hp = Math.min(P.max, S.hp);
+    P.p.set(...pos);
+    P.v.set(0, 0, 0);
+    P.yaw = this.yaw = yaw;
+    this.pitch = -0.05;
+    P.c.act = null;
+    P.c.fall = 0;
+    P.c.body.rotation.x = 0;
+    this.siege = null;
+    this.won = 0;
+    this.endT = 0;
+    this.camP = null;
+    this.ui.clearSubs();
+    this.picks.forEach((q) => this.g.scene.remove(q.m));
+    this.picks = [];
+    this.bombs.forEach((q) => this.g.scene.remove(q.m));
+    this.bombs = [];
+    W.loot.forEach((l, i) => (S.opened.includes(i) ? this.shut(l, i) : this.unshut(l)));
+    for (const [index, left] of Object.entries(S.partialLoot || {})) {
+      const item = W.loot[index];
+      if (item && !item.open) item.left = left;
+    }
+    W.notes.forEach((n, i) => (n.got = S.notes.includes(i)));
+    W.segs.forEach((s, i) => {
+      const q = S.segs?.[i] || [260, 260, 0, false];
+      s.hp = q[0];
+      s.max = q[1];
+      s.lvl = q[2];
+      s.broken = q[3];
+      s.open = false;
+      W.restamp(s.col, !s.broken);
+      this.boards(s);
+    });
+    this.setGate(!S.night, 1);
+    W.slots.forEach((s, i) => {
+      const q = S.slots?.[i] || [0, 0];
+      s.lvl = q[0];
+      s.hp = q[1];
+      s.g.visible = !!s.lvl;
+      if (s.L && !s.lvl) s.L.on = false;
+    });
+    W.gen.on = S.gen;
+    W.gen.hp = W.gen.max;
+    W.sacs.forEach((s, i) => {
+      s.dead = S.sacs.includes(i);
+      s.hp = 100;
+      s.m.visible = !s.dead;
+    });
+    W.horde.forEach((h) => (h.visible = false));
+    const home = [
+      [128.5, -3],
+      [-45.6, -24]
+    ];
+    this.allies.forEach((a, i) => {
+      a.on = a.met = !!S[a.k];
+      a.down = false;
+      a.hp = a.max;
+      a.holdP = null;
+      a.show = true;
+      a.v.set(0, 0, 0);
+      if (a.on) a.p.set(pos[0] + (i ? 2 : -2), pos[1], pos[2] + 0.5);
+      else a.p.set(home[i][0], 0, home[i][1]);
+    });
+    if (S.church) {
+      this.clearFoes();
+      if (!S.boss)
+        for (const [k, x, z] of [
+          ['thrall', 3, -110],
+          ['ripper', 1, -128],
+          ['thrall', 4, -136]
+        ])
+          this.addFoe(k, x, z, {});
+    } else this.spawnDay();
+    this.applyLight(1);
+    this.ui.show('#hud');
+  }
+  start(m) {
+    this.a.start();
+    if (m === 'hold') {
+      const S = fresh();
+      Object.assign(S, {
+        mode: 'hold',
+        home: true,
+        crossed: true,
+        gen: true,
+        mara: true,
+        cole: true,
+        carbine: true,
+        time: 150,
+        nights: 0,
+        lvl: 4,
+        hp: 112,
+        pts: 3,
+        mag: { shotgun: 6, carbine: 20 },
+        inv: { shells: 12, rounds: 40, medkit: 2, purge: 2 },
+        stash: { wood: 24, scrap: 24, cloth: 8, alcohol: 4, powder: 8, silver: 4, parts: 10 }
+      });
+      this.reset(S, [0, 0, 74], PI);
+      this.play();
+      this.save(this.P.p);
+      this.ui.hint(
+        'Hold <kbd>B</kbd> at fences and red outlines to build. Ring the bell when you are ready.',
+        12
+      );
+      return;
+    }
+    this.reset(fresh(), [-162, 0, 1.5], PI / 2);
+    this.cine(
+      'trailer_S01_00001_.mp4',
+      [
+        [0.4, 'The army held the bridge for nine hours.'],
+        [3.6, 'Then the lights went out.']
+      ],
+      () => {
+        this.save(this.P.p);
+        this.ui.news('Containment has failed');
+        this.ui.say('INES', 'If anyone can hear this, stay off the bridge.');
+        this.ui.say('INES', 'If you are already on it, do not stop walking.');
+      }
+    );
+  }
+  title() {
+    this.mode = 'menu';
+    this.free();
+    this.ui.show('#hud', false);
+    this.a.x?.suspend();
+    this.returnToMenu();
+  }
   /* ---------- frame ---------- */
-  applyLight(k) { const S = this.S, P = this.P, W = this.W, g = this.g; let a = S.done || this.endT > 0 ? LIGHT.dawn : S.night ? LIGHT.night : S.home && S.time < 150 && !S.church && S.mode !== 'hold' ? LIGHT.late : LIGHT.dusk; const z = W.indoors(P.p.x, P.p.z); this.inz = z; if (z >= 0 && !S.done) { const r = W.roofs[z]; a = { ...a, ...(r[2] > 100 ? LIGHT.metro : r[1] < -100 ? LIGHT.church : LIGHT.shop) }; } const c = this.L ||= Object.fromEntries(Object.entries(a).map(([q, v]) => [q, typeof v === 'number' && v > 255 ? C3(v) : v])); for (const q in a) { if (c[q].isColor) c[q].lerp(C3(a[q]), k); else c[q] = lerp(c[q], a[q], k); } g.scene.fog.color.copy(c.fog); g.scene.fog.density = c.den; U.uFogC.value.copy(c.fog); g.skyU.uTop.value.copy(c.top); g.skyU.uHor.value.copy(c.hor); g.skyU.uGl.value = c.gl; g.skyU.uFire.value = c.fire; g.hemi.intensity = c.hemi; g.hemi.color.copy(c.hc); g.hemi.groundColor.copy(c.gc); g.sunBaseIntensity = c.sun; g.sunBaseColor.copy(c.sc); g.stormExposure = z < 0 ? 1 : .15; if (g.rim) g.rim.intensity = .26 + c.sun * .12; g.grade.uniforms.uExp.value = c.exp * this.opt.br; g.scene.environmentIntensity = c.env; if (g.hdri) { const key = S.done || this.endT > 0 ? 'dawn' : S.night ? 'night' : 'dusk'; if (g.hdri[key] && g.scene.environment !== g.hdri[key]) g.scene.environment = g.hdri[key]; } if (this.director?.blackoutT > 0) { g.hemi.intensity *= .35; g.sunBaseIntensity = 0; g.scene.environmentIntensity *= .25; if (g.rim) g.rim.intensity *= .2; } }
-  camera(dt) { const P = this.P, a = P.aim, cam = this.g.cam, W = this.W; if (P.dead) this.pitch = damp(this.pitch, -.5, 1.5, dt); const ex = P.ex || (P.tw && P.tw.kill) ? 1 : 0; this.exk = damp(this.exk || 0, ex, 7, dt); const run = P.sp > 5 ? 1 : 0; this.rk = damp(this.rk || 0, run, 4, dt); const y = this.yaw, p = this.pitch, f = V(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)), r = V(-Math.cos(y), 0, Math.sin(y)); const T = _a.copy(P.p); this.cy = this.cy === undefined || Math.abs(this.cy - P.p.y) > 4 ? P.p.y : damp(this.cy, P.p.y, 14, dt); T.y = this.cy + lerp(1.56, 1.02, P.crouch) + (P.dead ? -.7 : 0) + a * .04; const bo = this.boss && !this.boss.dead ? 1 : 0; const back = lerp(2.55 + this.rk * .45 + bo * .9, 1.4, a) - this.exk * .55, sd = lerp(.56, .62, a) + this.exk * .25; const side = _b.copy(T).addScaledVector(r, sd); let k = W.ray(T, _c.copy(T).addScaledVector(r, sd + .25)); if (k < 1) side.copy(T).addScaledVector(r, Math.max(0, k * (sd + .25) - .25)); const want = _c.copy(side).addScaledVector(f, -back - .25); k = W.ray(side, want); const d = Math.max(.35, k * (back + .25) - .25); this.cd = this.cd === undefined ? d : d < this.cd ? d : damp(this.cd, d, 6, dt); cam.position.copy(side).addScaledVector(f, -this.cd); if (cam.position.y < this.cy * 0 + .22) cam.position.y = .22; this.shake = Math.max(0, this.shake - dt * 1.4); const s = this.shake * this.shake * .35 + this.rk * .004; const t = this.t * 22; cam.rotation.set(0, 0, 0); cam.lookAt(_c.copy(cam.position).add(f)); cam.rotateX((noise2(t, 3) - .5) * s); cam.rotateY((noise2(t, 9) - .5) * s); cam.rotateZ((noise2(t, 15) - .5) * s); const fov = lerp(60 + this.rk * 6, 43, a) - this.exk * 9; if (Math.abs(cam.fov - fov) > .02) { cam.fov = fov; cam.updateProjectionMatrix(); } P.c.root.visible = this.cd > .55; const L = this.g.torch; L.intensity = damp(L.intensity, P.torch ? 230 : 0, 14, dt); L.position.copy(cam.position).addScaledVector(r, .15).addScaledVector(f, .5 + this.cd * .8); L.target.position.copy(L.position).addScaledVector(f, 10); }
+  applyLight(k) {
+    const S = this.S,
+      P = this.P,
+      W = this.W,
+      g = this.g;
+    let a =
+      S.done || this.endT > 0
+        ? LIGHT.dawn
+        : S.night
+          ? LIGHT.night
+          : S.home && S.time < 150 && !S.church && S.mode !== 'hold'
+            ? LIGHT.late
+            : LIGHT.dusk;
+    const z = W.indoors(P.p.x, P.p.z);
+    this.inz = z;
+    if (z >= 0 && !S.done) {
+      const r = W.roofs[z];
+      a = { ...a, ...(r[2] > 100 ? LIGHT.metro : r[1] < -100 ? LIGHT.church : LIGHT.shop) };
+    }
+    const c = (this.L ||= Object.fromEntries(
+      Object.entries(a).map(([q, v]) => [q, typeof v === 'number' && v > 255 ? C3(v) : v])
+    ));
+    for (const q in a) {
+      if (c[q].isColor) c[q].lerp(C3(a[q]), k);
+      else c[q] = lerp(c[q], a[q], k);
+    }
+    g.scene.fog.color.copy(c.fog);
+    g.scene.fog.density = c.den;
+    U.uFogC.value.copy(c.fog);
+    g.skyU.uTop.value.copy(c.top);
+    g.skyU.uHor.value.copy(c.hor);
+    g.skyU.uGl.value = c.gl;
+    g.skyU.uFire.value = c.fire;
+    g.hemi.intensity = c.hemi;
+    g.hemi.color.copy(c.hc);
+    g.hemi.groundColor.copy(c.gc);
+    g.sunBaseIntensity = c.sun;
+    g.sunBaseColor.copy(c.sc);
+    g.stormExposure = z < 0 ? 1 : 0.15;
+    if (g.rim) g.rim.intensity = 0.44 + c.sun * 0.27;
+    g.grade.uniforms.uExp.value = c.exp * this.opt.br;
+    g.scene.environmentIntensity = c.env;
+    if (g.hdri) {
+      const key = S.done || this.endT > 0 ? 'dawn' : S.night ? 'night' : 'dusk';
+      if (g.hdri[key] && g.scene.environment !== g.hdri[key]) g.scene.environment = g.hdri[key];
+    }
+    if (this.director?.blackoutT > 0) {
+      g.hemi.intensity *= 0.35;
+      g.sunBaseIntensity = 0;
+      g.scene.environmentIntensity *= 0.25;
+      if (g.rim) g.rim.intensity *= 0.2;
+    }
+  }
+  camera(dt) {
+    const P = this.P,
+      a = P.aim,
+      cam = this.g.cam,
+      W = this.W;
+    if (P.dead) this.pitch = damp(this.pitch, -0.5, 1.5, dt);
+    const ex = P.ex || (P.tw && P.tw.kill) ? 1 : 0;
+    this.exk = damp(this.exk || 0, ex, 7, dt);
+    const run = P.sp > 5 ? 1 : 0;
+    this.rk = damp(this.rk || 0, run, 4, dt);
+    const y = this.yaw,
+      p = this.pitch,
+      f = V(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)),
+      r = V(-Math.cos(y), 0, Math.sin(y));
+    const T = _a.copy(P.p);
+    this.cy = this.cy === undefined || Math.abs(this.cy - P.p.y) > 4 ? P.p.y : damp(this.cy, P.p.y, 14, dt);
+    T.y = this.cy + lerp(1.56, 1.02, P.crouch) + (P.dead ? -0.7 : 0) + a * 0.04;
+    const bo = this.boss && !this.boss.dead ? 1 : 0;
+    const back = lerp(2.55 + this.rk * 0.45 + bo * 0.9, 1.4, a) - this.exk * 0.55,
+      sd = lerp(0.56, 0.62, a) + this.exk * 0.25;
+    const side = _b.copy(T).addScaledVector(r, sd);
+    let k = W.ray(T, _c.copy(T).addScaledVector(r, sd + 0.25));
+    if (k < 1) side.copy(T).addScaledVector(r, Math.max(0, k * (sd + 0.25) - 0.25));
+    const want = _c.copy(side).addScaledVector(f, -back - 0.25);
+    k = W.ray(side, want);
+    const d = Math.max(0.35, k * (back + 0.25) - 0.25);
+    this.cd = this.cd === undefined ? d : d < this.cd ? d : damp(this.cd, d, 6, dt);
+    cam.position.copy(side).addScaledVector(f, -this.cd);
+    if (cam.position.y < this.cy * 0 + 0.22) cam.position.y = 0.22;
+    this.shake = Math.max(0, this.shake - dt * 1.4);
+    const s = this.opt.motion ? this.shake * this.shake * 0.28 + this.rk * 0.003 : 0;
+    const t = this.t * 22;
+    cam.rotation.set(0, 0, 0);
+    cam.lookAt(_c.copy(cam.position).add(f));
+    cam.rotateX((noise2(t, 3) - 0.5) * s);
+    cam.rotateY((noise2(t, 9) - 0.5) * s);
+    cam.rotateZ((noise2(t, 15) - 0.5) * s);
+    const fov = lerp(60 + (this.opt.motion ? this.rk * 5 : 0), 43, a) - this.exk * 9;
+    if (Math.abs(cam.fov - fov) > 0.02) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+    P.c.root.visible = this.cd > 0.55;
+    const L = this.g.torch;
+    L.intensity = damp(L.intensity, P.torch ? 230 : 0, 14, dt);
+    L.position
+      .copy(cam.position)
+      .addScaledVector(r, 0.15)
+      .addScaledVector(f, 0.5 + this.cd * 0.8);
+    L.target.position.copy(L.position).addScaledVector(f, 10);
+  }
   step(rdt) {
-    const S = this.S, P = this.P; rdt = Math.min(rdt, .05); this.t += rdt; this.slow = Math.max(0, this.slow - rdt); this.ts = damp(this.ts, this.slow > 0 ? .32 : 1, 16, rdt); let dt = rdt * this.ts; if (this.stop > 0) { this.stop -= rdt; dt *= .06; } S.t += rdt; this.hitT -= rdt; this.senseT -= rdt; this.senseC -= rdt; this.ft -= dt; if (this.ft <= 0) { this.ft = .4; this.W.flow(P.p.x, P.p.z); }
-    this.player(dt); for (const e of this.foes) e.update(dt); if (this.foes.some(e => e.gone)) this.foes = this.foes.filter(e => { if (e.gone) e.dispose(); return !e.gone; }); for (const a of this.allies) a.update(dt); this.interact(dt); this.defences(dt); this.nests.update(dt, this); this.director.update(dt); if (S.night) this.siegeTick(dt); this.story(dt);
-    for (const b of this.bombs) { b.t += dt; b.v.y -= 15 * dt; const n = _a.copy(b.m.position).addScaledVector(b.v, dt); const k = this.W.ray(b.m.position, n); const hitF = this.foes.some(e => !e.dead && Math.hypot(e.p.x - n.x, e.p.z - n.z) < e.r + .2 && n.y < e.p.y + e.c.h && n.y > e.p.y), sac = this.W.sacs.some(s => !s.dead && Math.hypot(s.x - n.x, s.y - n.y, s.z - n.z) < 1.2); b.m.position.copy(n); this.g.puff(n, 1, { c: [1.2, .4, 3], a: 0, sp: .4, s: .03, life: .4, g: 0 }); if (n.y < .1 || k < 1 || hitF || sac || b.t > 3) { b.x = 1; if (k < 1) b.m.position.addScaledVector(b.v, -dt); this.purge(b.m.position.clone().setY(Math.max(.3, b.m.position.y))); this.g.scene.remove(b.m); } } this.bombs = this.bombs.filter(b => !b.x); if (this.beamT > 0) { this.beamT -= dt * 1.7; const q = 1 - this.beamT; this.beam.scale.setScalar(.6 + 6 * Math.pow(q, .4)); this.beam.material.opacity = Math.max(0, this.beamT) * .3; this.purL.i = 260 * Math.max(0, this.beamT); if (this.beamT <= 0) { this.beam.visible = false; this.purL.on = false; } } if (this.muT > 0 && (this.muT -= dt) <= 0) this.muz.visible = false;
-    for (const q of this.picks) { q.t -= dt; q.m.position.y = .12 + Math.sin(this.t * 3) * .03; if (dist2(q.m.position, P.p) < 1.3 && !P.dead) { const l = this.give(q.k, q.n); if (l < q.n) this.a.play('reload'); q.n = l; } if (q.n <= 0 || q.t <= 0) { this.g.scene.remove(q.m); q.x = 1; } } this.picks = this.picks.filter(q => !q.x); for (const s of this.W.sacs) if (!s.dead) { s.t = Math.max(0, s.t - dt * 3); const b = 1 + Math.sin(this.t * 2.2 + s.z) * .04 + s.t * .08; s.m.scale.setScalar(b); s.m.material.emissiveIntensity = 1 + Math.sin(this.t * 2.2 + s.z) * .5 + s.t * 5; } if (this.inz < 0 && this.g.storm.age >= 4 && Math.random() < rdt * .055) {
+    const S = this.S,
+      P = this.P;
+    rdt = Math.min(rdt, 0.05);
+    this.t += rdt;
+    this.slow = Math.max(0, this.slow - rdt);
+    this.ts = damp(this.ts, this.slow > 0 ? 0.32 : 1, 16, rdt);
+    let dt = rdt * this.ts;
+    if (this.stop > 0) {
+      this.stop -= rdt;
+      dt *= 0.06;
+    }
+    S.t += rdt;
+    this.hitT -= rdt;
+    this.senseT -= rdt;
+    this.senseC -= rdt;
+    this.ft -= dt;
+    if (this.ft <= 0) {
+      this.ft = 0.4;
+      this.W.flow(P.p.x, P.p.z);
+    }
+    this.simDt = dt;
+    this.player(dt);
+    for (const e of this.foes) e.update(dt);
+    if (this.foes.some((e) => e.gone))
+      this.foes = this.foes.filter((e) => {
+        if (e.gone) e.dispose();
+        return !e.gone;
+      });
+    for (const a of this.allies) a.update(dt);
+    this.interact(dt);
+    this.defences(dt);
+    this.nests.update(dt, this);
+    this.director.update(dt);
+    if (S.night) this.siegeTick(dt);
+    this.story(dt);
+    for (const b of this.bombs) {
+      b.t += dt;
+      b.v.y -= 15 * dt;
+      const n = _a.copy(b.m.position).addScaledVector(b.v, dt);
+      const k = this.W.ray(b.m.position, n);
+      const hitF = this.foes.some(
+          (e) =>
+            !e.dead && Math.hypot(e.p.x - n.x, e.p.z - n.z) < e.r + 0.2 && n.y < e.p.y + e.c.h && n.y > e.p.y
+        ),
+        sac = this.W.sacs.some((s) => !s.dead && Math.hypot(s.x - n.x, s.y - n.y, s.z - n.z) < 1.2);
+      b.m.position.copy(n);
+      this.g.puff(n, 1, { c: [1.2, 0.4, 3], a: 0, sp: 0.4, s: 0.03, life: 0.4, g: 0 });
+      if (n.y < 0.1 || k < 1 || hitF || sac || b.t > 3) {
+        b.x = 1;
+        if (k < 1) b.m.position.addScaledVector(b.v, -dt);
+        this.purge(b.m.position.clone().setY(Math.max(0.3, b.m.position.y)));
+        this.g.scene.remove(b.m);
+      }
+    }
+    this.bombs = this.bombs.filter((b) => !b.x);
+    if (this.beamT > 0) {
+      this.beamT -= dt * 1.7;
+      const q = 1 - this.beamT;
+      this.beam.scale.setScalar(0.6 + 6 * Math.pow(q, 0.4));
+      this.beam.material.opacity = Math.max(0, this.beamT) * 0.3;
+      this.purL.i = 260 * Math.max(0, this.beamT);
+      if (this.beamT <= 0) {
+        this.beam.visible = false;
+        this.purL.on = false;
+      }
+    }
+    if (this.muT > 0 && (this.muT -= dt) <= 0) this.muz.visible = false;
+    for (const q of this.picks) {
+      q.t -= dt;
+      q.m.position.y = 0.12 + Math.sin(this.t * 3) * 0.03;
+      if (dist2(q.m.position, P.p) < 1.3 && !P.dead) {
+        const l = this.give(q.k, q.n);
+        if (l < q.n) this.a.play('reload');
+        q.n = l;
+      }
+      if (q.n <= 0 || q.t <= 0) {
+        this.g.scene.remove(q.m);
+        q.x = 1;
+      }
+    }
+    this.picks = this.picks.filter((q) => !q.x);
+    for (const s of this.W.sacs)
+      if (!s.dead) {
+        s.t = Math.max(0, s.t - dt * 3);
+        const b = 1 + Math.sin(this.t * 2.2 + s.z) * 0.04 + s.t * 0.08;
+        s.m.scale.setScalar(b);
+        s.m.material.emissiveIntensity = 1 + Math.sin(this.t * 2.2 + s.z) * 0.5 + s.t * 5;
+      }
+    if (this.opt.motion && this.inz < 0 && this.g.storm.age >= 4 && Math.random() < rdt * 0.055) {
       const delay = this.g.strike(P.p, this.yaw);
       setTimeout(() => this.a.play('thunder'), delay);
     }
-    for (const b of this.W.bodies) b.visible = b.position.distanceTo(P.p) < 34; for (const l of this.W.loot) l.g.visible = l.g.position.distanceTo(P.p) < 38; this.applyLight(1 - Math.exp(-1.6 * rdt)); this.camera(rdt); const hu = this.g.grade.uniforms; hu.uHurt.value = P.hurtT * .8; hu.uLow.value = P.hp / P.max < .3 ? .55 * (1 - P.hp / P.max / .3) + .2 : 0; hu.uSense.value = damp(hu.uSense.value, this.senseT > 0 ? 1 : 0, 8, rdt); hu.uFade.value = damp(hu.uFade.value, 0, 3, rdt); hu.uWarm.value = damp(hu.uWarm.value, S.done ? 1 : 0, .6, rdt); hu.uBlood.value = damp(hu.uBlood.value, this.director?.eventKind() === 'blood_moon' ? .85 : 0, 2, rdt); this.g.uv = (this.senseT > 0 || this.purL.on) ? 1 : 0; const near = this.foes.filter(e => !e.dead && (e.hunting || e.st === 'siege') && e.dist < 32).length; this.a.tick(rdt, { cam: this.g.cam, danger: this.boss && !this.boss.dead ? 1 : clamp(near / 5 + (near ? .3 : 0) + (S.night ? .25 : 0)), inside: this.inz >= 0, gen: this.W.gen.on && dist2(P.p, this.W.gen) < 40 ? V(0, 1, 80) : null, hp: P.hp / P.max }); this.ui.tick(rdt); this.g.tick(dt, this.t, P.p, rdt);
+    for (const b of this.W.bodies) b.visible = b.position.distanceTo(P.p) < 34;
+    for (const l of this.W.loot) l.g.visible = l.g.position.distanceTo(P.p) < 38;
+    this.applyLight(1 - Math.exp(-1.6 * rdt));
+    this.camera(rdt);
+    const auto = this.md && this.aimClick && this.rd && P.gun === 'carbine';
+    if ((auto || this.shotBuffer > 0) && P.aim >= 0.6 && !P.fcd && !this.busy()) {
+      this.fire();
+      this.shotBuffer = 0;
+    }
+    this.shotBuffer = Math.max(0, this.shotBuffer - rdt);
+    const hu = this.g.grade.uniforms;
+    hu.uHurt.value = P.hurtT * 0.8;
+    hu.uLow.value = P.hp / P.max < 0.3 ? 0.55 * (1 - P.hp / P.max / 0.3) + 0.2 : 0;
+    hu.uSense.value = damp(hu.uSense.value, this.senseT > 0 ? 1 : 0, 8, rdt);
+    hu.uFade.value = damp(hu.uFade.value, 0, 3, rdt);
+    hu.uWarm.value = damp(hu.uWarm.value, S.done ? 1 : 0, 0.6, rdt);
+    hu.uBlood.value = damp(hu.uBlood.value, this.director?.eventKind() === 'blood_moon' ? 0.85 : 0, 2, rdt);
+    this.g.uv = this.senseT > 0 || this.purL.on ? 1 : 0;
+    const near = this.foes.filter((e) => !e.dead && (e.hunting || e.st === 'siege') && e.dist < 32).length;
+    this.a.tick(rdt, {
+      cam: this.g.cam,
+      danger: this.boss && !this.boss.dead ? 1 : clamp(near / 5 + (near ? 0.3 : 0) + (S.night ? 0.25 : 0)),
+      inside: this.inz >= 0,
+      gen: this.W.gen.on && dist2(P.p, this.W.gen) < 40 ? V(0, 1, 80) : null,
+      hp: P.hp / P.max
+    });
+    this.ui.tick(rdt);
+    this.g.tick(dt, this.t, P.p, rdt);
   }
 }

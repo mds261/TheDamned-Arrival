@@ -1,11 +1,112 @@
-import { Gfx, buildSurfaces, mats } from './gfx.js'; import { World } from './world.js'; import { Audio } from './audio.js'; import { Game } from './game.js'; import { kind, KIND_NAMES } from './characters.js'; import { charUni } from './characters.js'; import { applyPhotoSurfaces, loadHdri, loadPhotoModels } from './assets.js';
-const $ = s => document.querySelector(s), load = (p, t) => { $('#load i b').style.width = p * 100 + '%'; $('#load span').textContent = t; return new Promise(r => setTimeout(r, 30)); };
-const opt = { q: 'medium', sens: 1, vol: .8, br: 1, inv: false, ...JSON.parse(localStorage.damnedOpt || '{}') };
-(async () => {
+import { Gfx, buildSurfaces, mats } from './gfx.js';
+import { World } from './world.js';
+import { Audio } from './audio.js';
+import { Game } from './game.js';
+import { kind, KIND_NAMES, charUni } from './characters.js';
+import { applyPhotoSurfaces, loadHdri, loadPhotoModels } from './assets.js';
+import { setupMenu } from './menu.js';
+import { UI } from './ui.js';
+import { read } from './checkpoints.js';
+
+const $ = (selector) => document.querySelector(selector);
+const opt = {
+  q: 'medium',
+  sens: 1,
+  vol: 0.8,
+  br: 1,
+  inv: false,
+  motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  ...read('damnedOpt')
+};
+const audio = new Audio();
+audio.vol = opt.vol;
+const ui = new UI({ opt, a: audio });
+const menu = setupMenu(opt, audio, ui, launch);
+let game;
+
+async function progress(value, text) {
+  ui.load(value, text);
+  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+}
+
+async function prepare() {
+  await progress(0.06, 'Loading the district');
+  const gfx = new Gfx($('#view'), opt.q);
+  const models = loadPhotoModels();
+  const lighting = Promise.allSettled(
+    ['overcast', 'night', 'dusk'].map((name) => loadHdri(gfx.r, `game/assets/hdri/${name}_1k.hdr`))
+  );
+  await applyPhotoSurfaces();
+  await progress(0.24, 'Weathering the streets');
+  buildSurfaces();
+  mats();
+  for (let i = 0; i < KIND_NAMES.length; i++) {
+    await progress(0.34 + (i * 0.36) / KIND_NAMES.length, 'Waking the dead');
+    kind(KIND_NAMES[i]);
+  }
+  const [dusk, night, dawn] = await lighting;
+  gfx.hdri = { dusk: dusk.value, night: night.value, dawn: dawn.value };
+  await progress(0.73, 'Raising the barricades');
+  const world = new World(gfx);
+  world.build(await models);
+  await progress(0.89, 'Lighting the fires');
+  const session = new Game(gfx, world, audio, opt);
+  session.returnToMenu = menu;
+  $('#pRes').onclick = () => {
+    ui.show('#pause', false);
+    session.play();
+  };
+  $('#pCk').onclick = () => {
+    ui.show('#pause', false);
+    session.load();
+  };
+  $('#pQuit').onclick = () => {
+    ui.show('#pause', false);
+    session.title();
+  };
+  $('#bag .back').onclick = () => session.key('Tab');
+  $('#journal .back').onclick = () => session.key('KeyJ');
+  return session;
+}
+
+async function launch(mode, resume = false) {
+  ui.show('#menu', false);
+  ui.show('#load');
+  audio.start();
   try {
-    await load(.05, 'Pouring the rain'); buildSurfaces(); mats(); try { await applyPhotoSurfaces(); } catch (e) { console.warn('Photo surfaces unavailable, using procedural materials.', e); } for (let i = 0; i < KIND_NAMES.length; i++) { await load(.2 + i / KIND_NAMES.length * .45, 'Waking the dead'); kind(KIND_NAMES[i]); } await load(.7, 'Building the city'); const g = new Gfx($('#view'), opt.q); try { g.hdri = { dusk: await loadHdri(g.r, g.scene, 'game/assets/hdri/overcast_1k.hdr'), night: await loadHdri(g.r, g.scene, 'game/assets/hdri/night_1k.hdr'), dawn: await loadHdri(g.r, g.scene, 'game/assets/hdri/dusk_1k.hdr') }; g.scene.environment = g.hdri.dusk; } catch (e) { console.warn('HDRI lighting unavailable.', e); } let models = {}; try { models = await loadPhotoModels(); } catch (e) { console.warn('Photo props unavailable, using procedural props.', e); } const W = new World(g); W.build(models); await load(.88, 'Lighting the fires'); const a = new Audio(); a.vol = opt.vol; const G = new Game(g, W, a, opt); window.__game = G; G.reset(G.S, [-162, 0, 1.5], Math.PI / 2); G.step(.016); G.ui.show('#hud', false); await load(.94, 'Lighting the fires'); if (g.r.compileAsync) await g.r.compileAsync(g.scene, g.cam); { const ch = []; g.scene.traverse(o => { if (o.isLight) return; ch.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); g.sun.shadow.needsUpdate = true; g.render(); g.render(); ch.forEach(([o, v, f]) => { o.visible = v; o.frustumCulled = f; }); g.render(); const c = g.r.getContext(); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, new Uint8Array(4)); } $('#load').classList.remove('on'); G.title();
-    const go = f => () => { G.ui.show('#menu', false); a.start(); f(); }; $('#mNew').onclick = go(() => G.start('story')); $('#mHold').onclick = go(() => G.start('hold')); $('#mCont').onclick = go(() => G.load()); const info = (t, b, bind) => { $('#pT').textContent = t; $('#pBody').innerHTML = b; if (bind) G.ui.bindSettings(); $('#pCk').hidden = $('#pQuit').hidden = true; $('#pRes').textContent = 'Back'; G.ui.show('#pause'); }; $('#mKeys').onclick = () => info('Controls', G.ui.keys()); $('#mSet').onclick = () => info('Settings', G.ui.settings(), 1);
-    $('#pRes').onclick = () => { G.ui.show('#pause', false); $('#pCk').hidden = $('#pQuit').hidden = false; $('#pRes').textContent = 'Resume'; if (G.mode === 'pause') G.play(); }; $('#pCk').onclick = () => { G.ui.show('#pause', false); G.load(); }; $('#pQuit').onclick = () => { G.ui.show('#pause', false); G.title(); };
-    let last = performance.now(); const loop = n => { requestAnimationFrame(loop); const ms = n - last; last = n; if (G.manual) return; charUni.uT.value = G.t; charUni.uWet.value = g.rainU?.uAmt.value ?? 1; if (G.mode === 'play') { G.step(ms / 1000); g.render(); g.perf(ms); } else if (G.mode === 'bag' || G.mode === 'note' || G.mode === 'pause') { if ((G.fr = (G.fr || 0) + 1) % 6 === 0) g.render(); } }; requestAnimationFrame(loop);
-  } catch (e) { console.error(e); $('#load span').textContent = 'The game could not start: ' + e.message + '. It needs a browser with WebGL 2 turned on.'; }
-})();
+    if (!game) {
+      game = await prepare();
+      window.__game = game;
+      requestAnimationFrame(loop);
+    }
+    if (resume) game.load(mode);
+    else game.start(mode);
+    ui.load(1, 'Entering the district');
+    ui.show('#load', false);
+  } catch (error) {
+    console.error(error);
+    ui.load(0, 'Unable to start. Check WebGL 2 and your connection.');
+    $('#retry').hidden = false;
+    $('#retry').onclick = () => location.reload();
+  }
+}
+
+let last;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const ms = last === undefined ? 16 : now - last;
+  last = now;
+  if (game.manual || game.mode !== 'play') return;
+  const gfx = game.g;
+  // Subdivide slow frames so input windows and collisions survive frame drops.
+  let remaining = Math.min(0.1, ms / 1000);
+  while (remaining > 0 && game.mode === 'play') {
+    const dt = Math.min(remaining, 1 / 30);
+    game.step(dt);
+    remaining -= dt;
+  }
+  charUni.uT.value = game.t;
+  charUni.uWet.value = gfx.rainU.uAmt.value;
+  gfx.render();
+  gfx.perf(ms);
+}

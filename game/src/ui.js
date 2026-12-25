@@ -1,46 +1,546 @@
-import * as THREE from 'three'; import { clamp, angDiff, V } from './util.js'; import { ITEMS, RECIPES, UPGRADES, SKILLS } from './data.js';
-const $ = s => document.querySelector(s); const _v = V();
-const cost = (c, has) => Object.entries(c).map(([k, n]) => { const h = has(k); const t = `${ITEMS[k][0]} ${Math.min(h, 999)}/${n}`; return h < n ? `<em>${t}</em>` : t; }).join(', '); export { cost };
+import { logEvent } from './state.js';
+import { drawMap, drawPerimeter } from './district-map.js';
+import { write } from './checkpoints.js';
+import { clamp, angDiff, V } from './util.js';
+import { ITEMS, RECIPES, UPGRADES, SKILLS } from './data.js';
+const $ = (s) => document.querySelector(s);
+const _v = V();
+const cost = (c, has) =>
+  Object.entries(c)
+    .map(([k, n]) => {
+      const h = has(k);
+      const t = `${ITEMS[k][0]} ${Math.min(h, 999)}/${n}`;
+      return h < n ? `<em>${t}</em>` : t;
+    })
+    .join(', ');
+export { cost };
 export class UI {
-  constructor(G) { this.G = G; this.subs = []; this.last = {}; this.mk = []; const x = $('#x').children; [[-1, -14, 2, 8], [-1, 6, 2, 8], [-14, -1, 8, 2], [6, -1, 8, 2], [-1, -1, 2, 2]].forEach(([l, t, w, h], i) => Object.assign(x[i].style, { left: l + 'px', top: t + 'px', width: w + 'px', height: h + 'px' })); this.xs = x; }
-  set(id, html) { if (this.last[id] !== html) { this.last[id] = html; $(id).innerHTML = html; } }
-  show(id, on = true) { $(id).classList.toggle('on', on); }
-  load(p, t) { $('#load i b').style.width = p * 100 + '%'; if (t) $('#load span').textContent = t; }
-  toast(t, c = '') { const p = document.createElement('p'); p.textContent = t; p.className = c; const T = $('#toast'); T.append(p); while (T.children.length > 6) T.firstChild.remove(); setTimeout(() => p.remove(), 3200); }
-  say(who, text, t) { this.subs.push({ who, text, t: t || 1.6 + text.length * .052 }); } clearSubs() { this.subs = []; this.cs = null; }
-  news(t) { const n = $('#news'); n.textContent = t; n.classList.add('on'); clearTimeout(this.nt); this.nt = setTimeout(() => n.classList.remove('on'), 5200); }
-  hint(h, t = 9) { const e = $('#hint'); e.innerHTML = h; e.style.display = 'block'; this.ht = t; }
-  tick(dt) {
-    const G = this.G, P = G.P, S = G.S, c = G.g.cam; if (!this.cs || (this.cs.t -= dt) <= 0) { const n = this.cs = this.subs.shift() || null; if (n) G.a.play('radio'); $('#sub').innerHTML = n ? `<b>${n.who}</b>${n.text}` : ''; } if (this.ht > 0 && (this.ht -= dt) <= 0) $('#hint').style.display = 'none';
-    $('#hpr').style.strokeDashoffset = 195 * (1 - clamp(P.hp / P.max)); $('#str').style.strokeDashoffset = 151 * (1 - clamp(P.st / P.stMax)); this.txt('#lvl', S.lvl);
-    const world = S.world || {}, threat = clamp(world.threat || 0); $('#threatFill').style.width = `${threat * 100}%`; this.txt('#threatText', threat > .72 ? 'SEVERE' : threat > .42 ? 'HUNTED' : threat > .18 ? 'WATCHFUL' : 'CALM');
-    this.set('#team', G.allies.filter(a => a.on).map(a => `<div>${a.name} <b>${a.down ? 'DOWN' : Math.ceil(a.hp)}</b></div>`).join('') + (S.pts ? `<div style="color:var(--red)">${S.pts} skill point${S.pts > 1 ? 's' : ''}</div>` : '') + (P.hid ? '<div>Hidden</div>' : ''));
-    const w = P.gun, am = w === 'shotgun' ? 'shells' : 'rounds'; this.set('#gun', `<b>${P.mag[w]}</b><span> / ${G.count(am)}</span><small>${w === 'shotgun' ? 'Pump shotgun' : 'Carbine'}</small><em>Dressing <b>${G.count('medkit')}</b> &nbsp; Purge <b>${G.count('purge')}</b></em>`);
-    const X = $('#x'); X.classList.toggle('on', P.aim > .5); X.classList.toggle('hit', G.hitT > 0); const sp = 3 + P.spread * 90; this.xs[0].style.top = -8 - sp + 'px'; this.xs[1].style.top = sp + 'px'; this.xs[2].style.left = -8 - sp + 'px'; this.xs[3].style.left = sp + 'px';
-    const o = G.obj; this.set('#obj', `<b>${o.t}</b><small>${o.d || ''}</small>`); if (S.night) this.set('#clock', `Night ${S.nights + 1}<b>${G.nightLeft()} left</b>Generator ${Math.ceil(G.W.gen.hp / G.W.gen.max * 100)}%<i><b style="display:block;width:${G.W.gen.hp / G.W.gen.max * 100}%"></b></i>`); else if (S.home && !G.noClock()) { const s = Math.max(0, S.time | 0); this.set('#clock', `Nightfall in<b>${s / 60 | 0}:${String(s % 60).padStart(2, '0')}</b>`); } else this.set('#clock', '');
-    // compass
-    let h = ''; const yaw = G.yaw, hw = 280; const put = (a, t, cl) => { const d = -angDiff(yaw, a); if (Math.abs(d) < 1.5) h += `<span class="${cl}" style="left:${50 + d / 1.5 * 50}%">${t}</span>`; }; [['N', Math.PI, 'c'], ['NE', Math.PI * .75, ''], ['E', Math.PI / 2, 'c'], ['SE', Math.PI / 4, ''], ['S', 0, 'c'], ['SW', -Math.PI / 4, ''], ['W', -Math.PI / 2, 'c'], ['NW', -Math.PI * .75, '']].forEach(([t, a, k]) => put(a, t, k)); const dm = m => Math.hypot(m.x - P.p.x, m.z - P.p.z), ms = o.m || []; for (const m of ms.length > 2 ? [...ms].sort((a, b) => dm(a) - dm(b)).slice(0, 1) : ms) put(Math.atan2(m.x - P.p.x, m.z - P.p.z), '&#9670; ' + Math.round(Math.hypot(m.x - P.p.x, m.z - P.p.z)) + ' m', 'o'); this.set('#comp', h);
-    // world markers
-    let mk = ''; const W = innerWidth, H = innerHeight; const prj = (x, y, z) => { _v.set(x, y, z).project(c); return _v.z < 1 && Math.abs(_v.x) < 1 && Math.abs(_v.y) < 1 ? [(_v.x * .5 + .5) * W, (-_v.y * .5 + .5) * H] : null; }; for (const m of o.m || []) { const q = prj(m.x, m.y || 2.2, m.z); if (q) mk += `<div class="mk" style="left:${q[0]}px;top:${q[1]}px"><i></i>${m.l || ''}</div>`; }
-    for (const e of G.foes) { if (e.dead || !e.vis) continue; if (e.aw > .05 && e.st !== 'siege' && !e.hunting && e.dist < 34) { const p = e.c.world('head', _v), q = prj(p.x, p.y + .38, p.z); if (q) mk += `<svg class="aw" style="left:${q[0]}px;top:${q[1]}px" viewBox="0 0 26 26"><path d="M3 5h20L13 23z" fill="rgba(0,0,0,.5)" stroke="#fff" stroke-width="1.5"/><path d="M3 5h20L13 23z" fill="#e8261a" style="clip-path:inset(${100 - e.aw * 100}% 0 0 0)"/></svg>`; } if (G.senseT > 0 && e.dist < 45) { const q = prj(e.p.x, e.p.y + 1.1, e.p.z); if (q) mk += `<div class="mk" style="left:${q[0]}px;top:${q[1]}px;color:#ff5a4a;font-size:24px">&#9679;</div>`; } if (e.st === 'stag' && e.dist < 4) { const p = e.c.world('chest', _v), q = prj(p.x, p.y, p.z); if (q) mk += `<div class="mk" style="left:${q[0]}px;top:${q[1]}px;font-size:22px"><i></i>F</div>`; } }
-    if (G.senseT > 0) for (const l of G.W.loot) if (!l.open && Math.hypot(l.x - P.p.x, l.z - P.p.z) < 32) { const q = prj(l.x, l.y + .7, l.z); if (q) mk += `<div class="mk" style="left:${q[0]}px;top:${q[1]}px;font-size:20px">&#9671;</div>`; } for (const n of G.nests?.list || []) { if (!n.active || n.dead) continue; const d = Math.hypot(n.x - P.p.x, n.z - P.p.z); if (d > 36 || (G.senseT <= 0 && d > 12)) continue; const q = prj(n.x, 1.8, n.z); if (q) mk += `<div class="mk" style="left:${q[0]}px;top:${q[1]}px;color:#ff6a6a"><i></i>NEST</div>`; } this.set('#marks', mk);
-    this.set('#pr', G.prompts.map(p => p.bar !== undefined ? `<i><b style="width:${p.bar * 100}%"></b></i>` : `<p class="${p.no ? 'no' : ''}"><kbd>${p.k}</kbd>${p.t}${p.s ? `<small>${p.s}</small>` : ''}</p>`).join('')); const b = G.boss; $('#boss').style.display = b && !b.dead ? 'block' : 'none'; if (b) this.set('#boss', `<span>The Warlord</span><i><b style="width:${clamp(b.hp / b.D.hp) * 100}%"></b></i>`);
+  constructor(G) {
+    this.G = G;
+    this.subs = [];
+    this.last = {};
+    const x = $('#x').children;
+    [
+      [-1, -14, 2, 8],
+      [-1, 6, 2, 8],
+      [-14, -1, 8, 2],
+      [6, -1, 8, 2],
+      [-1, -1, 2, 2]
+    ].forEach(([l, t, w, h], i) =>
+      Object.assign(x[i].style, { left: l + 'px', top: t + 'px', width: w + 'px', height: h + 'px' })
+    );
+    this.xs = x;
   }
-  txt(id, t) { if (this.last[id] !== t) { this.last[id] = t; $(id).textContent = t; } }
+  set(id, html) {
+    if (this.last[id] !== html) {
+      this.last[id] = html;
+      $(id).innerHTML = html;
+    }
+  }
+  show(id, on = true) {
+    $(id).classList.toggle('on', on);
+  }
+  load(p, t) {
+    $('#load i b').style.width = p * 100 + '%';
+    if (t) $('#load span').textContent = t;
+  }
+  toast(t, c = '') {
+    const p = document.createElement('p');
+    p.textContent = t;
+    p.className = c;
+    const T = $('#toast');
+    T.append(p);
+    while (T.children.length > 6) T.firstChild.remove();
+    setTimeout(() => p.remove(), 3200);
+  }
+  say(who, text, t) {
+    this.subs.push({ who, text, t: t || 1.6 + text.length * 0.052 });
+  }
+  clearSubs() {
+    this.subs = [];
+    this.cs = null;
+  }
+  news(t) {
+    const n = $('#news');
+    n.textContent = t;
+    n.classList.add('on');
+    clearTimeout(this.nt);
+    this.nt = setTimeout(() => n.classList.remove('on'), 5200);
+  }
+  hint(h, t = 9) {
+    const e = $('#hint');
+    e.innerHTML = h;
+    e.style.display = 'block';
+    this.ht = t;
+  }
+  reset() {
+    this.last = {};
+    this.clearSubs();
+    this.ht = 0;
+    this.nextScan = null;
+    clearTimeout(this.nt);
+    $('#news').classList.remove('on');
+    $('#toast').replaceChildren();
+    $('#sub').textContent = '';
+    $('#hint').style.display = 'none';
+    $('#pause .row').hidden = false;
+  }
+  vitals() {
+    const { P, S, allies } = this.G;
+    $('#hpr').style.width = 100 * clamp(P.hp / P.max) + '%';
+    $('#str').style.width = 100 * clamp(P.st / P.stMax) + '%';
+    this.txt('#hp', `${Math.max(0, Math.ceil(P.hp))} / ${P.max}`);
+    this.txt('#state', P.hid ? 'Hidden' : P.crouch > 0.5 ? 'Crouched' : P.winded ? 'Winded' : '');
+    this.txt('#lvl', S.lvl);
+    const threat = clamp(S.world.threat);
+    $('#threatFill').style.width = 100 * threat + '%';
+    this.txt(
+      '#threatText',
+      threat > 0.72 ? 'Severe' : threat > 0.42 ? 'Hunted' : threat > 0.18 ? 'Watchful' : 'Calm'
+    );
+    const team = allies
+      .filter((a) => a.on)
+      .map((a) => `<span>${a.name} <b>${a.down ? 'Down' : Math.ceil(a.hp)}</b></span>`)
+      .join('');
+    this.set('#team', team + (S.pts ? `<span class="points">+${S.pts} SP <kbd>Tab</kbd></span>` : ''));
+  }
+  weapon() {
+    const G = this.G,
+      P = G.P;
+    const sg = P.gun === 'shotgun';
+    const ammo = G.count(sg ? 'shells' : 'rounds');
+    this.set(
+      '#gun',
+      `<div>${sg ? 'Pump shotgun' : 'Carbine'}</div>
+      <strong class="${P.mag[P.gun] ? '' : 'empty'}">${String(P.mag[P.gun]).padStart(2, '0')}</strong>
+      <span>/ ${String(ammo).padStart(2, '0')}</span>
+      <div class="quick"><kbd>H</kbd> Dressing <b>${G.count('medkit')}</b> <kbd>G</kbd> Purge <b>${G.count('purge')}</b></div>`
+    );
+    let action = '';
+    if (P.reT > 0) action = `Reloading <progress max="1" value="${1 - P.reT / P.reloadDuration}"></progress>`;
+    else if (P.useT > 0 && P.useF)
+      action = `Healing <progress max="1" value="${1 - P.useT / 1.15}"></progress>`;
+    else if (P.parT > 0) action = 'Parry';
+    else if (P.aim > 0.5 && !P.mag[P.gun]) action = ammo ? '<kbd>R</kbd> Reload' : 'Out of ammo';
+    else if (G.senseT > 0) action = 'Hunter sense';
+    this.set('#action', action);
+    $('#impact').className = G.hitT > 0 ? G.hitKind : '';
+    const danger = $('#incoming');
+    danger.style.opacity = G.damageAngle == null ? 0 : clamp(P.hurtT * 1.4);
+    if (G.damageAngle != null)
+      danger.style.transform = `translate(-50%,-50%) rotate(${-angDiff(G.yaw, G.damageAngle)}rad)`;
+    $('#x').classList.toggle('on', P.aim > 0.5);
+    const sp = (sg ? 9 : 3) + P.spread * 42;
+    this.xs[0].style.top = -8 - sp + 'px';
+    this.xs[1].style.top = sp + 'px';
+    this.xs[2].style.left = -8 - sp + 'px';
+    this.xs[3].style.left = sp + 'px';
+  }
+  navigation() {
+    const { P, S, obj, yaw, g, foes, W, nests, boss, senseT } = this.G;
+    const distance = (m) => Math.hypot(m.x - P.p.x, m.z - P.p.z);
+    if (S.waypoint && distance(S.waypoint) < 3) {
+      delete S.waypoint;
+      this.toast('Waypoint reached');
+    }
+    const goals = [...(obj.m || [])].sort((a, b) => distance(a) - distance(b));
+    const destination = S.waypoint || goals[0];
+    let h = '';
+    ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW'].forEach((name, i) => {
+      const angle = -angDiff(yaw, (i * Math.PI) / 4);
+      if (Math.abs(angle) < 1.36) h += `<span style="left:${(50 + angle * 34).toFixed(1)}%">${name}</span>`;
+    });
+    if (destination) {
+      const angle = -angDiff(yaw, Math.atan2(destination.x - P.p.x, destination.z - P.p.z));
+      const arrow = angle < -1.26 ? '◀' : angle > 1.26 ? '▶' : '◆';
+      h += `<span class="bearing ${S.waypoint ? 'pin' : ''}" style="left:${50 + clamp(angle * 34, -39, 39)}%">${arrow} ${Math.round(distance(destination))} m</span>`;
+    }
+    this.set('#comp', h);
+    g.cam.updateMatrixWorld();
+    let marks = '';
+    const marker = (x, y, z, style, label) => {
+      _v.set(x, y, z).project(g.cam);
+      if (Math.abs(_v.z) >= 1 || Math.abs(_v.x) >= 0.98 || Math.abs(_v.y) >= 0.9) return;
+      const left = Math.round((_v.x * 0.5 + 0.5) * innerWidth),
+        top = Math.round((0.5 - _v.y * 0.5) * innerHeight);
+      marks += `<div class="mk ${style}" style="left:${left}px;top:${top}px">${label}</div>`;
+    };
+    for (const m of goals) marker(m.x, m.y || 2.2, m.z, 'goal', m.l || '');
+    if (S.waypoint) marker(S.waypoint.x, 2, S.waypoint.z, 'goal pin', 'Waypoint');
+    for (const e of foes) {
+      if (e.dead || !e.vis || e.locked || e.dist > 42 || e === boss) continue;
+      const warning = e.callT > 0 || (e.atk && !e.atk.h && !e.atk.T.structure && e.atk.T === P);
+      const tracking = e.aw > 0.05 && e.st !== 'siege' && !e.hunting;
+      if (!warning && !tracking && e.st !== 'stag' && !(e.fl > 0 || e.healthT > 0 || senseT > 0)) continue;
+      const head = e.c.world('head', _v);
+      if (senseT <= 0 && W.ray(g.cam.position, head) < 1) continue;
+      const label =
+        e.callT > 0
+          ? 'Interrupt'
+          : warning
+            ? 'Parry [Q]'
+            : e.st === 'stag'
+              ? 'Staggered'
+              : tracking
+                ? 'Alert'
+                : e.D.name;
+      const value = e.callT > 0 ? 1 - e.callT / 1.6 : tracking ? e.aw : clamp(e.hp / e.maxHp);
+      marker(
+        head.x,
+        head.y + 0.42,
+        head.z,
+        warning ? 'enemy warn' : 'enemy',
+        `${label}<i><b style="width:${100 * value}%"></b></i>`
+      );
+    }
+    if (senseT > 0)
+      for (const l of W.loot) {
+        if (!l.open && distance(l) < 32) marker(l.x, l.y + 0.8, l.z, 'loot', '◇');
+      }
+    for (const n of nests.list) {
+      if (n.active && !n.dead && distance(n) < (senseT > 0 ? 36 : 12))
+        marker(n.x, 1.8, n.z, 'nest', '◆ Nest');
+    }
+    this.set('#marks', marks);
+  }
+  tick(dt) {
+    const G = this.G,
+      P = G.P,
+      S = G.S,
+      c = G.g.cam;
+    if (!this.cs || (this.cs.t -= dt) <= 0) {
+      const n = (this.cs = this.subs.shift() || null);
+      if (n) {
+        G.a.play('radio');
+        logEvent(S.world, 'radio', n.who, n.text);
+      }
+      $('#sub').innerHTML = n ? `<b>${n.who}</b>${n.text}` : '';
+    }
+    if (this.ht > 0 && (this.ht -= dt) <= 0) $('#hint').style.display = 'none';
+    this.vitals();
+    this.weapon();
+    this.navigation();
+    const perimeter = $('#perimeter');
+    perimeter.hidden = !S.night;
+    if (S.night && (this.nextScan == null || G.t >= this.nextScan)) {
+      drawPerimeter(G, perimeter);
+      this.nextScan = G.t + 0.08;
+    }
+    const o = G.obj;
+    this.set('#obj', `<b>${o.t}</b><small>${o.d || ''}</small>`);
+    if (S.night)
+      this.set(
+        '#clock',
+        `Night ${S.nights + 1}<b>${G.nightLeft()} left</b>Generator ${Math.ceil((G.W.gen.hp / G.W.gen.max) * 100)}%<i><b style="display:block;width:${(G.W.gen.hp / G.W.gen.max) * 100}%"></b></i>`
+      );
+    else if (S.home && !G.noClock()) {
+      const s = Math.max(0, S.time | 0);
+      this.set('#clock', `Nightfall in<b>${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}</b>`);
+    } else this.set('#clock', '');
+    this.set(
+      '#pr',
+      G.prompts
+        .map((p) =>
+          p.bar !== undefined
+            ? `<i><b style="width:${p.bar * 100}%"></b></i>`
+            : `<p class="${p.no ? 'no' : ''}"><kbd>${p.k}</kbd>${p.t}${p.s ? `<small>${p.s}</small>` : ''}</p>`
+        )
+        .join('')
+    );
+    const b = G.boss;
+    $('#boss').style.display = b && !b.dead ? 'block' : 'none';
+    if (b) {
+      const incoming = b.air || (b.atk && !b.atk.h);
+      const title = incoming ? 'Dodge [Space]' : b.st === 'stag' ? 'Staggered' : 'The Warlord';
+      this.set('#boss', `<span>${title}</span><i><b style="width:${clamp(b.hp / b.D.hp) * 100}%"></b></i>`);
+    }
+  }
+  txt(id, t) {
+    if (this.last[id] !== t) {
+      this.last[id] = t;
+      $(id).textContent = t;
+    }
+  }
   bag() {
-    const G = this.G, S = G.S, ic = k => `<svg viewBox="0 0 24 24"><path d="${ITEMS[k][2]}"/></svg>`, cells = []; for (const k in ITEMS) { let n = S.inv[k] || 0; while (n > 0) { const q = Math.min(n, ITEMS[k][1]); cells.push(`<div class="cell full">${ic(k)}${ITEMS[k][0]}<b>${q}</b></div>`); n -= q; } } const cap = G.cap(); while (cells.length < cap) cells.push('<div class="cell"></div>'); $('#slots').innerHTML = cells.join(''); $('#bagT').textContent = `Satchel ${G.used()}/${cap}`; const st = Object.entries(S.stash).filter(e => e[1] > 0).map(([k, n]) => `${ITEMS[k][0]} ${n}`).join(', '); const home = G.atHome(); $('#stashL').textContent = home ? 'Safehouse stash: ' + (st || 'empty') + '. Crafting here also uses the stash.' : 'Leave materials in the safehouse stash to free up space.';
-    const has = k => G.have(k); const R = $('#recs'); R.innerHTML = ''; for (const [k, n, c] of RECIPES) { const d = document.createElement('div'); d.className = 'rec'; const ok = G.can(c) && (G.room(k) >= n || home); d.innerHTML = `<div>${ITEMS[k][0]} x${n}<small>${cost(c, has)}</small></div>`; const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Craft'; b.disabled = !ok; b.onclick = () => { G.craft(k, n, c); this.bag(); }; d.append(b); R.append(d); }
-    const bench = G.nearBench(), U = $('#ups'); U.innerHTML = bench ? '' : '<p style="color:var(--dim);font-size:16px">Stand at the safehouse workbench to upgrade your gear.</p>'; for (const k in UPGRADES) { const [n, t, c, need] = UPGRADES[k]; if (need && !S.up[need]) continue; const d = document.createElement('div'); d.className = 'rec'; d.innerHTML = `<div>${n}<small>${t}</small><small>${S.up[k] ? '' : cost(c, has)}</small></div>`; const b = document.createElement('button'); b.className = 'btn'; b.textContent = S.up[k] ? 'Fitted' : 'Fit'; b.disabled = S.up[k] || !bench || !G.can(c); b.onclick = () => { G.pay(c); S.up[k] = 1; G.a.play('hammer'); G.recalc(); this.bag(); }; d.append(b); U.append(d); }
-    $('#skT').textContent = `Skills: ${S.pts} point${S.pts === 1 ? '' : 's'} (${S.xp}/${G.need()} XP)`; const K = $('#sks'); K.innerHTML = ''; for (const cl of ['Ranger', 'Berserker', 'Shade']) { const col = document.createElement('div'); col.innerHTML = `<h4>${cl}</h4>`; for (const k in SKILLS) if (SKILLS[k][0] === cl) { const b = document.createElement('button'); b.className = S.sk[k] ? 'own' : ''; b.disabled = !!S.sk[k] || S.pts < 1; b.innerHTML = `${SKILLS[k][1]}<small>${SKILLS[k][2]}</small>`; b.onclick = () => { S.sk[k] = 1; S.pts--; G.a.play('level'); G.recalc(); this.bag(); }; col.append(b); } K.append(col); }
+    const G = this.G,
+      S = G.S,
+      home = G.atHome();
+    const slots = $('#slots'),
+      storage = $('#storage');
+    slots.replaceChildren();
+    storage.replaceChildren();
+    const transfer = (k, amount, deposit) => {
+      if (deposit) {
+        if (k === (G.P.gun === 'shotgun' ? 'shells' : 'rounds')) G.P.reT = 0;
+        if (k === 'medkit' && G.P.useT && G.P.useF) {
+          G.P.useT = 0;
+          G.P.useF = null;
+        }
+        S.inv[k] -= amount;
+        S.stash[k] = (S.stash[k] || 0) + amount;
+      } else {
+        S.stash[k] -= amount - G.give(k, amount, 1);
+      }
+      G.a.play('loot');
+      this.bag();
+    };
+    for (const [k, [name, size, path]] of Object.entries(ITEMS)) {
+      for (let remaining = G.count(k); remaining > 0; remaining -= size) {
+        const count = Math.min(size, remaining);
+        const cell = document.createElement(home ? 'button' : 'div');
+        cell.className = 'cell full';
+        cell.innerHTML = `<svg viewBox="0 0 24 24"><path d="${path}"/></svg>${name}<b>${count}</b>`;
+        if (home) {
+          cell.title = 'Stash ' + name;
+          cell.onclick = () => transfer(k, count, true);
+        }
+        slots.append(cell);
+      }
+      if (home && S.stash[k] > 0) {
+        const button = document.createElement('button');
+        button.textContent = `${name} ×${S.stash[k]}`;
+        button.disabled = G.room(k) < 1;
+        button.title = 'Take ' + name;
+        button.onclick = () => transfer(k, Math.min(size, S.stash[k]), false);
+        storage.append(button);
+      }
+    }
+    while (slots.childElementCount < G.cap()) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      slots.append(cell);
+    }
+    $('#bagT').textContent = `Satchel  ${G.used()}/${G.cap()}`;
+    $('#stashL').textContent = home
+      ? 'Select a stack above to store it, or take supplies from the stash below.'
+      : 'Return to the safehouse to access your stash.';
+    const has = (k) => G.have(k);
+    const R = $('#recs');
+    R.innerHTML = '';
+    for (const [k, n, c] of RECIPES) {
+      const d = document.createElement('div');
+      d.className = 'rec';
+      const ok = G.canCraft(k, n, c);
+      d.innerHTML = `<div>${ITEMS[k][0]} x${n}<small>${cost(c, has)}</small></div>`;
+      const b = document.createElement('button');
+      b.className = 'btn';
+      b.textContent = 'Craft';
+      b.disabled = !ok;
+      b.onclick = () => {
+        G.craft(k, n, c);
+        this.bag();
+      };
+      d.append(b);
+      R.append(d);
+    }
+    const bench = G.nearBench(),
+      U = $('#ups');
+    U.innerHTML = bench
+      ? ''
+      : '<p style="color:var(--dim);font-size:16px">Stand at the safehouse workbench to upgrade your gear.</p>';
+    for (const k in UPGRADES) {
+      const [n, t, c, need] = UPGRADES[k];
+      if (need && !S.up[need]) continue;
+      const d = document.createElement('div');
+      d.className = 'rec';
+      d.innerHTML = `<div>${n}<small>${t}</small><small>${S.up[k] ? '' : cost(c, has)}</small></div>`;
+      const b = document.createElement('button');
+      b.className = 'btn';
+      b.textContent = S.up[k] ? 'Fitted' : 'Fit';
+      b.disabled = S.up[k] || !bench || !G.can(c);
+      b.onclick = () => {
+        G.pay(c);
+        S.up[k] = 1;
+        G.a.play('hammer');
+        G.recalc();
+        this.bag();
+      };
+      d.append(b);
+      U.append(d);
+    }
+    $('#skT').textContent = `Skills: ${S.pts} point${S.pts === 1 ? '' : 's'} (${S.xp}/${G.need()} XP)`;
+    const K = $('#sks');
+    K.innerHTML = '';
+    for (const cl of ['Ranger', 'Berserker', 'Shade']) {
+      const col = document.createElement('div');
+      col.innerHTML = `<h4>${cl}</h4>`;
+      for (const k in SKILLS)
+        if (SKILLS[k][0] === cl) {
+          const b = document.createElement('button');
+          b.className = S.sk[k] ? 'own' : '';
+          b.disabled = !!S.sk[k] || S.pts < 1;
+          b.innerHTML = `${SKILLS[k][1]}<small>${SKILLS[k][2]}</small>`;
+          b.onclick = () => {
+            S.sk[k] = 1;
+            S.pts--;
+            G.a.play('level');
+            G.recalc();
+            this.bag();
+          };
+          col.append(b);
+        }
+      K.append(col);
+    }
   }
   journal() {
-    const G = this.G, S = G.S, w = S.world || {}, active = (G.nests?.list || []).filter(n => n.active && !n.dead), events = (w.log || []).slice(-8).reverse();
-    $('#journalBody').innerHTML = `<div class="quest"><b>${G.obj.t || 'Survive the night'}</b><p>${G.obj.d || ''}</p><small>Threat ${Math.round((w.threat || 0) * 100)}% · ${active.length} active brood ${active.length === 1 ? 'nest' : 'nests'}</small></div><h3>World events</h3>${events.length ? events.map(e => `<div class="entry"><b>${e.title}</b><small>${e.detail || ''}</small></div>`).join('') : '<p style="color:var(--dim)">No world events recorded yet.</p>'}`;
+    const G = this.G,
+      S = G.S,
+      w = S.world || {},
+      active = (G.nests?.list || []).filter((n) => n.active && !n.dead),
+      events = (w.log || []).slice(-8).reverse();
+    $('#journalBody').innerHTML =
+      `<div class="quest"><b>${G.obj.t || 'Survive the night'}</b><p>${G.obj.d || ''}</p>
+      <small>Threat ${Math.round(w.threat * 100)}% · ${active.length} active nests</small>
+      <small>${S.kills} kills · ${S.silent} silent · ${S.nights} nights survived</small></div>`;
+    $('#events').replaceChildren();
+    for (const event of events) {
+      const row = document.createElement('div');
+      row.className = 'entry';
+      row.textContent = event.title;
+      const detail = document.createElement('small');
+      detail.textContent = event.detail;
+      row.append(detail);
+      $('#events').append(row);
+    }
+    if (!events.length) $('#events').textContent = 'No events recorded yet.';
+    drawMap(G);
   }
-  keys() { return '<div class="keys">' + [['Move', 'W A S D'], ['Look', 'Mouse'], ['Sprint', 'Shift'], ['Crouch', 'C'], ['Dodge, climb over', 'Space'], ['Axe attack', 'Left click'], ['Heavy axe attack', 'V, or hold left click'], ['Parry', 'Q'], ['Aim gun', 'Right click'], ['Fire while aiming', 'Left click'], ['Reload', 'R'], ['Shotgun, carbine', '1, 2'], ['Finish, silent kill, leap', 'F'], ['Use, loot, revive', 'E'], ['Build or repair', 'Hold B'], ['Throw purge charge', 'G'], ['Use dressing', 'H'], ['Hunter sense', 'X'], ['Flashlight', 'T'], ['Satchel, craft, skills', 'Tab'], ['Allies follow or hold', 'Z'], ['Field journal', 'J'], ['Pause', 'Esc']].map(([a, b]) => `<p>${a}<span>${b}</span></p>`).join('') + '</div>'; }
-  settings() { const s = this.G.opt; return `<label class="set">Quality<select id="oQ">${['low', 'medium', 'high'].map(q => `<option ${s.q === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label><label class="set">Mouse sensitivity<input id="oS" type="range" min=".3" max="2.5" step=".05" value="${s.sens}"></label><label class="set">Volume<input id="oV" type="range" min="0" max="1" step=".02" value="${s.vol}"></label><label class="set">Brightness<input id="oB" type="range" min=".7" max="1.8" step=".02" value="${s.br}"></label><label class="set">Invert vertical look<input id="oI" type="checkbox" ${s.inv ? 'checked' : ''}></label><p style="color:var(--dim);margin-top:10px;font-size:16px">Changing quality restarts the game from your last checkpoint.</p>`; }
-  bindSettings() { const G = this.G, s = G.opt, sv = () => { localStorage.damnedOpt = JSON.stringify(s); }; $('#oQ').onchange = e => { s.q = e.target.value; sv(); location.reload(); }; $('#oS').oninput = e => { s.sens = +e.target.value; sv(); }; $('#oV').oninput = e => { s.vol = +e.target.value; G.a.setVol(s.vol); sv(); }; $('#oB').oninput = e => { s.br = +e.target.value; sv(); }; $('#oI').onchange = e => { s.inv = e.target.checked; sv(); }; }
-  card(h, p, btns) { const c = $('#card'); c.querySelector('h1').textContent = h; c.querySelector('p').textContent = p; const r = c.querySelector('.row'); r.innerHTML = ''; for (const [t, f] of btns) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t; b.onclick = () => { this.show('#card', false); f(); }; r.append(b); } this.show('#card'); }
+  keys() {
+    return (
+      '<div class="keys">' +
+      [
+        ['Move', 'W A S D'],
+        ['Look', 'Mouse'],
+        ['Sprint', 'Shift'],
+        ['Crouch', 'C'],
+        ['Dodge, climb over', 'Space'],
+        ['Axe attack', 'Left click'],
+        ['Heavy axe attack', 'V, or hold left click'],
+        ['Parry', 'Q'],
+        ['Aim gun', 'Right click'],
+        ['Fire while aiming', 'Left click'],
+        ['Reload', 'R'],
+        ['Shotgun, carbine', '1, 2'],
+        ['Finish, silent kill, leap', 'F'],
+        ['Use, loot, revive', 'E'],
+        ['Build or repair', 'Hold B'],
+        ['Throw purge charge', 'G'],
+        ['Use dressing', 'H'],
+        ['Hunter sense', 'X'],
+        ['Flashlight', 'T'],
+        ['Satchel, craft, skills', 'Tab'],
+        ['Allies follow or hold', 'Z'],
+        ['Map and journal', 'M / J'],
+        ['Pause', 'P / Esc']
+      ]
+        .map(([a, b]) => `<p>${a}<span>${b}</span></p>`)
+        .join('') +
+      '</div>'
+    );
+  }
+  settings() {
+    const s = this.G.opt;
+    return `<label class="set">Quality<select id="oQ">${['low', 'medium', 'high'].map((q) => `<option ${s.q === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label><label class="set">Mouse sensitivity<input id="oS" type="range" min=".3" max="2.5" step=".05" value="${s.sens}"></label><label class="set">Volume<input id="oV" type="range" min="0" max="1" step=".02" value="${s.vol}"></label><label class="set">Brightness<input id="oB" type="range" min=".7" max="1.8" step=".02" value="${s.br}"></label><label class="set">Invert vertical look<input id="oI" type="checkbox" ${s.inv ? 'checked' : ''}></label><label class="set">Camera shake and lightning<input id="oMotion" type="checkbox" ${s.motion ? 'checked' : ''}></label>${window.__game ? '<p>Changing quality reloads the game. Continue from your latest checkpoint.</p>' : ''}`;
+  }
+  bindSettings() {
+    const G = this.G,
+      s = G.opt,
+      sv = () => {
+        write('damnedOpt', s);
+      };
+    $('#oQ').onchange = (e) => {
+      s.q = e.target.value;
+      sv();
+      if (window.__game) location.reload();
+    };
+    $('#oS').oninput = (e) => {
+      s.sens = +e.target.value;
+      sv();
+    };
+    $('#oV').oninput = (e) => {
+      s.vol = +e.target.value;
+      G.a.setVol(s.vol);
+      sv();
+    };
+    $('#oB').oninput = (e) => {
+      s.br = +e.target.value;
+      sv();
+    };
+    $('#oMotion').onchange = (e) => {
+      s.motion = e.target.checked;
+      sv();
+    };
+    $('#oI').onchange = (e) => {
+      s.inv = e.target.checked;
+      sv();
+    };
+  }
+  card(h, p, btns) {
+    const c = $('#card');
+    c.querySelector('h1').textContent = h;
+    c.querySelector('p').textContent = p;
+    const r = c.querySelector('.row');
+    r.innerHTML = '';
+    for (const [t, f] of btns) {
+      const b = document.createElement('button');
+      b.className = 'btn';
+      b.textContent = t;
+      b.onclick = () => {
+        this.show('#card', false);
+        f();
+      };
+      r.append(b);
+    }
+    this.show('#card');
+    r.firstElementChild?.focus();
+  }
   // Concept clips double as cutscenes. Missing or blocked files are skipped.
-  cine(src, caps, done) { const c = $('#cine'), v = c.querySelector('video'), cap = c.querySelector('.cap'); let end = false, fx; const t0 = performance.now(); const fin = () => { if (end) return; end = true; v.pause(); clearInterval(fx); removeEventListener('keydown', key, true); removeEventListener('mousedown', key, true); this.show('#cine', false); done(); }; const key = e => { if (performance.now() - t0 > 350) { e.preventDefault(); e.stopPropagation(); fin(); } }; this.show('#cine'); cap.textContent = ''; v.src = src; v.volume = clamp(this.G.opt.vol); v.currentTime = 0; v.onended = fin; v.onerror = () => setTimeout(fin, 200); const p = v.play(); if (p) p.catch(() => { v.muted = true; v.play().catch(fin); }); fx = setInterval(() => { const t = (performance.now() - t0) / 1000; let s = ''; for (const [a, x] of caps) if (t >= a) s = x; cap.textContent = s; if (t > 14) fin(); }, 80); addEventListener('keydown', key, true); addEventListener('mousedown', key, true); }
+  cine(src, caps, done) {
+    const c = $('#cine'),
+      v = c.querySelector('video'),
+      cap = c.querySelector('.cap');
+    let end = false,
+      fx;
+    const t0 = performance.now();
+    const fin = () => {
+      if (end) return;
+      end = true;
+      v.pause();
+      clearInterval(fx);
+      removeEventListener('keydown', key, true);
+      removeEventListener('mousedown', key, true);
+      this.show('#cine', false);
+      done();
+    };
+    const key = (e) => {
+      if (performance.now() - t0 > 350) {
+        e.preventDefault();
+        e.stopPropagation();
+        fin();
+      }
+    };
+    this.show('#cine');
+    cap.textContent = '';
+    v.muted = false;
+    v.src = src;
+    v.volume = clamp(this.G.opt.vol);
+    v.currentTime = 0;
+    v.onended = fin;
+    v.onerror = () => setTimeout(fin, 200);
+    const p = v.play();
+    if (p)
+      p.catch(() => {
+        v.muted = true;
+        v.play().catch(fin);
+      });
+    fx = setInterval(() => {
+      const t = (performance.now() - t0) / 1000;
+      let s = '';
+      for (const [a, x] of caps) if (t >= a) s = x;
+      cap.textContent = s;
+      if (t > 14) fin();
+    }, 80);
+    addEventListener('keydown', key, true);
+    addEventListener('mousedown', key, true);
+  }
 }

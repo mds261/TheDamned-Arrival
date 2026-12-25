@@ -1,0 +1,147 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../src/game.js';
+import { Foe } from '../src/entities.js';
+import { World } from '../src/world.js';
+import { V } from '../src/util.js';
+import { RECIPES, FOES } from '../src/data.js';
+import { checkpoint, storeCheckpoint, write } from '../src/checkpoints.js';
+
+// Exercise the actual game methods without starting the WebGL renderer.
+function session() {
+  return Object.assign(Object.create(Game.prototype), {
+    P: { p: V(), st: 100 },
+    S: { up: {}, inv: {}, stash: {} },
+    allies: [],
+    a: { play() {} },
+    ui: { toast() {} }
+  });
+}
+
+test('legacy saves survive opening the other mode and keep independent snapshots', () => {
+  const storage = new Map();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key)
+    }
+  });
+  const story = { S: { mode: 'story', inv: { shells: 6 } }, pos: [-162, 0, 1.5], yaw: 1.57 };
+  const hold = { S: { mode: 'hold', inv: { shells: 12 } }, pos: [0, 0, 74], yaw: 3.14 };
+  write('damnedSave', story);
+  assert.equal(checkpoint('hold'), null);
+  storeCheckpoint('hold', hold);
+  assert.deepEqual(checkpoint('story'), story);
+  storeCheckpoint('story', story);
+  story.S.inv.shells--;
+  assert.equal(checkpoint('story').S.inv.shells, 6);
+  assert.equal(storage.has('damnedSave'), false);
+  storeCheckpoint('story', null);
+  assert.equal(checkpoint('story'), null);
+  assert.deepEqual(checkpoint('hold'), hold);
+  localStorage.setItem = () => {
+    throw new Error('Storage denied');
+  };
+  assert.equal(storeCheckpoint('story', story), false);
+  assert.deepEqual(checkpoint('story'), story);
+  write('damnedStory', { ...story, pos: [1, 2, NaN] });
+  assert.equal(checkpoint('story'), null);
+});
+
+test('crafting checks available slots after paying the recipe', () => {
+  const g = session();
+  g.S.inv = { wood: 64, scrap: 2, powder: 2 };
+  assert.equal(g.used(), g.cap());
+  const recipe = RECIPES.find(([k]) => k === 'shells');
+  assert.equal(g.canCraft(...recipe), false);
+  g.craft(...recipe);
+  assert.deepEqual(g.S.inv, { wood: 64, scrap: 2, powder: 2 });
+  assert.deepEqual(g.S.stash, {});
+  g.S.inv.scrap = 1;
+  g.craft(...recipe);
+  assert.equal(g.count('shells'), 4);
+  assert.equal(g.used(), g.cap());
+});
+
+test('safehouse overflow goes to the stash and stays there on leaving', () => {
+  const g = session();
+  g.P.p.set(0, 0, 74);
+  g.S.inv = { wood: 80 };
+  g.S.stash = { scrap: 1, powder: 1 };
+  g.craft(...RECIPES[0]);
+  assert.equal(g.have('shells'), 4);
+  g.P.p.set(0, 0, 0);
+  assert.equal(g.have('shells'), 0);
+  assert.equal(g.S.stash.shells, 4);
+});
+
+test('a thin, closed fence blocks an enemy strike until opened', () => {
+  const g = session();
+  g.W = new World({ scene: {} });
+  const fence = g.W.col(0, 0.8, 4, 0.1, 2, { thin: true });
+  let hits = 0;
+  g.P.hurt = () => hits++;
+  const e = Object.assign(Object.create(Foe.prototype), {
+    G: g,
+    D: FOES.thrall,
+    p: V(0, 0, 1.6),
+    yaw: Math.PI
+  });
+  e.strike('clawR', g.P);
+  assert.equal(hits, 0);
+  fence.on = false;
+  e.strike('clawR', g.P);
+  assert.equal(hits, 1);
+});
+
+test('nightfall waits for generator repairs and stops in the cathedral', () => {
+  const g = session();
+  g.S.home = true;
+  assert.equal(g.canNight(), false);
+  g.S.gen = true;
+  assert.equal(g.canNight(), true);
+  g.S.church = true;
+  assert.equal(g.canNight(), false);
+});
+
+test('failed stamina checks never drive the meter below zero', () => {
+  const g = session();
+  g.P.st = 9;
+  assert.equal(g.spendStamina(24), false);
+  assert.equal(g.P.st, 9);
+  assert.equal(g.spendStamina(9), true);
+  assert.equal(g.P.st, 0);
+});
+
+test('retrying after the last sac restores the boss even in a legacy checkpoint', () => {
+  const g = session();
+  const saved = { mode: 'story', church: true, boss: false, sacs: [0, 1, 2, 3, 4] };
+  storeCheckpoint('story', { S: saved, pos: [0, 0, -112], yaw: Math.PI });
+  let resumed = false;
+  g.reset = (state) => {
+    g.S = state;
+    g.W = { sacs: state.sacs.map(() => ({ dead: true })) };
+  };
+  g.play = () => {};
+  g.bossIn = (retry) => {
+    resumed = retry;
+  };
+  g.load('story');
+  assert.equal(resumed, true);
+});
+
+test('partial loot is saved independently of the live container', () => {
+  const g = session();
+  const loot = { open: false, left: { wood: 4 } };
+  g.S.mode = 'story';
+  g.P.hp = 65;
+  g.P.mag = { shotgun: 3 };
+  g.yaw = 1;
+  g.nests = { serialize: () => [] };
+  g.W = { loot: [loot], slots: [], segs: [] };
+  g.save(g.P.p);
+  loot.left.wood = 1;
+  assert.equal(checkpoint('story').S.partialLoot[0].wood, 4);
+});
