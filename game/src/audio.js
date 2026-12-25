@@ -12,7 +12,19 @@ export class Audio {
   }
   setVol(v) { this.vol = v; if (this.out) this.out.gain.value = v; }
   at(p, cam) { if (!p || !cam) return [1, 0]; const dx = p.x - cam.position.x, dz = p.z - cam.position.z, d = Math.hypot(dx, dz), e = cam.matrixWorld.elements; return [clamp(1.15 / (1 + d * d * .012)), clamp((dx * e[0] + dz * e[2]) / (d + 2), -1, 1) * .75]; }
-  node(p, wet = .3) { const x = this.x, [g, pan] = this.at(p, this.cam), G = x.createGain(), P = x.createStereoPanner(); G.gain.value = g; P.pan.value = pan; G.connect(P); P.connect(this.out); const W = x.createGain(); W.gain.value = wet; P.connect(W).connect(this.rv); return G; }
+  node(p, wet = .3) {
+    const x = this.x, G = x.createGain();
+    if (p && this.cam) {
+      const P = x.createPanner();
+      P.panningModel = 'HRTF'; P.distanceModel = 'inverse'; P.refDistance = 2; P.maxDistance = 90; P.rolloffFactor = 1.25;
+      if (P.positionX) { P.positionX.value = p.x; P.positionY.value = p.y || 1; P.positionZ.value = p.z; } else P.setPosition(p.x, p.y || 1, p.z);
+      G.connect(P); P.connect(this.out);
+      const W = x.createGain(); W.gain.value = wet; P.connect(W).connect(this.rv);
+      return G;
+    }
+    const [g, pan] = this.at(p, this.cam), P = x.createStereoPanner(); G.gain.value = g; P.pan.value = pan; G.connect(P); P.connect(this.out);
+    const W = x.createGain(); W.gain.value = wet; P.connect(W).connect(this.rv); return G;
+  }
   noise(p, { f = 1000, f2, q = 1, t = .2, g = .5, type = 'bandpass', a = .003, wet = .3, delay = 0 } = {}) { if (!this.x) return; const x = this.x, n = x.currentTime + delay, s = x.createBufferSource(), b = x.createBiquadFilter(), G = x.createGain(); s.buffer = this.nb; b.type = type; b.frequency.setValueAtTime(f, n); if (f2) b.frequency.exponentialRampToValueAtTime(f2, n + t); b.Q.value = q; G.gain.setValueAtTime(.0001, n); G.gain.linearRampToValueAtTime(g, n + a); G.gain.exponentialRampToValueAtTime(.0008, n + t); s.connect(b).connect(G).connect(this.node(p, wet)); s.start(n, Math.random() * 2, t + .05); }
   tone(p, { f = 100, f2, t = .3, g = .4, type = 'sine', a = .004, wet = .3, delay = 0, vib = 0 } = {}) { if (!this.x) return; const x = this.x, n = x.currentTime + delay, o = x.createOscillator(), G = x.createGain(); o.type = type; o.frequency.setValueAtTime(f, n); if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(1, f2), n + t); if (vib) { const l = x.createOscillator(), lg = x.createGain(); l.frequency.value = vib; lg.gain.value = f * .25; l.connect(lg).connect(o.frequency); l.start(n); l.stop(n + t); } G.gain.setValueAtTime(.0001, n); G.gain.linearRampToValueAtTime(g, n + a); G.gain.exponentialRampToValueAtTime(.0008, n + t); o.connect(G).connect(this.node(p, wet)); o.start(n); o.stop(n + t + .05); }
   play(k, p) {
@@ -33,7 +45,13 @@ export class Audio {
     }
   }
   tick(dt, { cam, danger = 0, inside = false, gen = null, hp = 1 }) {
-    if (!this.x) return; this.cam = cam; this.tension += (danger - this.tension) * (1 - Math.exp(-dt * .9)); const t = this.x.currentTime, T = this.tension, k = (p, v) => p.setTargetAtTime(v, t, .3); k(this.rain1.G.gain, inside ? .008 : .055); k(this.rain2.G.gain, inside ? .05 : .05); k(this.rvg.gain, inside ? .55 : .2); k(this.wind.b.frequency, 200 + Math.sin(t * .23) * 90 + Math.sin(t * .61) * 50); this.dr.forEach((d, i) => { k(d.b.frequency, 130 + T * 620); if (i > 2) k(d.G.gain, d.g + (i === 5 ? .028 : .022) * T); }); k(this.mus.gain, .4 + T * .35);
+    if (!this.x) return;
+    this.cam = cam; cam.updateMatrixWorld();
+    const l = this.x.listener, e = cam.matrixWorld.elements, p = cam.position;
+    if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; } else l.setPosition(p.x, p.y, p.z);
+    const fx = -e[8], fy = -e[9], fz = -e[10], ux = e[4], uy = e[5], uz = e[6];
+    if (l.forwardX) { l.forwardX.value = fx; l.forwardY.value = fy; l.forwardZ.value = fz; l.upX.value = ux; l.upY.value = uy; l.upZ.value = uz; } else l.setOrientation(fx, fy, fz, ux, uy, uz);
+    this.tension += (danger - this.tension) * (1 - Math.exp(-dt * .9)); const t = this.x.currentTime, T = this.tension, k = (p, v) => p.setTargetAtTime(v, t, .3); k(this.rain1.G.gain, inside ? .008 : .055); k(this.rain2.G.gain, inside ? .05 : .05); k(this.rvg.gain, inside ? .55 : .2); k(this.wind.b.frequency, 200 + Math.sin(t * .23) * 90 + Math.sin(t * .61) * 50); this.dr.forEach((d, i) => { k(d.b.frequency, 130 + T * 620); if (i > 2) k(d.G.gain, d.g + (i === 5 ? .028 : .022) * T); }); k(this.mus.gain, .4 + T * .35);
     this.beat -= dt; if (T > .25 && this.beat <= 0) { this.beat = 60 / (84 + T * 46) / (T > .7 ? 2 : 1); this.bn = (this.bn || 0) + 1; this.tone(null, { f: this.bn % 4 === 1 ? 62 : 49, f2: 30, t: .28, g: .28 + T * .4, wet: .3 }); if (T > .55 && this.bn % 2 === 0) this.noise(null, { f: 5200, q: .8, t: .05, g: .05 }); if (T > .6 && this.bn % 8 === 5) this.noise(null, { f: 900, q: 7, t: .4, g: .22, wet: .8 }); }
     if (gen) { this.gt = (this.gt || 0) - dt; if (this.gt <= 0) { this.gt = .09; this.tone(gen, { f: 74, f2: 58, t: .08, g: .09, type: 'square', wet: .05 }); } } if (hp < .3 && hp > 0) { this.ht = (this.ht || 0) - dt; if (this.ht <= 0) { this.ht = .85; this.play('heart'); } }
   }

@@ -20,7 +20,7 @@ The trailer script itself is in [TRAILER_SCRIPT.md](TRAILER_SCRIPT.md).
 | Assassin's Creed Valhalla: stealth and exploration | Crouch, sight cones and noise, tall grass, ladders and ledges, kills from behind and from above, a sense pulse, a compass |
 | Assassin's Creed Valhalla: brutal melee | Twin axes, light and heavy attacks, dodge, parry |
 | Hunter: The Reckoning: cooperative survival | Two rescued hunters, Mara and Cole, who fight beside you and can be revived |
-| Hunter: The Reckoning: enemy variety | Thrall, Ripper, Stalker, Dread Knight, and the Warlord |
+| Hunter: The Reckoning: enemy variety | Thrall, Ripper, Stalker, Screamer, Dread Knight, and the Warlord |
 | Scavenge, craft and build, as in The Walking Dead | Loot by day, craft and fortify the compound, hold the fence until dawn |
 
 ## Look and feel, taken from the concept art and clips
@@ -38,6 +38,14 @@ The trailer script itself is in [TRAILER_SCRIPT.md](TRAILER_SCRIPT.md).
 3. **The hunters.** You find Mara in the metro and Cole in the courtyard, then survive a harder night.
 4. **The cathedral.** You burn out the brood sacs with purge charges and face the Warlord.
 
+## Nightfall update
+
+- A seeded threat director adds blood moons, blackouts, supply caches, and nest emergences. Noise and nearby hunters raise the threat meter.
+- Destructible procedural brood nests spawn guards, react to UV/purge effects, and drop supplies when destroyed.
+- The Screamer is a new support enemy: interrupt it or silence it before it calls nearby vampires.
+- Press **J** for the field journal, including the current objective, active nests, threat, and recent world events.
+- Spatial audio now uses Web Audio HRTF panners and a moving listener. Existing checkpoints migrate automatically to world-state version 2.
+
 ## Playing the browser game
 
 Double-click `index.html` in this folder. It runs offline in Chrome or Edge, with a keyboard and mouse. Keep `index.html`, the `game` folder and the concept images and clips together, because the title screen and cutscenes use them.
@@ -54,6 +62,7 @@ Double-click `index.html` in this folder. It runs offline in Chrome or Edge, wit
 | Build, brace or repair | Hold B |
 | Throw a purge charge, use a dressing | G, H |
 | Satchel, crafting and skills | Tab |
+| Field journal | J |
 | Hunter sense, flashlight, ally orders | X, T, Z |
 | Pause and settings | P or Esc |
 
@@ -61,6 +70,7 @@ Double-click `index.html` in this folder. It runs offline in Chrome or Edge, wit
 
 The source is in `game/src`. After changing it, run this inside `game`:
 
-```powershell
-node_modules/@esbuild/win32-x64/esbuild.exe src/main.js --bundle --minify --format=iife --outfile=dist/game.js
+```sh
+npm install
+npm run build
 ```
