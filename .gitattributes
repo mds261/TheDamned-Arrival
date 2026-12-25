@@ -1,2 +1,8 @@
 *.png binary
+*.jpg binary
+*.hdr binary
 *.mp4 binary
+*.bin binary
+*.glb binary
+*.gltf text
+*.jpeg binary

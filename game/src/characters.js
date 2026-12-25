@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { V, clamp, lerp, damp, rng, noise2, fbm, smooth } from './util.js';
 import { BN, BI, makeBones, sculpt, rigid, cloth, merge } from './sdf.js';
 
-export const charUni = { uT: { value: 0 }, uN: { value: null } };
+export const charUni = { uT: { value: 0 }, uN: { value: null }, uWet: { value: 1 } };
 function detailTex() {
   const n = 256, d = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / n, v = y / n, w = fbm(u * 8, v * 8, 4, 8); const vein = 1 - Math.abs(fbm(u * 6 + 3, v * 6, 4, 6) * 2 - 1) * 2.2; const o = (x + y * n) * 4; d[o] = 255 * w; d[o + 1] = 255 * clamp(vein); d[o + 2] = 255 * noise2(u * 64, v * 64, 64); d[o + 3] = 255; }
@@ -17,13 +17,13 @@ export function charMaterial(glow = 0) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMat; varying vec4 vMat; varying vec3 vB; uniform float uT;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat=aMat; vB=position; transformed+=vec3(sin(uT*3.+position.y*9.+position.x*5.),0.,cos(uT*2.3+position.y*8.+position.z*4.))*aMat.w;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vMat; varying vec3 vB; uniform sampler2D uN; uniform float uDis,uGlow,uT; uniform vec3 uFlash;
+      varying vec4 vMat; varying vec3 vB; uniform sampler2D uN; uniform float uDis,uGlow,uT,uWet; uniform vec3 uFlash;
       vec4 triN(vec3 p,vec3 n){ vec3 w=pow(abs(n),vec3(4.)); w/=(w.x+w.y+w.z); return texture2D(uN,p.zy)*w.x+texture2D(uN,p.xz)*w.y+texture2D(uN,p.xy)*w.z; }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       vec3 bn=normalize(cross(dFdx(vB),dFdy(vB))); vec4 dt=triN(vB*2.6,bn); vec4 dt2=triN(vB*9.,bn); float ds=dt.r*.65+dt2.b*.35; if(uDis>0.&&ds<uDis*1.05) discard;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      diffuseColor.rgb*=.55+.75*dt.r; diffuseColor.rgb*=1.-.38*dt.g*(1.-vMat.y);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMat.x+(dt2.r-.5)*.35,.12,1.);')
+      diffuseColor.rgb*=.62+.7*dt.r; diffuseColor.rgb*=1.-.32*dt.g*(1.-vMat.y); diffuseColor.rgb*=mix(1.,.88,uWet);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMat.x+(dt2.r-.5)*.35-uWet*.18,.08,1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMat.y;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float hh=(dt.r*.5+dt.g*.5+dt2.r*.35)*mix(.0075,.0035,smoothstep(.7,.9,vMat.x)); vec3 sp=-vViewPosition; vec3 sx=dFdx(sp),sy=dFdy(sp); vec3 r1=cross(sy,normal),r2=cross(normal,sx); float dd=dot(sx,r1); float hx=dFdx(hh),hy=dFdy(hh); vec3 gr=sign(dd)*(hx*r1+hy*r2); normal=normalize(abs(dd)*normal-gr*clamp(1.6-length(sp)*.06,0.,1.)); }`)
@@ -36,7 +36,7 @@ export function charMaterial(glow = 0) {
 
 const side = f => [f('L', 1), f('R', -1)].flat();
 const cone = (r, h, n = 6) => new THREE.ConeGeometry(r, h, n).translate(0, h / 2, 0);
-const LEATH = 0x43301f, LEATHD = 0x2a1f16, HOOD = 0x4a4230, STEEL = 0x6c6c68, PANT = 0x1b1a19;
+const LEATH = 0x5c4330, LEATHD = 0x3a2a1e, HOOD = 0x5a5240, STEEL = 0x7a7a74, PANT = 0x242220;
 
 function limbs(p, w, col, m, hand = col, foot = col) {
   const { ua, fa, ul, ll } = p;
