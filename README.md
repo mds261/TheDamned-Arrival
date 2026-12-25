@@ -4,16 +4,31 @@ Browser survival-horror game. Cross a quarantined city, scavenge by day, and hol
 
 ## Run locally
 
-From the repository root:
+The playable bundle is already in `game/dist/game.js`. From the repository root:
+
+```sh
+cd game
+node serve.mjs
+```
+
+Then open `http://127.0.0.1:8137/`. On Windows you can also double-click `Play.cmd` in the repository root.
+
+Rebuild only after changing files in `game/src`:
 
 ```sh
 cd game
 npm install
 npm run build
-node serve.mjs
 ```
 
-Then open `http://127.0.0.1:8137/`.
+If `npm install` fails because npm itself is broken, fetch the build tools with Node and rebuild:
+
+```sh
+cd game
+node get-deps.mjs
+node node_modules/esbuild/bin/esbuild src/main.js --bundle --minify --format=iife --outfile=dist/game.js
+node serve.mjs
+```
 
 The game can also be opened from `index.html`, but a local server is recommended so the HDRI lighting and photo-scanned materials can load.
 

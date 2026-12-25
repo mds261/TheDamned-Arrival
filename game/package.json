@@ -4,7 +4,9 @@
   "version": "0.2.0",
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=iife --outfile=dist/game.js"
+    "build": "esbuild src/main.js --bundle --minify --format=iife --outfile=dist/game.js",
+    "start": "node serve.mjs",
+    "deps": "node get-deps.mjs"
   },
   "dependencies": { "three": "0.188.0" },
   "devDependencies": { "esbuild": "0.28.2" }
