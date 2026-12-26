@@ -6,7 +6,7 @@ import { glyphs } from '../src/gamepad.js';
 test('standard keys, with the arrows walking only while the mouse looks', () => {
   const opt = {};
   useKeys(opt);
-  assert.deepEqual(['KeyR', 'ShiftRight', 'KeyJ', 'ArrowUp', 'KeyV', 'Enter', 'Escape'].map(translate), ['KeyR', 'ShiftLeft', 'KeyM', 'KeyW', 'KeyV', '', 'Escape']);
+  assert.deepEqual(['KeyR', 'ShiftRight', 'KeyJ', 'ArrowUp', 'KeyV', 'Enter', 'Escape'].map(translate), ['KeyR', 'ShiftLeft', 'KeyM', 'KeyW', 'KeyV', 'Chat', 'Escape']);
   opt.noMouse = true;
   assert.deepEqual(['ArrowUp', 'KeyV', 'Slash', 'Enter'].map(translate), ['ArrowUp', 'Aim', 'Aim', 'Attack']);
   assert.equal(glyphs('<kbd>Right click</kbd> <kbd>Q</kbd> <kbd>Mouse</kbd>'), '<kbd>V</kbd> <kbd>Q</kbd> <kbd>Arrow keys</kbd>');
@@ -25,7 +25,7 @@ test('a taken key swaps, hints follow, and a reset restores everything', () => {
   useKeys(JSON.parse(JSON.stringify(opt)));
   assert.equal(translate('KeyN'), 'KeyC');
   resetKeys();
-  for (const [id] of actions()) assert.equal(keyFor(id), id);
+  for (const [id] of actions()) assert.equal(keyFor(id), id === 'Chat' ? 'Enter' : id);
 });
 
 test('one key never does two things, in either mouse setting', () => {

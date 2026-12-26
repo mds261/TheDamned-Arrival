@@ -125,7 +125,7 @@ export class NestField {
       n.group.scale.setScalar(1 + Math.sin(G.t * 2 + n.id) * .025);
       if (G.co?.guest) continue;
       n.spawnT -= dt;
-      if (n.spawnT <= 0 && n.spawned < 5 && d < 48 && G.foes.length < 28) {
+      if (n.spawnT <= 0 && n.spawned < 5 && d < 48 && G.foes.length < 38) {
         n.spawnT = (G.S.night ? 8 : 14) + this.r() * 7;
         n.spawned++;
         const a = this.r() * Math.PI * 2, x = n.x + Math.sin(a) * 2, z = n.z + Math.cos(a) * 2;

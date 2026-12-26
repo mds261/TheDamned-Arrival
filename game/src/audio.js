@@ -57,6 +57,8 @@ export class Audio {
       case 'track': for (const d of [0, .17]) { N({ f: 1900, q: 3, t: .05, g: .7, delay: d }); T({ f: 210, f2: 120, t: .09, g: .45, type: 'triangle', delay: d }); } break;
       case 'chime': T({ f: 784, t: .5, g: .2, a: .01, wet: .6 }); T({ f: 587, t: .8, g: .2, a: .01, delay: .24, wet: .6 }); break;
       case 'shovel': N({ f: 2600, f2: 900, q: 2, t: .22, g: .8, a: .004, wet: .4 }); T({ f: 640, f2: 520, t: .3, g: .16, type: 'triangle', wet: .6 }); N({ f: 260, q: .8, t: .35, g: .7, type: 'lowpass', delay: .05 }); break;
+      case 'boom': N({ f: 420, f2: 40, q: .4, t: 1.5, g: 2.4, type: 'lowpass', a: .002, wet: .9 }); T({ f: 96, f2: 24, t: .9, g: 1.5 }); N({ f: 2600, f2: 500, q: .5, t: .35, g: 1 }); N({ f: 900, q: .6, t: 2.6, g: .22, a: .2, wet: 1 }); break;
+      case 'alarm': T({ f: 940, t: .3, g: .28, type: 'square' }); T({ f: 720, t: .3, g: .28, type: 'square', delay: .32 }); break;
       case 'crack': for (const d of [0, .09, .15]) N({ f: 1500 + d * 6000, q: 2.4, t: .07, g: .6, delay: d }); break;
       case 'burst': T({ f: 90, f2: 30, t: .8, g: .9, a: .005, wet: .7 }); N({ f: 900, f2: 160, q: .6, t: .7, g: .9, a: .01, wet: .8 }); break;
       case 'furyReady': T({ f: 110, t: .7, g: .25, type: 'sawtooth', a: .02, wet: .7 }); T({ f: 165, t: .8, g: .16, type: 'sawtooth', a: .1, delay: .1, wet: .7 }); break;

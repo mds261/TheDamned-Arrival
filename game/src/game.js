@@ -18,6 +18,8 @@ import { film } from './film.js';
 import { hunters, HUNTERS, whoIs, struck } from './hunters.js';
 import { keyboard } from './keyboard.js';
 import { translate } from './keys.js';
+import { Breakables } from './breakables.js';
+import { Chat } from './chat.js';
 import { story } from './story.js';
 import { NestField } from './nests.js';
 import { ThreatDirector } from './director.js';
@@ -235,6 +237,8 @@ export class Game {
     this.g.onBlood = (p, dir, n) => this.gore.spray(p, dir, n > 25 ? 3 : 1);
     this.allies = [new Ally(this, 'mara', 128.5, -3), new Ally(this, 'cole', -45.6, -24)];
     this.nests = new NestField(gfx, world);
+    this.props = new Breakables(this);
+    this.chat = new Chat(this);
     this.director = new ThreatDirector(this);
     this.input();
     this.stage();
@@ -404,6 +408,7 @@ export class Game {
       $('#bag .box').scrollTop = 0;
       return;
     }
+    if (k === 'Chat') return this.chat.open();
     if (k === 'KeyC') P.wantC = !P.wantC;
     if (k === 'KeyT') {
       P.torch = !P.torch;
@@ -456,9 +461,11 @@ export class Game {
     $('#pCk').hidden = Boolean(this.co?.guest);
     $('#pCk').textContent = this.co ? 'Restart from checkpoint for everyone' : 'Restart from checkpoint';
     $('#pQuit').textContent = this.co ? 'Leave the game' : 'Quit to title';
-    $('#pBody').innerHTML = (this.co ? `<p class="invite">Invite code <b>${this.co.room.code}</b></p>` : '') + this.ui.settings() + this.ui.keys();
+    $('#pBody').innerHTML = (this.co ? `<p class="invite">Invite code <b>${this.co.room.code}</b></p>` + this.chat.panel() : '') + this.ui.settings() + this.ui.keys();
     this.ui.bindSettings();
     this.ui.bindKeys();
+    this.chat.shut();
+    this.chat.bind();
     this.ui.show('#pause');
     $('#pRes').focus();
   }
@@ -683,6 +690,7 @@ export class Game {
         this.hitSac(s, k === 'heavy' ? 9 : 4);
         n++;
       }
+    if (this.props.swing(P, R, third ? B.wide : B.arc, k === 'heavy' ? 30 : 14)) n++;
     if (n) {
       this.hitT = 0.12;
       this.hitKind = 'hit';
@@ -958,6 +966,7 @@ export class Game {
     this.gore.casing(P.c.world('handR').add(V(0, 0.08, 0)), this.yaw, sg);
     const n = sg ? 9 : 1,
       hits = new Map(),
+      blown = new Map(),
       A = this.strike(),
       sp = (sg ? (this.S.up.choke ? 0.03 : 0.045) : 0.003) + P.spread * 0.06,
       back = o.distanceTo(P.p) - 0.8;
@@ -976,6 +985,8 @@ export class Game {
       if (train) {
         const far = this.pierce(o, q, wall, back, hits);
         this.tracer(V(0, 0.035, this.guns.carbine.userData.muzzle).applyMatrix4(this.guns.carbine.matrixWorld), o.clone().addScaledVector(q, far));
+        const pr = this.props.ray(o, q, far + 0.3);
+        if (pr) blown.set(pr.p, 40);
         if (hits.size) continue;
       }
       let best = wall,
@@ -1003,6 +1014,12 @@ export class Game {
             sac = s;
           }
         }
+      // the solid part of a barrel stops the shot a little behind its painted side
+      const pr = this.props.ray(o, q, hit || sac ? best : best + 0.3);
+      if (pr && pr.t > back) {
+        blown.set(pr.p, (blown.get(pr.p) || 0) + (sg ? 12 : 31));
+        continue;
+      }
       const at = o.clone().addScaledVector(q, best);
       if (sac) {
         this.hitSac(sac, sg ? 2.2 : 5);
@@ -1018,6 +1035,11 @@ export class Game {
         if (best > 0.2) this.gore.mark(at, q);
         if (Math.random() < 0.5) this.g.sparks(at, 3);
       }
+    }
+    for (const [p, dmg] of blown) {
+      this.props.hit(p, dmg, 'gun');
+      this.hitT = 0.12;
+      this.hitKind = 'hit';
     }
     for (const [e, h] of hits) {
       const hd = h.head >= (sg ? 3 : 1),
@@ -1470,6 +1492,7 @@ export class Game {
     this.g.puff(p, 26, { c: [0.3, 0.16, 0.5], a: 0.4, sp: 5, s: 0.3, life: 1.1, g: -1, grow: 0.7 });
     if (this.co?.guest) return;
     this.horde.near(p, 6.5);
+    this.props.near(p, 6, 99, 'blast', by);
     this.noise(30, p);
     for (const n of this.nests?.list || [])
       if (n.active && !n.dead && Math.hypot(n.x - p.x, n.z - p.z) < 6) this.nests.hurt(n, 200, this);
@@ -2422,6 +2445,7 @@ export class Game {
     S.nights++;
     if (!guest) {
       this.nests.grow();
+      this.props.reset();
       this.nests.onDawn();
     }
     this.director.onDawn();
@@ -2759,6 +2783,7 @@ export class Game {
     S.slots = W.slots.map((s) => [s.lvl, s.hp]);
     if (!S.world) S.world = makeWorld();
     S.world.nests = this.nests.serialize();
+    S.smashed = this.props?.state()[0] || [];
     S.partialLoot = {};
     W.loot.forEach((l, i) => {
       if (l.left && !l.open) S.partialLoot[i] = l.left;
@@ -2813,6 +2838,8 @@ export class Game {
     this.S.world = normalizeWorld(S.world, S.world?.seed);
     this.nests.reset(this.S.world.nests, this.S.world.seed, S.nights || 0);
     this.director.reset();
+    this.props.reset(S.smashed);
+    this.chat.clear();
     const P = this.P,
       W = this.W;
     Object.assign(P, {
@@ -3182,6 +3209,7 @@ export class Game {
     if (this.movie) this.prompts = [];
     else this.interact(dt);
     this.defences(dt);
+    this.props.update(dt);
     if (!this.movie) {
       this.nests.update(dt, this);
       this.director.update(dt);

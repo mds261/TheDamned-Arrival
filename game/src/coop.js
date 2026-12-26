@@ -9,6 +9,7 @@ import { FOES, GUNS } from './data.js';
 import { HUNTERS, WHO, whoIs } from './hunters.js';
 import { EVENT_INFO, logEvent, makeWorld } from './state.js';
 import { cleanName } from './link.js';
+import { Pace, cleanText } from './chat.js';
 import { checkpoint } from './checkpoints.js';
 import { packCues, readCues, rollAngle } from './motion.js';
 
@@ -17,7 +18,7 @@ const ACTS = Object.keys(TRACKS),
   ARMS = Object.keys(GUNS),
   POSE = ['alert', 'stag', 'ram', 'air', 'cling', 'down', 'dead', 'climb'],
   // these already sound on each machine when the hit or the death is shown there
-  LOCAL = new Set(['flesh', 'clang', 'die', 'stagger', 'swing_']),
+  LOCAL = new Set(['flesh', 'clang', 'die', 'stagger', 'swing_', 'boom', 'alarm']),
   COLORS = ['#e8c48a', '#7fd6cf', '#c9a2f2', '#a9d67f'],
   r2 = (n) => Math.round((+n || 0) * 100) / 100,
   num = (n, lo, hi, d = 0) => (Number.isFinite(n) ? clamp(n, lo, hi) : d),
@@ -403,6 +404,7 @@ export class Coop {
     this.mates = [];
     this.G.a.tap = null;
     this.room.close();
+    this.G.chat.clear();
     if (this.G.co === this) this.G.co = null;
   }
 
@@ -515,6 +517,7 @@ export class Coop {
       slots: W.slots.map((s) => [s.lvl, Math.ceil(s.hp / 10) * 10]),
       nests: nests.list.map((n) => [n.active ? 1 : 0, n.dead ? 1 : 0]),
       stash: Object.fromEntries(Object.entries(S.stash).filter(([, n]) => n > 0)),
+      props: this.G.props.state(),
       event: [director.eventKind() || 0, director.blackoutT > 0 ? 1 : 0]
     };
   }
@@ -660,6 +663,18 @@ export class Coop {
       case 'nest':
         if (G.nests.list[m.i]) G.nests.hurt(G.nests.list[m.i], num(m.d, 0, 400), G);
         break;
+      case 'prop': {
+        const q = G.props.list[m.i];
+        if (q && ['gun', 'melee'].includes(m.how) && Math.hypot(q.x - M.p.x, q.z - M.p.z) < (m.how === 'melee' ? 7 : 80)) G.props.hit(q, num(m.d, 0, 120), m.how, M.id);
+        break;
+      }
+      case 'chat': {
+        const s = cleanText(m.s);
+        if (!s || !(M.pace ||= new Pace()).ok()) break;
+        this.room.send({ t: 'chat', id: M.id, s }, p);
+        G.chat.show(M.id, M.name, s);
+        break;
+      }
       case 'husk':
         G.horde.call(m.i);
         break;
@@ -730,6 +745,11 @@ export class Coop {
       case 'up':
         this.up();
         break;
+      case 'chat': {
+        const q = this.mate(m.id);
+        if (q) G.chat.show(q.id, q.name, m.s);
+        break;
+      }
       case 'stag':
         G.reeled({ a: m.a, by: this.id });
         break;
@@ -829,6 +849,7 @@ export class Coop {
         s.g.visible = Boolean(lvl);
         if (s.L && !lvl) s.L.on = false;
       });
+    if (w.props) G.props.apply(w.props, quiet);
     if (Array.isArray(w.nests))
       w.nests.forEach(([on, dead], i) => {
         const n = G.nests.list[i];

@@ -1,5 +1,6 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
+import { outskirts } from './outskirts.js';
 import { V, clamp, lerp, rng, noise2, dist2 } from './util.js';
 import { Batch, MAT, groundMat, U, flat } from './gfx.js';
 import { bake, charMaterial } from './characters.js';
@@ -110,7 +111,7 @@ export class World {
     for (const [x, z] of [[27, -32], [44, -28], [30, -54], [46, -56], [38, -42], [22, -46]]) this.tree(x, z, R.range(6, 9)); for (const [x, z] of [[-24, 60], [32, 58], [-34, 84], [36, 96], [-28, 112], [26, 118], [52, 70], [-56, 64], [-50, 104], [60, 110]]) this.tree(x, z, R.range(6, 10)); for (let i = 0; i < 7; i++) { B.box('metal', 34 + i * 1.6, 0, -52, .07, 2.6, .07, 0x9aa49a); B.box('metal', 34 + i * 1.6, 0, -47, .07, 2.6, .07, 0x9aa49a); B.box('metal', 34 + i * 1.6, 2.6, -49.5, .07, .07, 5, 0x9aa49a); } this.col(39, -52, 10, .2, 2.6, { thin: 1 }); this.col(39, -47, 10, .2, 2.6, { thin: 1 }); for (let i = 0; i < 9; i++) { const x = R.range(24, 47), z = R.range(-58, -22); B.box('stone', x, -.1, z, .7, R.range(.7, 1.2), .2, 0x8a8a84, R.range(-.3, .3), R.range(-.15, .15)); this.col(x, z, .7, .25, 1); }
     const G = (x0, z0, x1, z1, n, s = 1) => { for (let i = 0; i < n; i++) this.grass.push([R.range(x0, x1), R.range(z0, z1), s * R.range(.6, 1.2)]); }; this.tall = [[22, -40, 34, -22], [36, -38, 49, -20], [22, -60, 33, -48], [-46, 46, -24, 58], [24, 46, 44, 60], [-58, 12, -44, 24], [-45, -56, -36, -48]]; for (const a of this.tall) G(...a, Math.round((a[2] - a[0]) * (a[3] - a[1]) * 7), 1.25); G(-70, 44, -8, 130, 5200, .55); G(8, 44, 70, 130, 5200, .55); G(20, -62, 50, -18, 1800, .5); G(-60, 11, -20, 41, 700, .45);
     this.compound(); this.metro(); this.cathedral(); this.bridge(); this.skyline(); this.corpses(); this.lootSpots();
-    this.quarantineDressing(); dress(this);
+    this.quarantineDressing(); dress(this); outskirts(this);
     this.grassMesh(); this.tris = B.build(); this.g.detail = B.detail || []; city.glowMeshes(this); flameMesh(this); this.photoProps(); this.buildProps(); this.g.bakeContact(this.cols); this.fxM = g.fires(this.fx.concat(...[[0, 90], [-30, 70], [30, 70], [-20, -76], [20, -76], [0, 20], [0, -30], [-30, 4], [35, -40], [-34, -44], [-90, 0], [-130, 0], [0, 50], [-40, 26], [40, 20]].map(([x, z]) => [{ p: V(x, .7, z), kind: 'mist', s: 9 }]))); this.nav();
   }
   quarantineDressing() {

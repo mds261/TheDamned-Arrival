@@ -168,6 +168,7 @@ export class Hazards {
       if (ours) for (const n of G.nests?.list || [])
         if (n.active && !n.dead && Math.hypot(n.x - p.x, n.z - p.z) < r + 0.8) G.nests.hurt(n, 70, G);
       for (const q of G.W.sacs) if (!q.dead && Math.hypot(q.x - p.x, q.z - p.z) < r + 0.6) G.hitSac(q, 34);
+      G.props?.near(p, r + 0.5, 30, 'fire', s.by);
     }
   }
   stick(s, at, e) {
@@ -212,6 +213,12 @@ export class Hazards {
           }
         }
       }
+      const pr = s.kind !== 'acid' && G.props?.ray(s.p, q, L);
+      if (pr && pr.t < (hit ? best : best + 0.3)) {
+        best = pr.t;
+        hit = null;
+        s.prop = pr.p;
+      }
       if (best < 1e8 || s.t > 4) {
         const at = V().copy(s.p).addScaledVector(q, Math.min(best, L));
         s.p.copy(at);
@@ -222,6 +229,7 @@ export class Hazards {
             this.stick(s, at.addScaledVector(q, hit ? 0.05 : -0.1), hit);
             if (hit) s.hit(hit, s.bone === 'head', at, q);
             else {
+              if (s.prop) G.props.hit(s.prop, 40, 'gun');
               G.a.play('thunk', at);
               G.noise(5, at);
               G.g.puff(at, 3, { c: [0.2, 0.19, 0.17], a: 0.4, sp: 1, s: 0.04, life: 0.4, grow: 0.4 });

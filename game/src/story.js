@@ -134,6 +134,7 @@ export const story = {
       W = this.W,
       paper = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, emissive: 0x6a5a38, roughness: 0.9, side: 2 });
     for (const [x, z, t, b, nights] of NOTES) W.notes.push({ x, z, t, b, nights: nights || 0, got: false });
+    W.notes.push(...(W.fieldNotes || []));
     for (const n of W.notes) {
       n.m = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.32).rotateX(-Math.PI / 2 + 0.12), paper);
       const p = this.settle(n.x, n.z);

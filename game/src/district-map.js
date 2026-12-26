@@ -9,7 +9,13 @@ const labels = [
   [36, -52, 'Gardens'],
   [-36, 35, 'Army camp'],
   [42, 35, 'Fuel yard'],
-  [0, 111, 'Safehouse']
+  [0, 58, 'Safehouse'],
+  [-86, 72, 'Burial ground'],
+  [-86, 126, 'Holding camp'],
+  [84, 76, 'Rail yard'],
+  [84, 128, 'Substation'],
+  [0, 138, 'Farm'],
+  [46, 120, 'Playground']
 ];
 
 export function drawMap(game) {

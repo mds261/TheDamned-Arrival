@@ -1639,3 +1639,87 @@ kbd.pad.ps.Y {
 .bindBar .btn {
   flex: none;
 }
+#chat {
+  position: absolute;
+  left: 38px;
+  bottom: 178px;
+  width: min(400px, 42vw);
+  font: 500 17px/1.35 var(--f);
+}
+#chatLog p,
+#pChat p {
+  margin: 3px 0;
+  overflow-wrap: anywhere;
+}
+#chatLog p {
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 9px;
+  background: #060b10b8;
+  transition: opacity 0.8s;
+}
+#chatLog p.old {
+  opacity: 0;
+}
+#chat.typing #chatLog p {
+  opacity: 1;
+}
+#chatLog b,
+#pChat b {
+  margin-right: 0.5em;
+  color: #ff8a7a;
+}
+#chatLog .p1,
+#pChat .p1 {
+  color: #7fe3cf;
+}
+#chatLog .p2,
+#pChat .p2 {
+  color: #f2b84b;
+}
+#chatLog .p3,
+#pChat .p3 {
+  color: #b7a6ff;
+}
+#chatIn,
+#chatQuick {
+  display: none;
+}
+#chat.typing #chatIn {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  pointer-events: auto;
+}
+#chatIn,
+#pSay {
+  font: inherit;
+  color: #f2eee4;
+  background: #060b10e6;
+  border: 1px solid var(--line);
+  padding: 0.5em 0.7em;
+}
+#chat.typing #chatQuick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+  padding: 5px 9px;
+  background: #060b10b8;
+  font-size: 15px;
+}
+#pChat {
+  min-height: 2.2em;
+  padding: 0.6em 0;
+}
+.say,
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+#pSay {
+  flex: 1;
+  min-width: 12em;
+}

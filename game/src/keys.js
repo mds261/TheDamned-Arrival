@@ -9,7 +9,7 @@ const COMMON = [
   ['Digit4', 'Axes or cleaver'], ['Digit5', 'Purge charge or fire bottle'], ['KeyY', 'Fury, when the bar is full'],
   ['KeyF', 'Finish, silent kill, leap'], ['KeyE', 'Use, loot, revive'], ['KeyB', 'Build or repair, hold'],
   ['KeyG', 'Throw'], ['KeyH', 'Use dressing'], ['KeyX', 'Hunter sense'], ['KeyT', 'Flashlight'],
-  ['Tab', 'Satchel, craft, skills'], ['KeyZ', 'Allies follow or hold'], ['KeyM', 'Map and journal'], ['KeyP', 'Pause']
+  ['Tab', 'Satchel, craft, skills'], ['KeyZ', 'Allies follow or hold'], ['KeyM', 'Map and journal'], ['Chat', 'Chat in online games'], ['KeyP', 'Pause']
 ];
 // second keys for the same action, given up when the action or the key is changed
 const SPARE = { ShiftRight: 'ShiftLeft', KeyI: 'Tab', KeyJ: 'KeyM' },
@@ -38,7 +38,7 @@ export function useKeys(options) {
 }
 export const actions = () => COMMON.filter((a) => !a[2] || opt.noMouse);
 const saved = () => (opt.keys && typeof opt.keys === 'object' ? opt.keys : {});
-const standard = (id) => (id === 'Attack' ? 'Enter' : id === 'Aim' ? 'KeyV' : id === 'KeyV' && opt.noMouse ? '' : id);
+const standard = (id) => (id === 'Chat' ? (opt.noMouse ? 'KeyU' : 'Enter') : id === 'Attack' ? 'Enter' : id === 'Aim' ? 'KeyV' : id === 'KeyV' && opt.noMouse ? '' : id);
 
 // { of: action -> key, by: key -> action }
 function table() {
