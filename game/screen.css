@@ -1179,11 +1179,11 @@ select {
   letter-spacing: 0.03em;
 }
 .meters .fury b {
-  background: #8d2f86;
+  background: #a8481c;
 }
 .meters #fur.full {
-  background: #ff4be0;
-  box-shadow: 0 0 9px #ff39d3;
+  background: #ff7a2e;
+  box-shadow: 0 0 9px #ff5a14;
 }
 .belt {
   display: flex;

@@ -9,6 +9,6 @@ Everything third-party in this repository is under a licence that allows it to b
 | Renderer | [three.js](https://threejs.org/) | MIT |
 | Title and interface lettering: Anton, Barlow Condensed | Google Fonts | SIL Open Font License 1.1 |
 
-Made for this project: all clothing, armour, monsters, weapons, animation, buildings, vehicles, statues, stained glass, posters, effects, sound and writing. The character build is in `game/tools/actors`. The city is built by code in `game/src/city.js`, `game/src/kit.js` and `game/src/dressing.js`.
+Made for this project: all clothing, armour, monsters, weapons, animation, buildings, vehicles, statues, stained glass, posters, effects, music, sound and writing. The character build is in `game/tools/actors`. The city is built by code in `game/src/city.js`, `game/src/kit.js` and `game/src/dressing.js`.
 
 The concept images and video clips in the main folder belong to the project owner.

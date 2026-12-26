@@ -42,7 +42,7 @@ export class World {
     for (const side of [-1,1]) {
       put('lit',bx(.22,.088,.045),side*.965,1.05,-3.075,new THREE.Color(1.8,.042,.01));
       put('metal',bx(.05,1.53,.05),side*.71,1.65,-3.125,0x2d332d);
-      put('metal',bx(.22,.11,5.86),side*1.148,1.17,0,0x51594f);
+      put('metal',bx(.22,.11,5.86),side*1.2,1.17,0,0x51594f);
       for(let i=0;i<6;i++) put('dark',bx(.025,.057,.052),side*1.215,1.8,-2.05+.172*i,0x1d2120);
     }
     for (const q of [1, -1]) { put('glass', bx(.03, .45, .8), q * 1.17, 2.2, .1, 0xffffff); for (const w of [2.1, -.7, -2]) { put('dark', new THREE.CylinderGeometry(.56, .56, .36, 26), q * 1.05, .56, w, 0x0c0c0c, 0, PI / 2); put('metal', new THREE.CylinderGeometry(.3, .24, .4, 16), q * 1.05, .56, w, c, 0, PI / 2); put('metal', new THREE.CylinderGeometry(.1, .1, .44, 10), q * 1.05, .56, w, 0x2a2c28, 0, PI / 2); for (let i = 0; i < 6; i++) put('metal', new THREE.CylinderGeometry(.022, .022, .42, 5), q * 1.05, .56 + Math.sin(i * 1.047) * .17, w + Math.cos(i * 1.047) * .17, 0x777770, 0, PI / 2); } put('metal', bx(.04, .6, 1.1), q * 1.18, 1.6, -1.6, 0x3c3f32); put('lit', bx(.22, .18, .05), q * .85, 1.45, 3.12, new THREE.Color(.1, .1, .1)); } this.col(x, z, 2.5, 6.3, 2.7, { rot: ry });

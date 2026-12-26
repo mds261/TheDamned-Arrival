@@ -476,7 +476,7 @@ export class UI {
   }
   settings() {
     const s = this.G.opt;
-    return `<label class="set">Quality<select id="oQ">${['low', 'medium', 'high'].map((q) => `<option ${s.q === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label><label class="set">Difficulty<select id="oD">${Object.entries(DIFFICULTY).map(([k, d]) => `<option value="${k}" ${(s.diff || 'hunter') === k ? 'selected' : ''}>${d[0]}</option>`).join('')}</select></label><label class="set">Mouse sensitivity<input id="oS" type="range" min=".3" max="2.5" step=".05" value="${s.sens}"></label><label class="set">Volume<input id="oV" type="range" min="0" max="1" step=".02" value="${s.vol}"></label><label class="set">Brightness<input id="oB" type="range" min=".7" max="1.8" step=".02" value="${s.br}"></label><label class="set">Invert vertical look<input id="oI" type="checkbox" ${s.inv ? 'checked' : ''}></label><label class="set">Camera shake and lightning<input id="oMotion" type="checkbox" ${s.motion ? 'checked' : ''}></label>${window.__game ? '<p>Changing quality reloads the game. Continue from your latest checkpoint.</p>' : ''}`;
+    return `<label class="set">Quality<select id="oQ">${['low', 'medium', 'high'].map((q) => `<option ${s.q === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label><label class="set">Difficulty<select id="oD">${Object.entries(DIFFICULTY).map(([k, d]) => `<option value="${k}" ${(s.diff || 'hunter') === k ? 'selected' : ''}>${d[0]}</option>`).join('')}</select></label><label class="set">Mouse sensitivity<input id="oS" type="range" min=".3" max="2.5" step=".05" value="${s.sens}"></label><label class="set">Volume<input id="oV" type="range" min="0" max="1" step=".02" value="${s.vol}"></label><label class="set">Music<input id="oU" type="range" min="0" max="1.4" step=".02" value="${s.mus ?? 1}"></label><label class="set">Severed limbs<input id="oG" type="checkbox" ${s.gore === false ? '' : 'checked'}></label><label class="set">Brightness<input id="oB" type="range" min=".7" max="1.8" step=".02" value="${s.br}"></label><label class="set">Invert vertical look<input id="oI" type="checkbox" ${s.inv ? 'checked' : ''}></label><label class="set">Camera shake and lightning<input id="oMotion" type="checkbox" ${s.motion ? 'checked' : ''}></label>${window.__game ? '<p>Changing quality reloads the game. Continue from your latest checkpoint.</p>' : ''}`;
   }
   bindSettings() {
     const G = this.G,
@@ -501,6 +501,14 @@ export class UI {
     $('#oV').oninput = (e) => {
       s.vol = +e.target.value;
       G.a.setVol(s.vol);
+      sv();
+    };
+    $('#oU').oninput = (e) => {
+      s.mus = G.a.musv = +e.target.value;
+      sv();
+    };
+    $('#oG').onchange = (e) => {
+      s.gore = e.target.checked;
       sv();
     };
     $('#oB').oninput = (e) => {

@@ -27,6 +27,7 @@ export const film = {
     if (!m) return;
     this.movie = null;
     this.god = false;
+    this.g.ao.uniforms.uDof.value = 0;
     this.autoW = null;
     this.ui.title(null);
     this.ui.film(false);
@@ -72,6 +73,9 @@ export const film = {
       cam.updateProjectionMatrix();
     }
     this.P.c.root.visible = !s.noHero;
+    const L = this.g.ao.uniforms;
+    L.uFoc.value = s.focus || cam.position.distanceTo(q);
+    L.uDof.value = s.dof ?? clamp(1.25 - L.uFoc.value * 0.035, 0.25, 1);
     this.g.torch.intensity = 0;
   }
 };

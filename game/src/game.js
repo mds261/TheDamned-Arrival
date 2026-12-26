@@ -5,7 +5,9 @@ import { Character, makeAxe, makeGun, makeCleaver, TRACKS } from './characters.j
 import { Foe, Ally } from './entities.js';
 import { UI, cost } from './ui.js';
 import { ITEMS, UPGRADES, LOOT, FORCED, BUILD, SPAWNS, GUNS, DIFFICULTY, nightWave } from './data.js';
+import { makePickup } from './pickups.js';
 import { Hazards } from './hazards.js';
+import { Wounds } from './wounds.js';
 import { arsenal, BLADES } from './arsenal.js';
 import { film } from './film.js';
 import { story } from './story.js';
@@ -67,6 +69,7 @@ const fresh = () => ({
   hp: 100
 });
 const S_notes = (G) => G.S.notes || [];
+const TRAIL = { steel: new THREE.Color(0.3, 0.35, 0.4), rage: new THREE.Color(2.2, 0.3, 0.06), violet: new THREE.Color(0.55, 0.2, 1.5) };
 const LIGHT = {
   dusk: {
     fog: 0x586870,
@@ -199,10 +202,12 @@ export class Game {
     this.cleaver = { h: makeCleaver(), b: makeCleaver() };
     this.cleaver.h.position.set(-0.005, -0.088, 0.0);
     c.b.handR.add(this.cleaver.h);
-    this.cleaver.b.position.set(0.24, 0.2, -0.24);
-    this.cleaver.b.rotation.set(1.45, 0.1, 0.55, 'ZXY');
+    this.cleaver.b.position.set(0.17, 0.26, -0.235);
+    this.cleaver.b.rotation.set(1.6, 0, 0.2, 'ZXY');
     c.b.chest.add(this.cleaver.b);
     this.haz = new Hazards(this);
+    this.gore = new Wounds(this);
+    this.g.onBlood = (p, dir, n) => this.gore.spray(p, dir, n > 25 ? 3 : 1);
     this.allies = [new Ally(this, 'mara', 128.5, -3), new Ally(this, 'cole', -45.6, -24)];
     this.nests = new NestField(gfx, world);
     this.director = new ThreatDirector(this);
@@ -211,15 +216,22 @@ export class Game {
     this.slotMeshes();
     this.sentT = 0;
     this.beam = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 20, 14),
-      new THREE.MeshBasicMaterial({
-        color: C3(0x8a4cff).multiplyScalar(3),
+      new THREE.SphereGeometry(1, 40, 28),
+      new THREE.ShaderMaterial({
         transparent: true,
-        opacity: 0,
+        depthWrite: false,
+        side: 2,
         blending: 2,
-        depthWrite: false
+        uniforms: { opacity: { value: 0 }, uT: { value: 0 } },
+        vertexShader:
+          'varying vec3 n,w,o; void main(){ o=position; vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; n=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*q; }',
+        fragmentShader: `uniform float opacity,uT; varying vec3 n,w,o;
+          float h(vec3 p){ return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5); }
+          float ns(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
+          void main(){ float f=pow(1.-abs(dot(normalize(n),normalize(cameraPosition-w))),2.6); float k=ns(o*5.+uT*2.)*.6+ns(o*13.-uT*3.)*.4; float v=pow(1.-abs(k-.5)*2.,7.); gl_FragColor=vec4(vec3(.62,.24,2.1)*(f*1.7+v*(.25+f)*1.3)*opacity,1.); }`
       })
     );
+
     this.beam.visible = false;
     s.add(this.beam);
     this.purL = gfx.light(V(), 0x8a4cff, 160, 24, 0);
@@ -798,6 +810,17 @@ export class Game {
     c.ik('R', R, pole);
     c.ik('L', L, V(-r.x * 0.4, -1, -r.z * 0.4));
   }
+  bladeTrails(dt) {
+    const P = this.P,
+      A = P.c.act,
+      B = this.blade(),
+      sw = P.sw && A && A.tr.hit && A.t > A.tr.hit[0] - 0.16 && A.t < A.tr.hit[0] + 0.2,
+      big = B !== BLADES.axes,
+      n = P.sw?.n || '';
+    const col = P.rage > 0 ? TRAIL.rage : this.S.up.axe3 ? TRAIL.violet : TRAIL.steel;
+    this.gore.trail(0, big ? this.cleaver.h : this.axes[1].h, sw && (big || n !== 'slash2'), col, dt);
+    this.gore.trail(1, this.axes[0].h, sw && !big && n !== 'slash1', col, dt);
+  }
   muzzle(gun, dir) {
     gun.updateMatrixWorld(true);
     const m = V(0, 0.035, gun.userData.muzzle).applyMatrix4(gun.matrixWorld);
@@ -843,6 +866,8 @@ export class Game {
     this.yaw += rand(-0.008, 0.008);
     this.shake = Math.max(this.shake, sg ? 0.22 : 0.08);
     this.noise(I.noise);
+    this.gore.scare(P.p, 40);
+    this.gore.casing(P.c.world('handR').add(V(0, 0.08, 0)), this.yaw, sg);
     const n = sg ? 9 : 1,
       hits = new Map(),
       sp = (sg ? (this.S.up.choke ? 0.03 : 0.045) : 0.003) + P.spread * 0.06,
@@ -920,7 +945,8 @@ export class Game {
         h.head += head ? 1 : 0;
         hits.set(hit, h);
       } else if (best < 69) {
-        this.g.puff(at, 3, { c: [0.2, 0.19, 0.17], a: 0.4, sp: 1.4, s: 0.05, life: 0.4, grow: 0.4 });
+        this.W.ray(o, o.clone().addScaledVector(q, 70));
+        if (best > 0.2) this.gore.mark(at, q);
         if (Math.random() < 0.5) this.g.sparks(at, 3);
       }
     }
@@ -1290,7 +1316,9 @@ export class Game {
     this.beam.visible = true;
     this.beam.position.copy(p);
     this.beamT = 1;
-    this.g.shockwave?.(p, 0x8a4cff);
+    this.g.shockwave(p, 0x8a4cff);
+    this.g.decal(p.x, p.z, 1.5, 2);
+    this.gore.scare(p, 50);
     this.purL.p.copy(p).y += 0.8;
     this.purL.on = true;
     this.g.puff(p, 70, { c: [2.2, 0.7, 5], a: 0, sp: 11, s: 0.035, life: 0.8, g: 4 });
@@ -1386,6 +1414,7 @@ export class Game {
     this.foes = [];
     this.boss = null;
     this.haz.clear();
+    this.gore?.clear();
   }
   killed(e, o) {
     const S = this.S;
@@ -1405,15 +1434,8 @@ export class Game {
     if (e.k === 'brute') this.drop(e.p, 'bottle', 1);
   }
   drop(p, k, n) {
-    const m = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2, 0.14, 0.15),
-      new THREE.MeshStandardMaterial({
-        color: { purge: 0x5a2aaa, shells: 0x8a1a12, medkit: 0xc8c0b0, bottle: 0x9a5a18, bolts: 0x7a6a50 }[k] || 0x5c6246,
-        emissive: { purge: 0x4a1aa0, bottle: 0x6a2c06 }[k] || 0x401408,
-        roughness: 0.5
-      })
-    );
-    m.position.set(p.x + rand(-0.4, 0.4), 0.09, p.z + rand(-0.4, 0.4));
+    const m = makePickup(k);
+    m.position.set(p.x + rand(-0.4, 0.4), 0.015, p.z + rand(-0.4, 0.4));
     m.rotation.y = rand(6);
     this.g.scene.add(m);
     this.picks.push({ m, k, n, t: 90 });
@@ -1939,7 +1961,7 @@ export class Game {
       e.locked = false;
       if (e.st === 'stag' && !big) e.stT = 0.1;
       e.poise = Math.max(e.poise, 1);
-      e.hurt(dm, { type: 'exec', silent: sil, big: 1, poise: sil && (e.D.armor || e.D.heavy) ? 999 : 0 });
+      e.hurt(dm, { type: 'exec', silent: sil, big: 1, dir, poise: sil && (e.D.armor || e.D.heavy) ? 999 : 0 });
       if (S.sk.feast) P.hp = Math.min(P.max, P.hp + 25);
     };
     P.sw = P.next = null;
@@ -2885,6 +2907,8 @@ export class Game {
       }
     else for (const e of this.foes) e.prop ? (e.c.update(dt, { alert: 1 }), e.sync()) : e.update(dt);
     this.haz.update(dt);
+    this.gore.update(dt);
+    this.bladeTrails(dt);
     this.stageTick(dt);
     this.endingFx(dt);
     if (this.foes.some((e) => e.gone))
@@ -2926,7 +2950,8 @@ export class Game {
       this.beamT -= dt * 1.7;
       const q = 1 - this.beamT;
       this.beam.scale.setScalar(0.6 + 6 * Math.pow(q, 0.4));
-      this.beam.material.opacity = Math.max(0, this.beamT) * 0.3;
+      this.beam.material.uniforms.opacity.value = Math.max(0, this.beamT);
+      this.beam.material.uniforms.uT.value = this.t;
       this.purL.i = 260 * Math.max(0, this.beamT);
       if (this.beamT <= 0) {
         this.beam.visible = false;
@@ -2971,6 +2996,7 @@ export class Game {
     }
     this.shotBuffer = Math.max(0, this.shotBuffer - rdt);
     const hu = this.g.grade.uniforms;
+    hu.uRage.value = damp(hu.uRage.value, P.rage > 0 ? 1 : 0, 6, dt);
     hu.uHurt.value = P.hurtT * 0.8;
     hu.uLow.value = P.hp / P.max < 0.3 ? 0.55 * (1 - P.hp / P.max / 0.3) + 0.2 : 0;
     hu.uSense.value = damp(hu.uSense.value, this.senseT > 0 ? 1 : 0, 8, rdt);
@@ -2983,6 +3009,9 @@ export class Game {
       cam: this.g.cam,
       danger: this.boss && !this.boss.dead ? 1 : clamp(near / 5 + (near ? 0.3 : 0) + (S.night ? 0.25 : 0)),
       inside: this.inz >= 0,
+      boss: Boolean(this.boss && !this.boss.dead),
+      siege: Boolean(S.night),
+      film: Boolean(this.movie),
       gen: this.W.gen.on && dist2(P.p, this.W.gen) < 40 ? V(0, 1, 80) : null,
       hp: P.hp / P.max
     });

@@ -155,6 +155,7 @@ export function setupMenu(opt, audio, ui, launch) {
       opt.vol = 0;
     } else opt.vol = opt.previousVolume || 0.8;
     audio.setVol(opt.vol);
+    audio.musv = opt.mus ?? 1;
     write('damnedOpt', opt);
     updateAudio();
   };

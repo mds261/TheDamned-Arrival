@@ -255,7 +255,7 @@ export class Foe extends Body {
       if (m === 1 || Math.random() < 0.4) {
         G.a.play('flesh', this.p);
         G.g.blood(o.at || this.c.world('chest'), o.dir, o.big ? 34 : 16);
-        this.c.u.uGore.value = Math.min(1, 1.15 * (1 - this.hp / this.maxHp));
+        this.c.u.uGore.value = Math.min(0.62, 0.7 * (1 - this.hp / this.maxHp));
       }
     }
     if (this.hp <= 0) {
@@ -296,6 +296,7 @@ export class Foe extends Body {
     if (o.dir) this.v.copy(o.dir).multiplyScalar(this.D.armor || this.D.heavy ? 1 : 3);
     this.v.y = 0;
     G.a.play(this.D.boss ? 'roar' : this.D.heavy ? 'bellow' : 'die', this.p);
+    G.gore?.death(this, o);
     G.killed(this, o);
   }
   update(dt) {
@@ -315,7 +316,14 @@ export class Foe extends Body {
       this.step(dt, this.r * 0.5);
       c.update(dt, { dead: 1 });
       const k = D.boss ? 3.5 : 1.5,
-        s = D.boss ? 2 : 0.9;
+        s = D.boss ? 2 : 2.4;
+      if (!this.bled && this.dt > 0.5) {
+        this.bled = 1;
+        if (this.dist < 40) {
+          c.world('chest', _a);
+          G.g.bleed(_a.x, _a.z, D.boss ? 2.2 : D.heavy || D.armor ? 1.3 : rand(0.6, 0.95));
+        }
+      }
       if (this.dt > s) {
         c.u.uDis.value = (this.dt - s) / k;
         if (Math.random() < dt * 40)

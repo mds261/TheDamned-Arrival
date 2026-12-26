@@ -56,6 +56,10 @@ export class Audio {
       case 'seal': for (const [f, g] of [[73, .5], [110, .3], [155, .2], [233, .14]]) T({ f, t: 3.4, g, type: 'triangle', a: .02, wet: 1 }); N({ f: 260, q: 2, t: 2, g: .4, a: .6, wet: 1 }); break;
       case 'choir': for (const f of [220, 277, 330, 440, 554, 660]) T({ f, t: 9, g: .09, type: 'triangle', a: 2.4, vib: 4.6, wet: 1 }); break;
       case 'voice': break;
+      case 'sever': N({ f: 1500, f2: 300, q: .7, t: .2, g: 1 }); N({ f: 420, f2: 160, q: 1.6, t: .34, g: .8, delay: .03 }); T({ f: 130, f2: 52, t: .16, g: .6, type: 'triangle' }); N({ f: 3200, q: 6, t: .05, g: .4, delay: .01 }); break;
+      case 'thud': N({ f: 300, f2: 110, q: .8, t: .13, g: .5, type: 'lowpass' }); N({ f: 1100, q: .8, t: .08, g: .14, delay: .01 }); break;
+      case 'tink': T({ f: 4100 * r, t: .07, g: .035, type: 'triangle', wet: .5 }); T({ f: 5700 * r, t: .05, g: .02, type: 'sine', delay: .06 }); break;
+      case 'crow': for (let i = 0; i < 2 + (r > 1 ? 1 : 0); i++) { T({ f: 720 * r, f2: 520 * r, t: .19, g: .09, type: 'sawtooth', vib: 62, a: .02, delay: i * .27, wet: .8 }); N({ f: 1700, q: 2.4, t: .18, g: .09, a: .02, delay: i * .27, wet: .7 }); } break;
       case 'page': N({ f: 3800, q: .8, t: .22, g: .1, a: .05 }); break;
       case 'step': N({ f: 420 * r, f2: 160, q: .8, t: .09, g: .16 }); N({ f: 2600 * r, q: 1, t: .07, g: .05, delay: .015 }); break; case 'heavy': T({ f: 70, f2: 30, t: .3, g: .7 }); N({ f: 260, q: .7, t: .16, g: .4 }); break;
       case 'growl': T({ f: 78 * r, f2: 55, t: .8, g: .28, type: 'sawtooth', vib: 26, a: .1 }); N({ f: 500, q: 2, t: .7, g: .16, a: .1 }); break; case 'alert': T({ f: 190 * r, f2: 95, t: .7, g: .4, type: 'sawtooth', vib: 34, a: .05 }); N({ f: 1300, f2: 500, q: 2, t: .6, g: .35, a: .04 }); break; case 'click': for (let i = 0; i < 6; i++) N({ f: 1900 * r, q: 9, t: .03, g: .4, delay: i * .055 }); break;
@@ -66,15 +70,49 @@ export class Audio {
       case 'engine': for (let i = 0; i < 3; i++) N({ f: 160, q: 2, t: .3, g: .8, delay: i * .45 }); break; case 'bell': for (const [f, g] of [[220, .5], [447, .3], [661, .18], [905, .1]]) T({ f, t: 4, g, wet: 1 }); break; case 'thunder': N({ f: 260, f2: 50, q: .4, t: 4, g: .9, type: 'lowpass', a: .08, wet: .8 }); break; case 'slam': T({ f: 80, f2: 22, t: .8, g: 1.3 }); N({ f: 500, f2: 70, q: .5, t: .9, g: 1.2, type: 'lowpass', wet: .8 }); break; case 'radio': N({ f: 2200, q: 2, t: .22, g: .13 }); T({ f: 1150, t: .05, g: .05, type: 'square', delay: .2 }); break; case 'sense': T({ f: 65, f2: 130, t: 1.1, g: .4, a: .25, wet: 1 }); N({ f: 300, f2: 2200, q: 2, t: .9, g: .13, a: .5 }); break; case 'heart': T({ f: 58, f2: 38, t: .13, g: .6, wet: 0 }); T({ f: 52, f2: 34, t: .13, g: .45, delay: .17, wet: 0 }); break; case 'spot': T({ f: 330, f2: 466, t: .45, g: .16, type: 'sawtooth' }); break; case 'flareup': N({ f: 3500, q: .5, t: 1.6, g: .45, a: .05 }); break;
     }
   }
-  tick(dt, { cam, danger = 0, inside = false, gen = null, hp = 1 }) {
+  /* ---------- score ---------- */
+  // one filtered, slightly detuned voice: bowed, plucked or sung depending on its envelope
+  voice(f, at, len, g, { a = .3, cut = 700, q = .7, type = 'sawtooth', shape = 'lowpass', det = 5, rel = .5 } = {}) {
+    const x = this.x, G = x.createGain(), b = x.createBiquadFilter(); b.type = shape; b.frequency.value = cut; b.Q.value = q; b.connect(G).connect(this.mus);
+    G.gain.setValueAtTime(.0001, at); G.gain.linearRampToValueAtTime(g, at + a); G.gain.setValueAtTime(g, at + Math.max(a, len - rel)); G.gain.exponentialRampToValueAtTime(.0004, at + len + rel);
+    for (const d of det ? [-det, det] : [0]) { const o = x.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = d; o.connect(b); o.start(at); o.stop(at + len + rel + .05); }
+  }
+  drum(at, f, g, snap = .3) { const x = this.x, o = x.createOscillator(), G = x.createGain(); o.frequency.setValueAtTime(f * 1.9, at); o.frequency.exponentialRampToValueAtTime(f, at + .05); o.frequency.exponentialRampToValueAtTime(f * .6, at + .5); G.gain.setValueAtTime(g, at); G.gain.exponentialRampToValueAtTime(.0005, at + .55); o.connect(G).connect(this.mus); o.start(at); o.stop(at + .6);
+    if (snap) { const s = x.createBufferSource(), b = x.createBiquadFilter(), K = x.createGain(); s.buffer = this.nb; b.type = 'lowpass'; b.frequency.value = 900 + snap * 2600; K.gain.setValueAtTime(g * snap, at); K.gain.exponentialRampToValueAtTime(.0005, at + .16); s.connect(b).connect(K).connect(this.mus); s.start(at, Math.random() * 2, .2); } }
+  // 0 wandering, 1 uneasy, 2 fighting, 3 a boss. Changes wait for the next bar so the music never trips.
+  score(want, T, film) {
+    const x = this.x, now = x.currentTime; if (!this.sc || now - this.sc.next > .6) this.sc = { next: now + .1, n: 0, lvl: want, bar: 0 };
+    const S = this.sc, N = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    while (S.next < now + .14) {
+      const L = S.lvl, st = S.n % 16, at = S.next, beat = 60 / [50, 66, 104, 118][L] / 4, bar = S.bar;
+      // D minor, leaning on the flat second for the bosses
+      const prog = L === 3 ? [[38, 41, 45], [39, 43, 46], [38, 41, 45], [36, 39, 43]] : [[38, 41, 45], [34, 38, 41], [31, 34, 38], [33, 37, 40]], ch = prog[(L > 1 ? bar >> 1 : bar) % 4];
+      if (L < 2) {
+        if (st === 0) { const len = beat * 15; ch.forEach((m, i) => this.voice(N(m + 12), at, len, .022 + L * .01, { a: len * .35, rel: len * .4, cut: 420 + i * 120 + L * 220 })); if (bar % 2 === 0) this.voice(N(ch[0]), at, len, .06, { a: 1, rel: 2, cut: 210 }); }
+        // a few bell-like notes, never quite a tune
+        const motif = [74, 77, 76, 69, 70, 69, 65, 64]; if (st % 4 === 0 && ((bar * 7 + st * 3) % 5 < (L ? 1 : 2))) { const m = motif[(bar * 3 + st / 4) % 8] - (film ? 12 : 0), g = .05 + Math.random() * .02; this.voice(N(m), at, .06, g, { a: .006, rel: 2.6, type: 'triangle', cut: 2600, det: 2 }); this.voice(N(m + 12), at, .04, g * .28, { a: .004, rel: 1.4, type: 'sine', cut: 5000, det: 0 }); }
+        if (L === 1) { if (st === 0 || st === 3) this.drum(at, 46, .3, .08); if (bar % 4 === 3 && st === 12) this.voice(N(63), at, beat * 4, .03, { a: beat * 3, rel: .2, cut: 1500, det: 14 }); }
+      } else {
+        const B = L === 3, root = ch[0], ost = B ? [0, 0, 12, 0, 1, 0, 12, 0, 0, 0, 12, 0, 3, 1, 0, 1] : [0, 0, 7, 0, 0, 8, 7, 0, 0, 0, 7, 0, 3, 0, 2, 0];
+        if (st % (T > .6 || B ? 1 : 2) === 0) this.voice(N(root + 12 + ost[st]), at, beat * .55, (st % 4 === 0 ? .1 : .062) * (B ? 1.1 : 1), { a: .008, rel: .07, cut: 620 + T * 900 + (st % 4 === 0 ? 500 : 0), q: 2.2, det: 8 });
+        const kick = B ? [0, 3, 6, 8, 11, 14] : [0, 6, 8, 14]; if (kick.includes(st)) this.drum(at, 52, st % 8 === 0 ? .85 : .55, .35); if (st === 4 || st === 12) this.drum(at, 96, .42, .95); if (st === 15 && bar % 2) for (let i = 0; i < 3; i++) this.drum(at + i * beat / 3, 120 + i * 20, .3, .8);
+        if (st === 0 && bar % 2 === 0) { const len = beat * 31; ch.forEach((m) => this.voice(N(m + 12), at, len, .035, { a: .25, rel: .5, cut: 700 + T * 700 })); if (B) ch.forEach((m) => { for (const [c, k] of [[620, .06], [1050, .035]]) this.voice(N(m + 24), at, len, k, { a: .7, rel: .8, cut: c, q: 5, shape: 'bandpass', det: 11 }); }); }
+        // horns answer every fourth bar
+        if (bar % 4 === 3 && st === 8) [root + 12, root + 19, root + (B ? 25 : 24)].forEach((m) => this.voice(N(m), at, beat * 7, .055, { a: .05, rel: .3, cut: 1100 + T * 500, q: 1.4, det: 7 }));
+        if (st === 0 && bar % 8 === 0) { const s = x.createBufferSource(), b = x.createBiquadFilter(), G = x.createGain(); s.buffer = this.nb; b.type = 'highpass'; b.frequency.value = 3800; G.gain.setValueAtTime(.16, at); G.gain.exponentialRampToValueAtTime(.0005, at + 2.2); s.connect(b).connect(G).connect(this.mus); s.start(at, 0, 2.3); }
+      }
+      S.next += beat; S.n++; if (S.n % 16 === 0) { S.bar++; if (want !== S.lvl) { S.bar = 0; S.lvl = want > S.lvl ? want : Math.max(want, S.lvl - 1); } } else if (want > S.lvl && S.n % 4 === 0) { S.lvl = want; S.n = 0; S.bar = 0; }
+    }
+  }
+  tick(dt, { cam, danger = 0, inside = false, gen = null, hp = 1, boss = false, siege = false, film = false }) {
     if (!this.x) return;
     this.cam = cam; cam.updateMatrixWorld();
     const l = this.x.listener, e = cam.matrixWorld.elements, p = cam.position;
     if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; } else l.setPosition(p.x, p.y, p.z);
     const fx = -e[8], fy = -e[9], fz = -e[10], ux = e[4], uy = e[5], uz = e[6];
     if (l.forwardX) { l.forwardX.value = fx; l.forwardY.value = fy; l.forwardZ.value = fz; l.upX.value = ux; l.upY.value = uy; l.upZ.value = uz; } else l.setOrientation(fx, fy, fz, ux, uy, uz);
-    this.tension += (danger - this.tension) * (1 - Math.exp(-dt * .9)); const t = this.x.currentTime, T = this.tension, k = (p, v) => p.setTargetAtTime(v, t, .3); k(this.rain1.G.gain, inside ? .008 : .055); k(this.rain2.G.gain, inside ? .05 : .05); k(this.rvg.gain, inside ? .55 : .2); k(this.wind.b.frequency, 200 + Math.sin(t * .23) * 90 + Math.sin(t * .61) * 50); this.dr.forEach((d, i) => { k(d.b.frequency, 130 + T * 620); if (i > 2) k(d.G.gain, d.g + (i === 5 ? .028 : .022) * T); }); k(this.mus.gain, .4 + T * .35);
-    this.beat -= dt; if (T > .25 && this.beat <= 0) { this.beat = 60 / (84 + T * 46) / (T > .7 ? 2 : 1); this.bn = (this.bn || 0) + 1; this.tone(null, { f: this.bn % 4 === 1 ? 62 : 49, f2: 30, t: .28, g: .28 + T * .4, wet: .3 }); if (T > .55 && this.bn % 2 === 0) this.noise(null, { f: 5200, q: .8, t: .05, g: .05 }); if (T > .6 && this.bn % 8 === 5) this.noise(null, { f: 900, q: 7, t: .4, g: .22, wet: .8 }); }
+    this.tension += (danger - this.tension) * (1 - Math.exp(-dt * .9)); const t = this.x.currentTime, T = this.tension, k = (p, v) => p.setTargetAtTime(v, t, .3); k(this.rain1.G.gain, inside ? .008 : .055); k(this.rain2.G.gain, inside ? .05 : .05); k(this.rvg.gain, inside ? .55 : .2); k(this.wind.b.frequency, 200 + Math.sin(t * .23) * 90 + Math.sin(t * .61) * 50); this.dr.forEach((d, i) => { k(d.b.frequency, 130 + T * 620); if (i > 2) k(d.G.gain, d.g + (i === 5 ? .028 : .022) * T); }); k(this.mus.gain, (.42 + T * .3) * (this.musv ?? 1));
+    this.score(boss ? 3 : T > .42 ? 2 : siege || T > .16 ? 1 : 0, T, film);
     if (gen) { this.gt = (this.gt || 0) - dt; if (this.gt <= 0) { this.gt = .09; this.tone(gen, { f: 74, f2: 58, t: .08, g: .09, type: 'square', wet: .05 }); } } if (hp < .3 && hp > 0) { this.ht = (this.ht || 0) - dt; if (this.ht <= 0) { this.ht = .85; this.play('heart'); } }
   }
 }
