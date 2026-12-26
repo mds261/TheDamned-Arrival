@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { V, clamp, lerp, damp, dampAng, turnTo, angDiff, rand, pick, dist2, smooth, noise2 } from './util.js';
+import { pad } from './gamepad.js';
 import { U, flat } from './gfx.js';
 import { Character, makeAxe, makeGun, makeCleaver, TRACKS } from './characters.js';
 import { Foe, Ally } from './entities.js';
@@ -289,15 +290,11 @@ export class Game {
       }
       if (event.button === 2) this.rd = true;
       if (event.button !== 0) return;
-      this.md = true;
-      this.mdT = 0;
-      this.aimClick = this.rd || this.P.aim > 0.5;
-      if (this.aimClick) this.shotBuffer = 0.2;
+      this.press();
     });
     addEventListener('mouseup', (event) => {
       if (event.button === 0) {
-        if (this.md && this.mode === 'play' && !this.aimClick && this.mdT < 0.32) this.swing('light');
-        this.md = false;
+        this.letGo();
       }
       if (event.button === 2) this.rd = false;
     });
@@ -314,8 +311,19 @@ export class Game {
       else if (this.mode === 'play' && !this.P.dead && !this.drag) this.pause();
     });
   }
+  // attack or fire: a short press is a light blow, a long one a heavy blow
+  press() {
+    this.md = true;
+    this.mdT = 0;
+    this.aimClick = this.rd || this.P.aim > 0.5;
+    if (this.aimClick) this.shotBuffer = 0.2;
+  }
+  letGo() {
+    if (this.md && this.mode === 'play' && !this.aimClick && this.mdT < 0.32) this.swing('light');
+    this.md = false;
+  }
   async lock() {
-    if (document.pointerLockElement || this.mode !== 'play') return;
+    if (pad.on || document.pointerLockElement || this.mode !== 'play') return;
     try {
       await this.g.r.domElement.requestPointerLock();
     } catch {
@@ -423,7 +431,7 @@ export class Game {
     $('#pause .row').hidden = false;
     $('#pause .box').scrollTop = 0;
     $('#pT').textContent = 'Paused';
-    $('#pBody').innerHTML = this.ui.settings() + '<h3 style="margin-top:20px">Controls</h3>' + this.ui.keys();
+    $('#pBody').innerHTML = this.ui.settings() + this.ui.keys();
     this.ui.bindSettings();
     this.ui.show('#pause');
     $('#pRes').focus();
@@ -972,10 +980,14 @@ export class Game {
   wish(o) {
     if (this.autoW) return Boolean(o.copy(this.autoW));
     if (this.movie) return false;
-    const K = this.keys,
-      x = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0),
+    const K = this.keys;
+    let x = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0),
       z = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0);
-    if (!x && !z) return false;
+    if (!x && !z) {
+      if (!this.stick) return false;
+      x = this.stick.x;
+      z = -this.stick.y;
+    }
     const s = Math.sin(this.yaw),
       c = Math.cos(this.yaw);
     o.set(s * z - c * x, 0, c * z + s * x).normalize();
@@ -1138,6 +1150,7 @@ export class Game {
       return;
     }
     let sp = this.autoW ? 1.5 : run ? 6.1 : aim ? 1.9 : P.crouch > 0.5 ? 2.1 : 3.7;
+    if (this.stick && !run && !this.autoW) sp *= clamp(this.stick.m, 0.3, 1);
     if (P.rage > 0) sp *= 1.12;
     if (P.useT > 0) sp = 1.4;
     if (P.sw) {
@@ -1796,7 +1809,7 @@ export class Game {
             S.notes.push(W.notes.indexOf(n));
             this.mode = 'note';
             this.free();
-            $('#note div').innerHTML = `<h4>${n.t}</h4>${n.b}<small>Press any key to put it down</small>`;
+            $('#note div').innerHTML = `<h4>${n.t}</h4>${n.b}<small>Press any ${pad.on ? 'button' : 'key'} to put it down</small>`;
             this.ui.show('#note');
             this.xp(15, 'note');
             this.a.play('loot');

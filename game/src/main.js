@@ -8,6 +8,7 @@ import { applyPhotoSurfaces, loadHdri, loadPhotoModels } from './assets.js';
 import { setupMenu } from './menu.js';
 import { UI } from './ui.js';
 import { read } from './checkpoints.js';
+import { Controller } from './gamepad.js';
 
 const $ = (selector) => document.querySelector(selector);
 const opt = {
@@ -25,6 +26,7 @@ audio.vol = opt.vol;
 const ui = new UI({ opt, a: audio });
 const menu = setupMenu(opt, audio, ui, launch);
 let game;
+window.__pad = new Controller({ game: () => game, opt, audio, ui });
 
 async function progress(value, text) {
   ui.load(value, text);

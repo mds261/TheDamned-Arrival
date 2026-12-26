@@ -50,7 +50,7 @@ The trailer script itself is in [TRAILER_SCRIPT.md](TRAILER_SCRIPT.md).
 
 ## Playing the browser game
 
-Double-click `index.html` in this folder. It runs offline in Chrome or Edge, with a keyboard and mouse. Keep `index.html`, the `game` folder and the concept images and clips together, because the title screen and cutscenes use them.
+Double-click `index.html` in this folder. It runs offline in Chrome or Edge, with a keyboard and mouse or a controller. Keep `index.html`, the `game` folder and the concept images and clips together, because the title screen and cutscenes use them.
 
 | Action | Key |
 | --- | --- |
@@ -69,6 +69,29 @@ Double-click `index.html` in this folder. It runs offline in Chrome or Edge, wit
 | Field journal | J |
 | Hunter sense, flashlight, ally orders | X, T, Z |
 | Pause and settings | P or Esc |
+
+### Controller
+
+Xbox, PlayStation, Switch Pro and other standard controllers work over USB or Bluetooth. Press any button to start using one: the on-screen hints and menus change to match. Moving the mouse or pressing a key changes them back.
+
+| Action | Xbox | PlayStation |
+| --- | --- | --- |
+| Move, look | Left stick, right stick | Left stick, right stick |
+| Sprint, crouch | L3, B | L3, Circle |
+| Aim, fire while aiming | LT, RT | L2, R2 |
+| Axe attack, heavy attack | RT, RB | R2, R1 |
+| Dodge, parry | A, LB | Cross, L1 |
+| Search, talk, climb, revive, or reload | X | Square |
+| Silent kill, leap kill, finisher, or next gun | Y | Triangle |
+| Fury, hunter sense | L3 + R3, R3 | L3 + R3, R3 |
+| Use a dressing | D-pad up | D-pad up |
+| Build, brace or repair (hold), or change blade | D-pad down | D-pad down |
+| Throw, change what you throw (hold) | D-pad right | D-pad right |
+| Flashlight, ally orders (hold) | D-pad left | D-pad left |
+| Satchel, map and journal (hold) | View | Create |
+| Pause and settings | Menu | Options |
+
+Settings has controller sensitivity, aim help and vibration.
 
 **New game** is the story. **Hold the line** goes straight to endless night sieges. The game saves at checkpoints. If it runs slowly, set Quality to low in Settings.
 

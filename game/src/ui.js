@@ -4,6 +4,7 @@ import { write } from './checkpoints.js';
 import { clamp, angDiff, V } from './util.js';
 import { ITEMS, RECIPES, UPGRADES, SKILLS, GUNS, DIFFICULTY } from './data.js';
 import { SEALS } from './story.js';
+import { pad, glyphs, label as btn, padKeys } from './gamepad.js';
 const $ = (s) => document.querySelector(s);
 const _v = V();
 const cost = (c, has) =>
@@ -35,7 +36,7 @@ export class UI {
   set(id, html) {
     if (this.last[id] !== html) {
       this.last[id] = html;
-      $(id).innerHTML = html;
+      $(id).innerHTML = glyphs(html);
     }
   }
   show(id, on = true) {
@@ -70,9 +71,21 @@ export class UI {
   }
   hint(h, t = 9) {
     const e = $('#hint');
-    e.innerHTML = h;
+    this.hinted = h;
+    e.innerHTML = glyphs(h);
     e.style.display = 'block';
     this.ht = t;
+  }
+  // the player picked up a controller, or went back to mouse and keyboard
+  device() {
+    this.last = {};
+    if (this.hinted) $('#hint').innerHTML = glyphs(this.hinted);
+    for (const k of document.querySelectorAll('footer kbd,.back kbd')) {
+      k.dataset.k ||= k.textContent;
+      k.outerHTML = glyphs(`<kbd>${k.closest('.back') ? 'Esc' : k.dataset.k}</kbd>`).replace('<kbd', `<kbd data-k="${k.dataset.k}"`);
+      }
+    if (!pad.on) for (const k of document.querySelectorAll('.back kbd')) k.textContent = k.dataset.k;
+    $('#cine .skip').textContent = `Press any ${pad.on ? 'button' : 'key'} to skip`;
   }
   reset() {
     this.last = {};
@@ -195,8 +208,8 @@ export class UI {
           ? 'Interrupt'
           : warning
             ? e.chg || e.spitT > 0
-              ? 'Dodge [Space]'
-              : 'Parry [Q]'
+              ? `Dodge [${btn('Space')}]`
+              : `Parry [${btn('Q')}]`
             : e.st === 'stag'
               ? 'Staggered'
               : tracking
@@ -271,7 +284,7 @@ export class UI {
     $('#boss').style.display = b && !b.dead && !G.movie ? 'block' : 'none';
     if (b) {
       const incoming = b.air || b.chg || b.spitT > 0 || (b.atk && !b.atk.h);
-      const title = incoming ? 'Dodge [Space]' : b.st === 'stag' ? 'Staggered: finish with F' : b.D.name;
+      const title = incoming ? `Dodge [${btn('Space')}]` : b.st === 'stag' ? `Staggered: finish with ${btn('F')}` : b.D.name;
       this.set('#boss', `<span>${title}</span><i><b style="width:${clamp(b.hp / b.maxHp) * 100}%"></b></i>`);
     }
   }
@@ -439,9 +452,9 @@ export class UI {
     drawMap(G);
   }
   keys() {
-    return (
-      '<div class="keys">' +
-      [
+    const list = (title, rows) =>
+      `<h3>${title}</h3><div class="keys">${rows.map(([a, b]) => `<p>${a}<span>${b}</span></p>`).join('')}</div>`;
+    const board = list('Keyboard and mouse', [
         ['Move', 'W A S D'],
         ['Look', 'Mouse'],
         ['Sprint', 'Shift'],
@@ -468,15 +481,13 @@ export class UI {
         ['Allies follow or hold', 'Z'],
         ['Map and journal', 'M / J'],
         ['Pause', 'P / Esc']
-      ]
-        .map(([a, b]) => `<p>${a}<span>${b}</span></p>`)
-        .join('') +
-      '</div>'
-    );
+      ]);
+    const gamepad = list('Controller', padKeys());
+    return pad.on ? gamepad + board : board + gamepad;
   }
   settings() {
     const s = this.G.opt;
-    return `<label class="set">Quality<select id="oQ">${['low', 'medium', 'high'].map((q) => `<option ${s.q === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label><label class="set">Difficulty<select id="oD">${Object.entries(DIFFICULTY).map(([k, d]) => `<option value="${k}" ${(s.diff || 'hunter') === k ? 'selected' : ''}>${d[0]}</option>`).join('')}</select></label><label class="set">Mouse sensitivity<input id="oS" type="range" min=".3" max="2.5" step=".05" value="${s.sens}"></label><label class="set">Volume<input id="oV" type="range" min="0" max="1" step=".02" value="${s.vol}"></label><label class="set">Music<input id="oU" type="range" min="0" max="1.4" step=".02" value="${s.mus ?? 1}"></label><label class="set">Severed limbs<input id="oG" type="checkbox" ${s.gore === false ? '' : 'checked'}></label><label class="set">Brightness<input id="oB" type="range" min=".7" max="1.8" step=".02" value="${s.br}"></label><label class="set">Invert vertical look<input id="oI" type="checkbox" ${s.inv ? 'checked' : ''}></label><label class="set">Camera shake and lightning<input id="oMotion" type="checkbox" ${s.motion ? 'checked' : ''}></label>${window.__game ? '<p>Changing quality reloads the game. Continue from your latest checkpoint.</p>' : ''}`;
+    return `<label class="set">Quality<select id="oQ">${['low', 'medium', 'high'].map((q) => `<option ${s.q === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label><label class="set">Difficulty<select id="oD">${Object.entries(DIFFICULTY).map(([k, d]) => `<option value="${k}" ${(s.diff || 'hunter') === k ? 'selected' : ''}>${d[0]}</option>`).join('')}</select></label><label class="set">Mouse sensitivity<input id="oS" type="range" min=".3" max="2.5" step=".05" value="${s.sens}"></label><label class="set">Controller sensitivity<input id="oP" type="range" min=".3" max="2.5" step=".05" value="${s.padSens ?? 1}"></label><label class="set">Controller aim help<input id="oA" type="checkbox" ${s.aimHelp === false ? '' : 'checked'}></label><label class="set">Controller vibration<input id="oR" type="checkbox" ${s.rumble === false ? '' : 'checked'}></label><label class="set">Volume<input id="oV" type="range" min="0" max="1" step=".02" value="${s.vol}"></label><label class="set">Music<input id="oU" type="range" min="0" max="1.4" step=".02" value="${s.mus ?? 1}"></label><label class="set">Severed limbs<input id="oG" type="checkbox" ${s.gore === false ? '' : 'checked'}></label><label class="set">Brightness<input id="oB" type="range" min=".7" max="1.8" step=".02" value="${s.br}"></label><label class="set">Invert vertical look<input id="oI" type="checkbox" ${s.inv ? 'checked' : ''}></label><label class="set">Camera shake and lightning<input id="oMotion" type="checkbox" ${s.motion ? 'checked' : ''}></label>${window.__game ? '<p>Changing quality reloads the game. Continue from your latest checkpoint.</p>' : ''}`;
   }
   bindSettings() {
     const G = this.G,
@@ -496,6 +507,18 @@ export class UI {
     };
     $('#oS').oninput = (e) => {
       s.sens = +e.target.value;
+      sv();
+    };
+    $('#oP').oninput = (e) => {
+      s.padSens = +e.target.value;
+      sv();
+    };
+    $('#oA').onchange = (e) => {
+      s.aimHelp = e.target.checked;
+      sv();
+    };
+    $('#oR').onchange = (e) => {
+      s.rumble = e.target.checked;
       sv();
     };
     $('#oV').oninput = (e) => {

@@ -1357,3 +1357,57 @@ select {
     max-width: 22vw;
   }
 }
+
+/* Controller */
+body.pad,
+body.pad * {
+  cursor: none !important;
+}
+body.pad :is(button, input, select, summary, canvas):focus {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+body.pad nav button:focus {
+  outline: 0;
+}
+kbd.pad.xbox,
+kbd.pad.ps,
+kbd.pad.nintendo {
+  border-radius: 50%;
+  min-width: 1.4em;
+  padding: 0 0.2em;
+}
+kbd.pad.xbox.A {
+  color: #8fdc6a;
+}
+kbd.pad.xbox.B,
+kbd.pad.ps.B {
+  color: #ff7d6e;
+}
+kbd.pad.xbox.X,
+kbd.pad.ps.A {
+  color: #86bdff;
+}
+kbd.pad.xbox.Y {
+  color: #f6cf55;
+}
+kbd.pad.ps.X {
+  color: #f0a3d2;
+}
+kbd.pad.ps.Y {
+  color: #7fe0c0;
+}
+#padcur {
+  position: fixed;
+  z-index: 90;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #000a, inset 0 0 0 2px #000a;
+  pointer-events: none;
+}
+#padcur[hidden] {
+  display: none;
+}

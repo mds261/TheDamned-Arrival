@@ -6,7 +6,8 @@ import { BLADES } from '../src/arsenal.js';
 import { World } from '../src/world.js';
 import { V } from '../src/util.js';
 import { RECIPES, FOES } from '../src/data.js';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { pad, stick, glyphs, label } from '../src/gamepad.js';
 import { CUES, Music } from '../src/music.js';
 import { checkpoint, storeCheckpoint, write } from '../src/checkpoints.js';
 
@@ -220,4 +221,32 @@ test('every music cue has a file, loops inside it, and follows the action', () =
   m.tick();
   const next = m.live.find((v) => v.name === 'boss' && !v.out);
   assert.equal(next.e.currentTime, CUES.boss.loop[0]);
+});
+
+test('controller sticks ignore drift and hints follow the device in use', () => {
+  assert.equal(stick(0.1, 0.1).m, 0);
+  assert.equal(stick(0, 1).m, 1);
+  assert.ok(Math.abs(stick(0.7, 0.7).x - stick(0.7, 0.7).y) < 1e-9);
+  const half = stick(0, 0.55).m;
+  assert.ok(half > 0.3 && half < 0.7);
+  assert.equal(glyphs('<kbd>E</kbd>'), '<kbd>E</kbd>');
+  Object.assign(pad, { on: true, kind: 'ps' });
+  assert.match(glyphs('<kbd>E</kbd> Search'), /□<\/kbd> Search/);
+  assert.equal(label('Space'), '✕');
+  // every key named in a hint has a button
+  for (const f of ['game', 'arsenal', 'ui', 'story'])
+    for (const [, k] of readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').matchAll(/<kbd>([^<$]+)<\/kbd>/g))
+      assert.notEqual(glyphs(`<kbd>${k}</kbd>`), `<kbd>${k}</kbd>`, k);
+  pad.on = false;
+});
+
+test('the analog stick moves relative to the camera, and keys take over from it', () => {
+  const G = session();
+  Object.assign(G, { keys: {}, yaw: 0, stick: { x: 0, y: -1, m: 1 } });
+  const v = V();
+  assert.ok(G.wish(v));
+  assert.ok(v.z > 0.99);
+  G.keys.KeyS = 1;
+  G.wish(v);
+  assert.ok(v.z < -0.99);
 });

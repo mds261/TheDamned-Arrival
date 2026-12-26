@@ -84,7 +84,7 @@ export function setupMenu(opt, audio, ui, launch) {
     mNew: 'Cross the quarantine bridge and survive the outbreak.',
     mHold: 'Fortify the safehouse against endless waves of vampires.',
     mKeys: 'Review movement, combat and survival controls.',
-    mSet: 'Adjust visuals, sound and mouse controls.'
+    mSet: 'Adjust visuals, sound and controls.'
   };
   weather(menu);
   function select(button) {
@@ -170,7 +170,7 @@ export function setupMenu(opt, audio, ui, launch) {
     );
   $('#screen').onclick = async () => {
     if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
+    else await document.documentElement.requestFullscreen().catch(() => {});
   };
   document.addEventListener('fullscreenchange', updateScreen);
   updateScreen();

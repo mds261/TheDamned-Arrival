@@ -2,7 +2,7 @@
 
 Browser survival-horror game. Cross a quarantined city, scavenge by day, and hold a fenced compound until dawn.
 
-[Play in your browser](https://mds261.github.io/TheDamned-Arrival/) on a desktop with WebGL 2, keyboard and mouse. Reload the page after a new build has deployed. No installation is required.
+[Play in your browser](https://mds261.github.io/TheDamned-Arrival/) on a desktop with WebGL 2, using keyboard and mouse or a controller. Reload the page after a new build has deployed. No installation is required.
 
 Story and Hold the Line have separate checkpoints in your current browser. Use Continue for the story or choose Hold the Line to resume a siege. The game also reads older single-slot saves. Saves stay on the current site and browser profile.
 
@@ -91,5 +91,28 @@ Quality can be changed in Settings. Changing quality reloads from the last check
 | Map and field journal | M or J |
 | Hunter sense, flashlight, ally orders | X, T, Z |
 | Pause and settings | P or Esc |
+
+### Controller
+
+Xbox, PlayStation, Switch Pro and other standard controllers work over USB or Bluetooth. Press any button to start using one: the on-screen hints and menus change to match. Moving the mouse or pressing a key changes them back.
+
+| Action | Xbox | PlayStation |
+| --- | --- | --- |
+| Move, look | Left stick, right stick | Left stick, right stick |
+| Sprint, crouch | L3, B | L3, Circle |
+| Aim, fire while aiming | LT, RT | L2, R2 |
+| Axe attack, heavy attack | RT, RB | R2, R1 |
+| Dodge, parry | A, LB | Cross, L1 |
+| Search, talk, climb, revive, or reload | X | Square |
+| Silent kill, leap kill, finisher, or next gun | Y | Triangle |
+| Fury, hunter sense | L3 + R3, R3 | L3 + R3, R3 |
+| Use a dressing | D-pad up | D-pad up |
+| Build, brace or repair (hold), or change blade | D-pad down | D-pad down |
+| Throw, change what you throw (hold) | D-pad right | D-pad right |
+| Flashlight, ally orders (hold) | D-pad left | D-pad left |
+| Satchel, map and journal (hold) | View | Create |
+| Pause and settings | Menu | Options |
+
+Settings has controller sensitivity, aim help and vibration.
 
 See `GAME_DESCRIPTION.md` for the story, art direction, and Nightfall systems. Third-party sources and licences are in `CREDITS.md`.

@@ -1,3 +1,4 @@
+import { pad, label } from './gamepad.js';
 import { dist2 } from './util.js';
 
 const labels = [
@@ -104,7 +105,9 @@ export function drawMap(game) {
   const clear = document.querySelector('#clearPin');
   hint.textContent = pin
     ? `Waypoint · ${Math.round(dist2(pin, P.p))} m away`
-    : 'Click the map to set a waypoint.';
+    : pad.on
+      ? 'Move the pointer with the left stick, then press ' + label('Space') + '.'
+      : 'Click the map to set a waypoint.';
   clear.hidden = !pin;
   clear.onclick = () => {
     delete S.waypoint;
