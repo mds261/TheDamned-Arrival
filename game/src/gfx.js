@@ -125,7 +125,7 @@ export class Batch {
 }
 
 /* ---------- renderer ---------- */
-export const Q = { low: { px: .75, sh: 1024, refl: .22, msaa: 0, rain: 2200, lights: 6, bloom: 1, ao: 0, smaa: 0, rays: 0 }, medium: { px: 1, sh: 2048, refl: .34, msaa: 0, rain: 3400, lights: 8, bloom: 1, ao: 1, smaa: 1, rays: 1 }, high: { px: 1.25, sh: 3072, refl: .58, msaa: 4, rain: 5600, lights: 12, bloom: 1, ao: 1, smaa: 1, rays: 1 } };
+export const Q = { low: { px: .75, sh: 1024, refl: .22, msaa: 0, rain: 2200, lights: 6, bloom: 1, ao: 0, smaa: 0, rays: 0 }, medium: { px: 1, sh: 2048, refl: .34, msaa: 0, rain: 3400, lights: 8, bloom: 1, ao: 1, smaa: 1, rays: 1 }, high: { px: 1.25, sh: 3072, refl: .58, msaa: 0, rain: 5600, lights: 12, bloom: 1, ao: 1, smaa: 1, rays: 1 } };
 export class Gfx {
   constructor(canvas, q) {
     this.q = Q[q] || Q.medium; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.setPixelRatio(1); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false; r.outputColorSpace = THREE.SRGBColorSpace;

@@ -418,6 +418,7 @@ export const story = {
     a.holdP = V(x, 0, z);
   },
   finish(kind) {
+    this.outro = kind;
     const S = this.S,
       P = this.P,
       E = ENDS[kind],

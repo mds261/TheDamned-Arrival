@@ -1,7 +1,8 @@
-// Everything is synthesised; there are no audio files.
+// Effects, weather and a quiet bed are synthesised. The soundtrack itself is in music.js.
 import { clamp, rand } from './util.js';
+import { Music } from './music.js';
 export class Audio {
-  constructor() { this.vol = .8; this.x = null; this.tension = 0; this.beat = 0; }
+  constructor() { this.vol = .8; this.x = null; this.tension = 0; this.beat = 0; this.music = new Music(this); }
   start() {
     if (this.x) { this.x.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const x = this.x = new C(); this.out = x.createGain(); this.out.gain.value = this.vol; const cp = x.createDynamicsCompressor(); cp.threshold.value = -16; cp.ratio.value = 5; this.out.connect(cp).connect(x.destination);
     const n = x.createBuffer(1, x.sampleRate * 3, x.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nb = n; const ir = x.createBuffer(2, x.sampleRate * 2.6, x.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); } this.rv = x.createConvolver(); this.rv.buffer = ir; this.rvg = x.createGain(); this.rvg.gain.value = .22; this.rv.connect(this.rvg).connect(this.out);
@@ -104,15 +105,16 @@ export class Audio {
       S.next += beat; S.n++; if (S.n % 16 === 0) { S.bar++; if (want !== S.lvl) { S.bar = 0; S.lvl = want > S.lvl ? want : Math.max(want, S.lvl - 1); } } else if (want > S.lvl && S.n % 4 === 0) { S.lvl = want; S.n = 0; S.bar = 0; }
     }
   }
-  tick(dt, { cam, danger = 0, inside = false, gen = null, hp = 1, boss = false, siege = false, film = false }) {
+  tick(dt, { cam, danger = 0, inside = false, gen = null, hp = 1, boss = false, siege = false, film = false, cue = null, night = 0 }) {
+    this.music.set(cue, { night, duck: hp <= 0 ? .25 : film && cue !== 'end' ? .8 : 1 });
     if (!this.x) return;
     this.cam = cam; cam.updateMatrixWorld();
     const l = this.x.listener, e = cam.matrixWorld.elements, p = cam.position;
     if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; } else l.setPosition(p.x, p.y, p.z);
     const fx = -e[8], fy = -e[9], fz = -e[10], ux = e[4], uy = e[5], uz = e[6];
     if (l.forwardX) { l.forwardX.value = fx; l.forwardY.value = fy; l.forwardZ.value = fz; l.upX.value = ux; l.upY.value = uy; l.upZ.value = uz; } else l.setOrientation(fx, fy, fz, ux, uy, uz);
-    this.tension += (danger - this.tension) * (1 - Math.exp(-dt * .9)); const t = this.x.currentTime, T = this.tension, k = (p, v) => p.setTargetAtTime(v, t, .3); k(this.rain1.G.gain, inside ? .008 : .055); k(this.rain2.G.gain, inside ? .05 : .05); k(this.rvg.gain, inside ? .55 : .2); k(this.wind.b.frequency, 200 + Math.sin(t * .23) * 90 + Math.sin(t * .61) * 50); this.dr.forEach((d, i) => { k(d.b.frequency, 130 + T * 620); if (i > 2) k(d.G.gain, d.g + (i === 5 ? .028 : .022) * T); }); k(this.mus.gain, (.42 + T * .3) * (this.musv ?? 1));
-    this.score(boss ? 3 : T > .42 ? 2 : siege || T > .16 ? 1 : 0, T, film);
+    this.tension += (danger - this.tension) * (1 - Math.exp(-dt * .9)); const t = this.x.currentTime, T = this.tension, k = (p, v) => p.setTargetAtTime(v, t, .3); k(this.rain1.G.gain, inside ? .008 : .055); k(this.rain2.G.gain, inside ? .05 : .05); k(this.rvg.gain, inside ? .55 : .2); k(this.wind.b.frequency, 200 + Math.sin(t * .23) * 90 + Math.sin(t * .61) * 50); this.dr.forEach((d, i) => { k(d.b.frequency, 130 + T * 620); if (i > 2) k(d.G.gain, d.g + (i === 5 ? .028 : .022) * T); }); 
+    const rec = this.music.playing; k(this.mus.gain, rec ? 0 : (.36 + T * .2) * (this.musv ?? 1)); if (!rec) this.score(0, T, film);
     if (gen) { this.gt = (this.gt || 0) - dt; if (this.gt <= 0) { this.gt = .09; this.tone(gen, { f: 74, f2: 58, t: .08, g: .09, type: 'square', wet: .05 }); } } if (hp < .3 && hp > 0) { this.ht = (this.ht || 0) - dt; if (this.ht <= 0) { this.ht = .85; this.play('heart'); } }
   }
 }

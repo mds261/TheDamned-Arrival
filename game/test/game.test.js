@@ -6,6 +6,8 @@ import { BLADES } from '../src/arsenal.js';
 import { World } from '../src/world.js';
 import { V } from '../src/util.js';
 import { RECIPES, FOES } from '../src/data.js';
+import { existsSync } from 'node:fs';
+import { CUES, Music } from '../src/music.js';
 import { checkpoint, storeCheckpoint, write } from '../src/checkpoints.js';
 
 // Exercise the actual game methods without starting the WebGL renderer.
@@ -175,4 +177,47 @@ test('the throw key falls back to whatever is left', () => {
   assert.equal(g.thrown(), 'bottle');
   g.S.inv = { purge: 1, bottle: 1 };
   assert.equal(g.thrown(), 'purge');
+});
+
+test('every music cue has a file, loops inside it, and follows the action', () => {
+  const made = [];
+  globalThis.window = globalThis.window || globalThis;
+  globalThis.addEventListener ??= () => {};
+  globalThis.document ??= { addEventListener() {}, hidden: false };
+  window.Audio = class {
+    constructor(src = '') {
+      Object.assign(this, { src, currentTime: 0, volume: 1, paused: true, ended: false });
+      made.push(this);
+    }
+    play() {
+      this.paused = false;
+      return Promise.resolve();
+    }
+    pause() {
+      this.paused = true;
+    }
+    removeAttribute() {}
+  };
+  for (const [name, c] of Object.entries(CUES)) {
+    assert.ok(existsSync(new URL(`../audio/${c.f}.m4a`, import.meta.url)), name);
+    if (c.loop) assert.ok(c.loop[0] < c.loop[1] && c.loop[1] < 217, name);
+  }
+  const m = new Music({ vol: 0.8, musv: 1 });
+  clearInterval(m.timer);
+  m.last -= 400;
+  m.set('fight');
+  m.tick();
+  assert.equal(m.live.length, 1);
+  assert.ok(m.live[0].e.volume > 0);
+  m.live[0].e.currentTime = 60;
+  m.set('boss');
+  assert.equal(m.at.fight, 60, 'the fight track resumes where it stopped');
+  // reaching the loop point hands over to a second player at the loop start
+  const boss = m.live.find((v) => v.name === 'boss');
+  boss.e.currentTime = CUES.boss.loop[1] - 1;
+  m.tick();
+  boss.e.currentTime = CUES.boss.loop[1];
+  m.tick();
+  const next = m.live.find((v) => v.name === 'boss' && !v.out);
+  assert.equal(next.e.currentTime, CUES.boss.loop[0]);
 });

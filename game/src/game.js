@@ -418,6 +418,7 @@ export class Game {
   }
   pause() {
     this.mode = 'pause';
+    this.a.music.duck = 0.35;
     this.free();
     $('#pause .row').hidden = false;
     $('#pause .box').scrollTop = 0;
@@ -2337,6 +2338,7 @@ export class Game {
   }
   cine(f, caps, done) {
     this.mode = 'cine';
+    this.a.music.set(null);
     this.free();
     this.ui.show('#hud', false);
     this.ui.cine(f, caps, () => {
@@ -2577,7 +2579,7 @@ export class Game {
   }
   reset(S, pos, yaw) {
     this.clearInput();
-    this.movie = this.autoW = null;
+    this.movie = this.autoW = this.outro = null;
     this.god = false;
     this.kneel = this.ashUp = 0;
     if (this.g.rainU) this.g.rainU.uAmt.value = 1;
@@ -2764,6 +2766,7 @@ export class Game {
     this.free();
     this.ui.show('#hud', false);
     this.a.x?.suspend();
+    this.a.music.set('menu', { duck: 1 });
     this.returnToMenu();
   }
   /* ---------- frame ---------- */
@@ -3006,7 +3009,11 @@ export class Game {
     hu.uBlood.value = damp(hu.uBlood.value, this.director?.eventKind() === 'blood_moon' ? 0.85 : 0, 2, rdt);
     this.g.uv = this.senseT > 0 || this.purL.on ? 1 : 0;
     const near = this.foes.filter((e) => !e.dead && (e.hunting || e.st === 'siege') && e.dist < 32).length;
+    // a fight keeps its music for a while after the last enemy drops, so it does not flicker on and off
+    this.fightT = near ? 9 : Math.max(0, (this.fightT || 0) - rdt);
     this.a.tick(rdt, {
+      cue: this.outro ? 'end' : this.boss && !this.boss.dead ? (this.boss.k === 'warlord' ? 'warlord' : 'boss') : S.night ? 'siege' : this.fightT > 0 ? 'fight' : 'calm',
+      night: S.nights,
       cam: this.g.cam,
       danger: this.boss && !this.boss.dead ? 1 : clamp(near / 5 + (near ? 0.3 : 0) + (S.night ? 0.25 : 0)),
       inside: this.inz >= 0,

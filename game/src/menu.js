@@ -101,6 +101,8 @@ export function setupMenu(opt, audio, ui, launch) {
     if (data) desc.mCont = `Resume the story  ·  Level ${data.S.lvl}  ·  Nights survived ${data.S.nights}`;
     select(data ? $('#mCont') : $('#mNew'));
     menu.classList.add('on');
+    audio.musv = opt.mus ?? 1;
+    audio.music.set('menu', { duck: 1 });
     updateAudio();
   }
   $('#mCont').onclick = () => launch('story', true);

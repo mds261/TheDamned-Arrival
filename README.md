@@ -21,6 +21,7 @@ Cross the bridge, light the safehouse, and survive three nights. Two hunters are
 - During a siege the small map faces north. Red dots show enemies at the wire. Damaged fences turn amber, then red. A cross marks a breach. The gold square is your generator.
 - Interrupt a Screamer by landing a hit while its call meter fills. At night a successful call speeds up nearby enemies for five seconds.
 - Click inventory stacks in the safehouse to move them into storage. Click stored supplies to take them out. Crafting there draws from storage first.
+- The soundtrack follows what you are doing: quiet pieces while you explore, full tracks for fights, sieges and bosses. It was made for this game by the project owner.
 - Use the settings menu to adjust brightness, music, camera motion and lightning. You can also turn severed limbs off there.
 
 ## Run locally
