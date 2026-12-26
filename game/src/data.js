@@ -12,7 +12,7 @@ export const FORCED = { fuel: [{ fuel: 1 }, { fuel: 1, parts: 1 }, { parts: 1 }]
 export const FOES = {
   thrall: { name: 'Thrall', hp: 62, sp: 2.7, dmg: 11, poise: 26, reach: 1.75, xp: 18, atk: ['clawR', 'clawL'], cd: 1.35, r: .36 }, ripper: { name: 'Ripper', hp: 135, sp: 5.1, dmg: 18, poise: 60, reach: 1.9, xp: 40, atk: ['clawR', 'lunge', 'clawL'], cd: 1.05, r: .46, scale: 1.06 }, stalker: { name: 'Stalker', hp: 92, sp: 5.7, dmg: 14, poise: 30, reach: 1.9, xp: 45, atk: ['clawL', 'clawR'], cd: 1, r: .38 }, screamer: { name: 'Screamer', hp: 80, sp: 3.4, dmg: 8, poise: 35, reach: 1.8, xp: 55, atk: ['clawR'], cd: 1.4, r: .38, scale: 1.08 }, knight: { name: 'Dread Knight', hp: 430, sp: 2.5, dmg: 31, poise: 130, reach: 2.7, xp: 130, atk: ['sweep', 'sweepL'], cd: 1.5, r: .6, scale: 1.2, armor: 1 }, warlord: { name: 'The Warlord', title: 'He was under the altar before there was an altar.', hp: 4600, sp: 3.4, dmg: 36, poise: 420, reach: 5.2, xp: 900, atk: ['sweep', 'sweepL', 'slam'], cd: 1.7, r: 1.4, scale: 2.35, armor: 1, boss: 1 },
   spitter: { name: 'Spitter', hp: 105, sp: 3, dmg: 15, poise: 34, reach: 1.8, xp: 60, atk: ['clawR'], cd: 2.4, r: .42 }, brute: { name: 'Brute', hp: 640, sp: 2.7, dmg: 34, poise: 180, reach: 2.4, xp: 160, atk: ['sweep', 'sweepL'], cd: 1.7, r: .72, heavy: 1 },
-  husk: { name: 'Husk', hp: 40, sp: 2, dmg: 6, poise: 20, reach: 1.5, xp: 0, atk: ['clawR'], cd: 2, r: .35 },
+  husk: { name: 'Husk', hp: 42, sp: 2.3, dmg: 6, poise: 20, reach: 1.5, xp: 4, atk: ['clawR'], cd: 2, r: .35 },
   hangman: { name: 'The Hangman', model: 'brute', title: 'He was the jailer here. He still is.', hp: 3200, sp: 3.1, dmg: 32, poise: 260, reach: 3, xp: 500, atk: ['sweep', 'sweepL', 'slam'], cd: 1.6, r: .9, scale: 1.34, heavy: 1, boss: 1 },
   matriarch: { name: 'The Matriarch', model: 'matron', title: 'She kept the last train waiting.', hp: 2600, sp: 4.1, dmg: 24, poise: 230, reach: 2.5, xp: 500, atk: ['clawR', 'clawL', 'lunge'], cd: 1.3, r: .55, scale: 1.22, heavy: 1, boss: 1 }
 };
@@ -28,8 +28,8 @@ export const NIGHTS = [
 export const nightWave = n => { if (n < 3) return NIGHTS[n]; const k = n - 2; return { thrall: 18 + k * 3, ripper: 8 + k * 2, stalker: 4 + k * 2, screamer: 2 + k, spitter: 3 + k, brute: 2 + k, knight: 2 + k }; };
 // Firearms. `hold` is where each one rides on the hero's back.
 export const GUNS = {
-  shotgun: { name: 'Pump shotgun', ammo: 'shells', mag: 6, rate: .82, load: .42, one: 1, noise: 34, x: 9, hold: [.12, -.12, -.329, -1.6, .75] },
-  carbine: { name: 'Carbine', ammo: 'rounds', mag: 20, rate: .15, load: 1.4, noise: 28, x: 3, auto: 1, hold: [-.1, -.12, -.362, -1.6, -.75] },
-  crossbow: { name: 'Crossbow', ammo: 'bolts', mag: 1, rate: .25, load: 1.05, noise: 3, x: 1, hold: [.02, -.34, -.4, -1.62, .12] }
+  shotgun: { name: 'Pump shotgun', ammo: 'shells', mag: 6, rate: .82, load: .42, one: 1, noise: 34, x: 9, hold: { u: .11, v: -.17, lift: .052, a: -.44 } },
+  carbine: { name: 'Carbine', ammo: 'rounds', mag: 20, rate: .15, load: 1.4, noise: 28, x: 3, auto: 1, hold: { u: -.035, v: -.24, lift: .056, a: -.44 } },
+  crossbow: { name: 'Crossbow', ammo: 'bolts', mag: 1, rate: .25, load: 1.05, noise: 3, x: 1, hold: { u: .0, v: -.6, lift: .104, a: 3.0, flat: 1, tip: .1 } }
 };
 export const DIFFICULTY = { story: ['Story', .55, .8], hunter: ['Hunter', 1, 1], damned: ['Damned', 1.4, 1.2] };

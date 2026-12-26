@@ -182,3 +182,26 @@ export function bake(k, pose, scale = 1, lod = 1) {
   for (const [i, o] of map) { v.fromBufferAttribute(g.attributes.position, i); c.mesh.applyBoneTransform(i, v); v.applyMatrix4(c.mesh.matrixWorld); pos.set([v.x, v.y, v.z], o * 3); for (const a in copy) { const z = copy[a].itemSize; for (let q = 0; q < z; q++) copy[a].array[o * z + q] = g.attributes[a].array[i * z + q]; } copy.aMat.array[o * 4] = Math.floor(copy.aMat.array[o * 4] / 24) * 24; }
   const G2 = new THREE.BufferGeometry(); G2.setAttribute('position', new THREE.BufferAttribute(pos, 3)); for (const a in copy) G2.setAttribute(a, copy[a]); G2.setIndex(new THREE.BufferAttribute(idx, 1)); G2.computeVertexNormals(); c.dispose(); return G2;
 }
+// Bake a walking and a standing clip into a texture, so a crowd can play them in the vertex shader.
+export function bakeClips(k, variant, lod, F) {
+  const c = new Character(k, 1, variant), g = c.K.g, L = c.K.A.lod, [at, n] = L[Math.min(lod, L.length - 1)], src = g.index.array, map = new Map(), idx = new Uint16Array(n);
+  for (let i = 0; i < n; i++) { const v = src[at + i]; let o = map.get(v); if (o === undefined) map.set(v, (o = map.size)); idx[i] = o; }
+  const N = map.size, geo = new THREE.BufferGeometry(), base = new Float32Array(N * 3), texels = N * F * 2 * 2, w = 2048, h = Math.ceil(texels / w), data = new Float32Array(w * h * 4), v = V(), P = new Float32Array(N * 3), tmp = new THREE.BufferGeometry();
+  for (const a of ['uv', 'aCol', 'aMat']) { const A = g.attributes[a], z = A.itemSize, o2 = new THREE.BufferAttribute(new A.array.constructor(N * z), z, true); for (const [i, o] of map) for (let q = 0; q < z; q++) o2.array[o * z + q] = A.array[i * z + q]; geo.setAttribute(a, o2); }
+  geo.attributes.aMat.array.forEach((x, i, A) => { if (i % 4 === 0) A[i] = Math.floor(x / 24) * 24; });
+  geo.setIndex(new THREE.BufferAttribute(idx, 1)); tmp.setIndex(new THREE.BufferAttribute(idx, 1));
+  for (let clip = 0; clip < 2; clip++) {
+    const s = { speed: clip ? 0 : 1.25, alert: 1 }; for (let i = 0; i < 60; i++) c.update(0.033, s);
+    const p0 = c.ph; c.update(0.033, s); const sub = clip ? 0.31 / 4 : (0.033 / Math.max(1e-4, c.ph - p0)) / F / 4;
+    for (let f = 0; f < F; f++) {
+      c.root.updateMatrixWorld(true);
+      for (const [i, o] of map) { v.fromBufferAttribute(g.attributes.position, i); c.mesh.applyBoneTransform(i, v); v.applyMatrix4(c.mesh.matrixWorld); P[o * 3] = v.x; P[o * 3 + 1] = v.y; P[o * 3 + 2] = v.z; }
+      if (!clip && !f) base.set(P);
+      tmp.setAttribute('position', new THREE.BufferAttribute(P, 3)); tmp.computeVertexNormals(); const nr = tmp.attributes.normal.array, row = (clip * F + f) * N;
+      for (let o = 0; o < N; o++) { const q = (row + o) * 8; for (let j = 0; j < 3; j++) { data[q + j] = P[o * 3 + j]; data[q + 4 + j] = nr[o * 3 + j]; } }
+      for (let i = 0; i < 4; i++) c.update(sub, s);
+    }
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(base, 3)); geo.computeVertexNormals(); c.dispose();
+  const anim = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.FloatType); anim.needsUpdate = true; return { geo, anim, w };
+}

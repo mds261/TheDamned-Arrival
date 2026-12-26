@@ -5,6 +5,8 @@ import { Character, makeAxe, makeGun, makeCleaver, TRACKS } from './characters.j
 import { Foe, Ally } from './entities.js';
 import { UI, cost } from './ui.js';
 import { ITEMS, UPGRADES, LOOT, FORCED, BUILD, SPAWNS, GUNS, DIFFICULTY, nightWave } from './data.js';
+import { backRig, sling } from './rig.js';
+import { Horde } from './horde.js';
 import { makePickup } from './pickups.js';
 import { Hazards } from './hazards.js';
 import { Wounds } from './wounds.js';
@@ -202,11 +204,12 @@ export class Game {
     this.cleaver = { h: makeCleaver(), b: makeCleaver() };
     this.cleaver.h.position.set(-0.005, -0.088, 0.0);
     c.b.handR.add(this.cleaver.h);
-    this.cleaver.b.position.set(0.17, 0.26, -0.235);
-    this.cleaver.b.rotation.set(1.6, 0, 0.2, 'ZXY');
-    c.b.chest.add(this.cleaver.b);
+    this.back = backRig();
+    c.b.chest.add(this.back);
+    sling(this.back, this.cleaver.b, { u: -0.15, v: 0.03, lift: 0.014, a: 0.36 });
     this.haz = new Hazards(this);
     this.gore = new Wounds(this);
+    this.horde = new Horde(this);
     this.g.onBlood = (p, dir, n) => this.gore.spray(p, dir, n > 25 ? 3 : 1);
     this.allies = [new Ally(this, 'mara', 128.5, -3), new Ally(this, 'cole', -45.6, -24)];
     this.nests = new NestField(gfx, world);
@@ -852,6 +855,7 @@ export class Game {
     const o = V(),
       d = V();
     this.aimRay(o, d);
+    this.horde.aimed(o, d, sg ? 1 : 0.42);
     if (P.gun === 'crossbow') {
       P.kick = 0.5;
       this.shake = Math.max(this.shake, 0.05);
@@ -1262,12 +1266,7 @@ export class Game {
       if (aim && k === P.gun) {
         if (g.parent !== s) s.add(g);
         P.gunM = g;
-      } else if (g.parent !== P.c.b.chest) {
-        P.c.b.chest.add(g);
-        const [x, y, z, rx, rz] = GUNS[k].hold;
-        g.position.set(x, y, z);
-        g.rotation.set(rx, 0, rz, 'ZXY');
-      }
+      } else if (g.parent !== this.back) sling(this.back, g, GUNS[k].hold);
     }
     if (big && P.sw && !aim) {
       // the off hand follows the grip of the long blade
@@ -1317,6 +1316,7 @@ export class Game {
     this.beam.position.copy(p);
     this.beamT = 1;
     this.g.shockwave(p, 0x8a4cff);
+    this.horde.near(p, 6.5);
     this.g.decal(p.x, p.z, 1.5, 2);
     this.gore.scare(p, 50);
     this.purL.p.copy(p).y += 0.8;
@@ -1422,7 +1422,7 @@ export class Game {
     if (e.id !== undefined) S.dead.push(e.id);
     if (o.silent) S.silent++;
     this.xp(e.D.xp + (o.silent ? 12 : 0), o.silent ? 'silent' : o.head ? 'headshot' : '');
-    if (e.st1 === 'siege' || e.st === 'siege' || e.side) this.siege && this.siege.k++;
+    if (!e.wild && (e.st1 === 'siege' || e.st === 'siege' || e.side)) this.siege && this.siege.k++;
     if (o.type === 'gun' || o.type === 'bolt') this.addFury(5);
     if (e.k === 'spitter') this.haz.pool('acid', e.p.x, e.p.z, 1.7, 5, e);
     if (e === this.boss) return e.k === 'warlord' ? this.win() : this.bossDown(e);
@@ -2159,7 +2159,7 @@ export class Game {
           : pick(['More of them tonight. Bigger, too.', 'Same fence, worse company. Hold it.'])
       );
       if (!this.inside(this.P.p)) this.ui.say('INES', 'You are outside the wire! Get back here!');
-      this.W.horde.forEach((h) => (h.visible = true));
+      this.horde.show(true);
     };
     this.save(this.P.p.z > 40 && Math.abs(this.P.p.x) < 40 ? this.P.p : V(0, 0, 74));
     if (S.nights === 0 && S.mode === 'story')
@@ -2185,7 +2185,7 @@ export class Game {
       if (!S_notes(this).includes(11)) this.ui.say('INES', 'If this goes badly, there is something you should know. The first night, one of them reached me. I have been sitting under the lamps ever since.');
       this.ui.say('MARA', 'We know, Ines. We have known for days. Watch the east wire.');
     }
-    const al = this.foes.filter((e) => !e.dead).length;
+    const al = this.foes.filter((e) => !e.dead && !e.wild).length;
     if (s.q.length && s.t <= 0 && al < (this.g.q.lights > 8 ? 17 : 13)) {
       s.t = rand(0.5, 1.9) * ([2.3, 1.45, 1.1][this.S.nights] || 0.7);
       // the wave breathes: a lull after every sixth arrival
@@ -2202,7 +2202,7 @@ export class Game {
       e.yaw = Math.atan2(-x, 80 - z);
     }
     // stragglers give up on the wire and come for the player
-    if (!s.q.length && s.t < -45) for (const e of this.foes) if (!e.dead && e.st === 'siege') e.st = 'hunt', (e.hunting = true);
+    if (!s.q.length && s.t < -45) for (const e of this.foes) if (!e.dead && !e.wild && e.st === 'siege') e.st = 'hunt', (e.hunting = true);
     if (s.k >= s.n || (!s.q.length && al === 0)) this.dawn();
   }
   dawn() {
@@ -2215,7 +2215,7 @@ export class Game {
     this.director.onDawn();
     S.time = S.mode === 'hold' ? 150 : 600;
     S.dead = [];
-    this.W.horde.forEach((h) => (h.visible = false));
+    this.horde.show(false);
     this.W.gen.hp = this.W.gen.max;
     this.a.play('bell', V(3.6, 2, 85));
     this.a.play('quest');
@@ -2681,7 +2681,7 @@ export class Game {
       s.hp = 100;
       s.m.visible = !s.dead;
     });
-    W.horde.forEach((h) => (h.visible = false));
+    this.horde.show(false);
     const home = [
       [128.5, -3],
       [-45.6, -24]
@@ -2925,6 +2925,7 @@ export class Game {
       this.director.update(dt);
     }
     if (S.night) this.siegeTick(dt);
+    this.horde.update(dt);
     if (!this.movie) this.story(dt);
     for (const b of this.bombs) {
       b.t += dt;

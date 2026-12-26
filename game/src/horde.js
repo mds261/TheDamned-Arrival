@@ -1,0 +1,260 @@
+// The crowd in the field on siege nights. Far away they are cheap instanced bodies playing a baked walk;
+// close to the hunter, or when shot, each one is swapped for a real enemy.
+import * as THREE from 'three';
+import { bakeClips, charMaterial } from './characters.js';
+import { rand, clamp, dist2, V } from './util.js';
+
+const N = 300,
+  F = 12,
+  WAKE = 14,
+  HOLD = 9.5;
+const _m = new THREE.Matrix4(),
+  _q = new THREE.Quaternion(),
+  _p = new THREE.Vector3(),
+  _s = new THREE.Vector3(),
+  UP = new THREE.Vector3(0, 1, 0);
+
+export class Horde {
+  constructor(G) {
+    this.G = G;
+    this.on = false;
+    this.meshes = [0, 1, 2].map((v) => this.body(v));
+    this.list = Array.from({ length: N }, (_, i) => ({
+      x: 0, z: 0, hx: 0, hz: 0, yaw: 0, v: 0, w: 0, ph: Math.random(), m: i % 3, h: rand(0.93, 1.08),
+      pace: rand(0.6, 1.15), rush: rand(1.5, 2.3), t: rand(0, 6), wx: 0, wz: 0, out: null, gone: 0, side: i % 2 ? 1 : -1
+    }));
+  }
+  body(v) {
+    const { geo, anim, w } = bakeClips('husk', v, 3, F),
+      m = charMaterial(),
+      base = m.onBeforeCompile;
+    m.fog = true;
+    geo.setAttribute('iAn', new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage));
+    m.onBeforeCompile = (s) => {
+      base(s);
+      s.uniforms.uAnim = { value: anim };
+      s.vertexShader = s.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          attribute vec2 iAn; uniform highp sampler2D uAnim;
+          vec3 aGet(float row,int k){ int i=gl_VertexID+int(row)*${geo.attributes.position.count}; i=i*2+k; return texelFetch(uAnim,ivec2(i%${w},i/${w}),0).xyz; }
+          vec3 aClip(float at,int k){ float f=fract(iAn.x)*${F}.,a=floor(f),b=mod(a+1.,${F}.); return mix(aGet(at+a,k),aGet(at+b,k),f-a); }
+          vec3 aPose(int k){ return iAn.y<.01?aClip(${F}.,k):iAn.y>.99?aClip(0.,k):mix(aClip(${F}.,k),aClip(0.,k),iAn.y); }`
+        )
+        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(aPose(1));')
+        .replace('#include <begin_vertex>', 'vec3 transformed=aPose(0);');
+    };
+    m.customProgramCacheKey = () => 'horde' + geo.attributes.position.count + '_' + w;
+    const M = new THREE.InstancedMesh(geo, m, N);
+    M.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    M.layers.set(1);
+    M.frustumCulled = false;
+    M.visible = false;
+    M.count = 0;
+    this.G.g.scene.add(M);
+    return M;
+  }
+  place(a, far = 0) {
+    const P = this.G.P.p;
+    for (let i = 0; i < 12; i++) {
+      const t = rand(Math.PI * 2),
+        r = rand(36, 64);
+      a.hx = Math.cos(t) * r;
+      a.hz = clamp(80 + Math.sin(t) * r * 0.95, 44 + rand(6), 142);
+      if (!this.blocked(a.hx, a.hz) && Math.hypot(a.hx - P.x, a.hz - P.z) > far) break;
+    }
+    a.x = a.wx = a.hx;
+    a.z = a.wz = a.hz;
+    a.yaw = Math.atan2(-a.x, 80 - a.z);
+  }
+  show(on) {
+    this.on = on;
+    for (const m of this.meshes) m.visible = on;
+    if (on) for (const a of this.list) ((a.out = null), (a.gone = 0), this.place(a));
+  }
+  blocked(x, z) {
+    const W = this.G.W;
+    return (Math.abs(x) < 25 && z > 57 && z < 103) || Boolean(W.blk[Math.floor(x - W.nx0) + Math.floor(z - W.nz0) * W.nw]);
+  }
+  wild() {
+    let n = 0;
+    for (const e of this.G.foes) if (e.wild && !e.dead) n++;
+    return n;
+  }
+  wake(a, provoked) {
+    const G = this.G,
+      e = G.addFoe('husk', a.x, a.z, { hunt: 1, variant: a.m });
+    e.yaw = a.yaw;
+    e.c.ph = a.ph;
+    e.wild = a;
+    e.provoked = provoked;
+    e.cd = rand(0.2, 0.9);
+    if (provoked && G.inside(G.P.p)) e.st = 'siege';
+    e.c.update(0.016, { alert: 1, speed: a.v });
+    e.sync();
+    e.c.root.updateMatrixWorld(true);
+    a.out = e;
+    return e;
+  }
+  // A shot at the crowd: whoever stands in the line of fire becomes real before the bullet is traced.
+  aimed(o, d, wide = 0.42) {
+    if (!this.on || this.wild() > 23) return;
+    let best = null,
+      bt = 56;
+    for (const a of this.list) {
+      if (a.out || a.gone > 0) continue;
+      const x = a.x - o.x,
+        z = a.z - o.z,
+        l = d.x * d.x + d.z * d.z,
+        t = (x * d.x + z * d.z) / l;
+      if (t < 1 || t > bt) continue;
+      const y = o.y + d.y * t;
+      if (y < -0.1 || y > 1.9 || Math.hypot(x - d.x * t, z - d.z * t) > wide) continue;
+      bt = t;
+      best = a;
+    }
+    if (best && this.G.W.ray(o, _p.set(best.x, 1.1, best.z)) > 0.97) this.wake(best, 1);
+  }
+  near(p, r) {
+    if (!this.on) return;
+    for (const a of this.list) if (!a.out && a.gone <= 0 && Math.hypot(a.x - p.x, a.z - p.z) < r && this.wild() < 24) this.wake(a, 1);
+  }
+  update(dt) {
+    if (!this.on) return;
+    const G = this.G,
+      P = G.P,
+      open = !P.dead && !G.inside(P.p) && !G.movie;
+    // real ones that no longer need to be: back into the crowd
+    let siege = 0;
+    for (const e of G.foes) {
+      if (e.dead) continue;
+      if (!e.wild) {
+        siege++;
+        continue;
+      }
+      const busy = e.atk || e.air || e.st === 'stag' || e.locked || e.fin || G.inside(e.p);
+      if (open) {
+        if (e.st === 'siege') e.st = 'hunt';
+        e.hunting = true;
+      } else if (e.st === 'hunt') e.st = 'siege';
+      if (!busy && !e.provoked && e.hp === e.maxHp && e.dist > (open ? 30 : 10)) {
+        const a = e.wild;
+        a.x = e.p.x;
+        a.z = e.p.z;
+        a.yaw = e.yaw;
+        a.out = null;
+        e.gone = true;
+      }
+    }
+    let room = Math.max(5, Math.min(11, 17 - siege)) - this.wild();
+    const cam = G.g.cam,
+      dir = cam.getWorldDirection(V()),
+      n = [0, 0, 0];
+    this.k = ((this.k || 0) + 1) % 5;
+    for (let i = 0; i < N; i++) {
+      const a = this.list[i];
+      if (a.out) {
+        if (!a.out.dead && G.foes.includes(a.out)) continue;
+        a.out = null;
+        a.gone = rand(18, 40);
+      }
+      if (a.gone > 0) {
+        if ((a.gone -= dt) <= 0) this.place(a, 38);
+        continue;
+      }
+      const px = P.p.x - a.x,
+        pz = P.p.z - a.z,
+        pd = Math.hypot(px, pz);
+      let want = 0,
+        dx = 0,
+        dz = 0;
+      if (open && pd < 44) {
+        if (pd < WAKE && room > 0) {
+          room--;
+          this.wake(a);
+          continue;
+        }
+        dx = px / pd;
+        dz = pz / pd;
+        want = a.rush;
+        if (pd < HOLD) {
+          dx = -dx;
+          dz = -dz;
+        } else if (pd < HOLD + 3) {
+          [dx, dz] = [dz * a.side, -dx * a.side];
+          want = 1.1;
+        }
+        a.t = 0;
+      } else {
+        a.t -= dt;
+        const x = a.wx - a.x,
+          z = a.wz - a.z,
+          l = Math.hypot(x, z);
+        if (l > 0.5 && a.t > 0) {
+          dx = x / l;
+          dz = z / l;
+          want = a.pace;
+        } else if (a.t <= 0) {
+          a.t = rand(4, 11);
+          if (Math.random() < 0.72) {
+            a.wx = a.hx + rand(-7, 7);
+            a.wz = a.hz + rand(-7, 7);
+          }
+        }
+      }
+      if (want) {
+        const x = a.x + dx * 0.9,
+          z = a.z + dz * 0.9;
+        if (this.blocked(x, z)) {
+          if (open && pd < 44) {
+            const c = [dz * a.side, -dx * a.side];
+            if (this.blocked(a.x + c[0] * 0.9, a.z + c[1] * 0.9)) {
+              want = 0;
+              a.side *= -1;
+            } else [dx, dz] = c;
+          } else {
+            want = 0;
+            a.wx = a.x;
+            a.wz = a.z;
+          }
+        }
+      }
+      a.v += (want - a.v) * Math.min(1, dt * 4);
+      const face = want ? Math.atan2(dx, dz) : pd < 60 ? Math.atan2(px, pz) : a.yaw,
+        df = Math.atan2(Math.sin(face - a.yaw), Math.cos(face - a.yaw));
+      a.yaw += clamp(df, -2.6 * dt, 2.6 * dt);
+      if (a.v > 0.03) {
+        a.x += Math.sin(a.yaw) * a.v * dt;
+        a.z += Math.cos(a.yaw) * a.v * dt;
+      }
+      a.w += ((a.v > 0.15 ? 1 : 0) - a.w) * Math.min(1, dt * 5);
+      a.ph += dt * (a.w > 0.3 ? Math.max(0.2, a.v / 1.25) : 0.27);
+      if (i % 5 === this.k)
+        for (let j = 0; j < N; j++) {
+          const b = this.list[j];
+          if (b === a || b.out || b.gone > 0) continue;
+          const x = a.x - b.x,
+            z = a.z - b.z,
+            l = x * x + z * z;
+          if (l < 0.72 && l > 1e-4) {
+            const k = (0.85 - Math.sqrt(l)) * 0.5;
+            a.x += x * k;
+            a.z += z * k;
+          }
+        }
+      const cx = a.x - cam.position.x,
+        cz = a.z - cam.position.z;
+      if (cx * dir.x + cz * dir.z < -3) continue;
+      const M = this.meshes[a.m],
+        k = n[a.m]++;
+      _m.compose(_p.set(a.x, 0, a.z), _q.setFromAxisAngle(UP, a.yaw), _s.set(1, a.h, 1));
+      M.setMatrixAt(k, _m);
+      M.geometry.attributes.iAn.setXY(k, a.ph % 1, a.w);
+    }
+    this.meshes.forEach((M, i) => {
+      M.count = n[i];
+      M.instanceMatrix.needsUpdate = M.geometry.attributes.iAn.needsUpdate = true;
+    });
+  }
+}

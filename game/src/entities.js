@@ -6,10 +6,10 @@ const _a = V(),
   _b = V(),
   _d = V();
 class Body {
-  init(G, kind, x, z, scale = 1) {
+  init(G, kind, x, z, scale = 1, variant) {
     this.G = G;
     this.p = V(x, 0, z);
-    this.c = new Character(kind, scale);
+    this.c = new Character(kind, scale, variant);
     G.g.scene.add(this.c.root);
     this.v = V();
     this.yaw = rand(6.28);
@@ -61,7 +61,7 @@ export class Foe extends Body {
     super();
     this.k = k;
     const D = (this.D = FOES[k]);
-    this.init(G, D.model || k, x, z, (D.scale || 1) * (D.boss ? 1 : rand(0.95, 1.05)));
+    this.init(G, D.model || k, x, z, (D.scale || 1) * (D.boss ? 1 : rand(0.95, 1.05)), o.variant);
     this.callT = this.healthT = this.fl = 0;
     this.hp = this.maxHp = D.hp * (o.hpx || 1) * (G.foeHp || 1);
     this.poise = D.poise;
