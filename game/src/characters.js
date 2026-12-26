@@ -47,7 +47,7 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=(1.-uStone)*vMat.z*(1.-smoothstep(.5,.72,dt.g)*.6);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float near=clamp(1.7-length(vViewPosition)*.1,0.,1.); if(near>0.&&isEye<.5){ vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp),r1=cross(sy,normal),r2=cross(normal,sx); float dd=dot(sx,r1); vec2 dh; if(isSkin>.5) dh=vec2(texture2D(uSkH,vSk+gsx).r-skh.r,texture2D(uSkH,vSk+gsy).r-skh.r)*.0062; else dh=-vec2(dot(slp,dFdx(vB)),dot(slp,dFdy(vB)))*(lay==1.?1.1:1.5); vec3 gr=sign(dd)*(dh.x*r1+dh.y*r2); normal=normalize(abs(dd)*normal-gr*near); } }`)
-      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=uFlash+eyeE;
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=uFlash*(.1+1.5*pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),2.2))+eyeE;
       if(uGlow>0.&&lay==2.) totalEmissiveRadiance+=vec3(1.,.2,.03)*smoothstep(.4,.24,dt.r)*uGlow*(.75+.35*sin(uT*2.+vB.y*4.));
       if(uDis>0.) totalEmissiveRadiance+=vec3(3.,.7,.12)*smoothstep(.12,0.,ds-uDis*1.05);`)
       .replace('#include <opaque_fragment>', `{ vec3 vd=normalize(vViewPosition); float fr=pow(1.-saturate(dot(normal,vd)),3.); outgoingLight+=reflectedLight.indirectDiffuse*fr*(isSkin>.5?.6:.3); if(isSkin>.5) outgoingLight+=vec3(.2,.05,.03)*reflectedLight.directDiffuse*.5*(1.-fr); }
