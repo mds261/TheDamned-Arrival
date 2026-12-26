@@ -11,6 +11,7 @@ import { Horde } from './horde.js';
 import { makePickup } from './pickups.js';
 import { Hazards } from './hazards.js';
 import { Coop } from './coop.js';
+import { ROLL_TIME, dodgeKind, dodgeSpeed, drive, heading, rollAngle, steer, travel } from './motion.js';
 import { Wounds } from './wounds.js';
 import { arsenal, BLADES } from './arsenal.js';
 import { film } from './film.js';
@@ -171,8 +172,11 @@ export class Game {
     this.ui = new UI(this);
     const s = this.g.scene;
     world.roofs.forEach((r, i) => i < 4 && gfx.rainU.uZ.value[i].set(...r));
+    // the height under one boot; bodies near enough to see ask for it
+    this.ground = (x, z, y) => world.floor(x, z, y, 0.05);
     const c = new Character('hero');
     c.live = true;
+    c.ground = this.ground;
     s.add(c.root);
     this.P = {
       c,
@@ -688,11 +692,15 @@ export class Game {
       }
     }
     if (!this.spendStamina(19)) return;
+    const sprint = P.sp > 4.4 && (this.keys.ShiftLeft || this.keys.ShiftRight) ? 1 : 0;
     P.next = null;
     P.stD = 0.7;
     P.roll = 0.001;
     P.rollY = f;
-    P.yaw = f;
+    P.rollK = dodgeKind(angDiff(this.yaw, f), P.guard > 0.5 || P.aim > 0.3, sprint);
+    P.rollS = sprint;
+    P.yv = 0;
+    if (P.rollK === 'roll') P.yaw = f;
     P.sw = null;
     P.c.act = null;
     P.reT = 0;
@@ -1171,19 +1179,34 @@ export class Game {
       return;
     }
     if (P.roll > 0) {
-      P.roll += dt / 0.56;
-      const r = P.roll;
-      const q = 5.2 + 3 * Math.sin(Math.min(1, r * 1.25 + 0.18) * PI);
-      P.v.set(Math.sin(P.rollY) * q, 0, Math.cos(P.rollY) * q);
-      s.roll = r;
-      s.rollA = (r + 0.055 * Math.sin(r * PI * 2 - PI)) * PI * 2;
+      const step = P.rollK === 'step',
+        on = this.wish(_d) && Math.abs(angDiff(P.rollY, Math.atan2(_d.x, _d.z))) < 1,
+        // a dodge that leads into a run lands at a run, and any other lands almost still
+        q = (r) => dodgeSpeed(r, P.rollK, on ? (step ? 3 : P.rollS && K.ShiftLeft ? 5.2 : 3.7) : step ? 0 : 1.2, P.rollS),
+        r0 = P.roll,
+        r = (P.roll = Math.min(1, P.roll + dt / ROLL_TIME)),
+        v = (q(r0) + 4 * q((r0 + r) / 2) + q(r)) / 6;
+      P.v.set(Math.sin(P.rollY) * v, 0, Math.cos(P.rollY) * v);
+      if (step) {
+        P.yaw = dampAng(P.yaw, this.yaw, 20, dt);
+        s.hop = r;
+        s.guard = 1;
+        s.rel = angDiff(P.yaw, P.rollY);
+      } else {
+        s.roll = r;
+        s.rollA = rollAngle(r);
+      }
+      this.move(dt);
       if (r >= 1) {
         P.roll = 0;
         P.pd = 0;
         s.roll = 0;
+        s.hop = 0;
         s.rollA = 0;
+        s.speed = P.sp;
+        const e = q(1);
+        P.v.set(Math.sin(P.rollY) * e, 0, Math.cos(P.rollY) * e);
       }
-      this.move(dt);
       this.place();
       c.update(dt, s);
       this.show(false);
@@ -1193,7 +1216,9 @@ export class Game {
     if (this.stick && !run && !this.autoW) sp *= clamp(this.stick.m, 0.3, 1);
     if (P.rage > 0) sp *= 1.12;
     if (P.useT > 0) sp = 1.4;
+    let e = 0;
     if (P.sw) {
+      P.yv = 0;
       const A = c.act;
       if (!A || A.n !== P.sw.n) {
         P.sw = null;
@@ -1228,25 +1253,34 @@ export class Game {
       }
     }
     if (!P.sw) {
-      const now = Math.hypot(P.v.x, P.v.z),
-        k = w ? (now > sp + 0.3 ? 6 : 10) : now > 4.4 ? 7.5 : 12;
-      P.v.x = damp(P.v.x, w ? _d.x * sp : 0, k, dt);
-      P.v.z = damp(P.v.z, w ? _d.z * sp : 0, k, dt);
-      if (P.aim > 0.3 || P.thT > 0) P.yaw = dampAng(P.yaw, this.yaw, 18, dt);
-      else if (w) {
-        // the turn eases in and out instead of snapping round
-        const e = angDiff(P.yaw, Math.atan2(_d.x, _d.z));
-        P.yv = damp(P.yv || 0, clamp(e * 13, -13, 13), 20, dt);
-        P.yaw += Math.abs(P.yv * dt) > Math.abs(e) ? e : P.yv * dt;
-      } else P.yaw += (P.yv = damp(P.yv || 0, 0, 14, dt)) * dt;
+      if (P.aim > 0.3 || P.thT > 0) {
+        P.yaw = dampAng(P.yaw, this.yaw, 18, dt);
+        P.yv = 0;
+        travel(P, w && _d, sp, 0, dt);
+      } else if (w) {
+        // the turn eases in and out, and a sharp one brakes before it drives off
+        e = steer(P, Math.atan2(_d.x, _d.z), dt);
+        travel(P, _d, sp, e, dt);
+      } else {
+        travel(P, null, 0, 0, dt);
+      }
+      if (!w && P.aim <= 0.3 && !(P.thT > 0)) P.yaw += (P.yv = damp(P.yv || 0, 0, 14, dt)) * dt;
     }
     this.move(dt);
     P.spread = damp(P.spread, 0.05 + Math.min(1, P.sp / 4) * 0.5 + (P.crouch > 0.5 ? -0.04 : 0), 7, dt);
     P.hid =
       P.crouch > 0.6 && W.inTall(P.p.x, P.p.z) && !this.foes.some((e) => e.hunting && !e.dead && e.dist < 5);
     s.speed = P.sp;
-    s.rel = P.sp > 0.3 ? angDiff(P.yaw, Math.atan2(P.v.x, P.v.z)) : 0;
-    if (P.aim < 0.3) s.rel = 0;
+    s.rel = heading(P.yaw, P.v);
+    const still = !P.sw && P.aim < 0.3 && !this.movie;
+    // braking and pivoting follow what the body is really doing, so a new move ends them at once
+    s.brake = still && !w ? smooth(0.5, 3.4, P.sp) : 0;
+    s.pivot = still && w ? -Math.sign(e) * (1 - drive(e)) * smooth(0.6, 2.4, P.sp) : 0;
+    const near = this.foes.some((q) => q.hunting && !q.dead && q.dist < 11);
+    P.guard = damp(P.guard || 0, (near || this.siege) && !this.movie ? 1 : 0, near ? 5 : 1.6, dt);
+    s.guard = P.guard;
+    s.tired = 1 - smooth(12, 45, P.st);
+    s.hurt = 1 - smooth(0.18, 0.42, P.hp / P.max);
     s.crouch = P.crouch;
     s.aim = P.aim > 0.3 ? 1 : 0;
     s.pitch = this.pitch;
@@ -1288,8 +1322,21 @@ export class Game {
           P.p.z += (dz / d) * (m - d) * 0.6;
         }
       }
+    const wx = P.p.x,
+      wz = P.p.z;
     W.resolve(P.p, 0.32);
     P.p.x = clamp(P.p.x, -180, 133);
+    // a wall takes the speed that was going into it, so neither the legs nor the camera run on
+    const bx = P.p.x - wx,
+      bz = P.p.z - wz,
+      b = Math.hypot(bx, bz);
+    if (b > 1e-4) {
+      const into = (P.v.x * bx + P.v.z * bz) / b;
+      if (into < 0) {
+        P.v.x -= (into * bx) / b;
+        P.v.z -= (into * bz) / b;
+      }
+    }
     const f = W.floor(P.p.x, P.p.z, P.p.y);
     if (P.p.y > f + 0.03) {
       P.vy += 20 * dt;
@@ -1354,7 +1401,7 @@ export class Game {
         },
         lerp(this.pitch - 0.7, this.pitch, smooth(0.05, 0.7, P.aim)) - (P.reDip = damp(P.reDip || 0, P.reT > 0 ? 0.25 : 0, 12, this.simDt || 0.016)),
         (1 - smooth(0.05, 0.7, P.aim)) * 0.8,
-        smooth(0.03, 0.4, P.aim)
+        smooth(0.02, 0.8, P.aim)
       );
   }
   launch() {
@@ -2730,6 +2777,8 @@ export class Game {
     Object.assign(P, {
       dead: false,
       down: false,
+      yv: 0,
+      guard: 0,
       kick: 0,
       spread: 0,
       sp: 0,

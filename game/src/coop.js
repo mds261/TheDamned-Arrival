@@ -9,6 +9,7 @@ import { FOES, GUNS } from './data.js';
 import { EVENT_INFO, logEvent, makeWorld } from './state.js';
 import { cleanName } from './link.js';
 import { checkpoint } from './checkpoints.js';
+import { packCues, readCues, rollAngle } from './motion.js';
 
 const ACTS = Object.keys(TRACKS),
   KINDS = Object.keys(FOES),
@@ -30,7 +31,8 @@ export function pose(c) {
     a = c.act;
   let b = 0;
   POSE.forEach((k, i) => s[k] && (b |= 1 << i));
-  return [b, r2(s.speed), r2(s.rel), r2(s.crouch), r2(s.pitch), r2(s.look), s.aim ? 1 : 0, r2(s.roll), a ? ACTS.indexOf(a.n) : -1, a ? a.id % 4096 : 0, a ? r2(a.t) : 0, a ? r2(a.sp) : 0];
+  b |= packCues(s);
+  return [b, r2(s.speed), r2(s.rel), r2(s.crouch), r2(s.pitch), r2(s.look), s.aim ? 1 : 0, r2(s.roll || s.hop), a ? ACTS.indexOf(a.n) : -1, a ? a.id % 4096 : 0, a ? r2(a.t) : 0, a ? r2(a.sp) : 0];
 }
 export function unpose(c, A, B, k, i) {
   const s = {};
@@ -42,9 +44,11 @@ export function unpose(c, A, B, k, i) {
   s.look = lerp(A[i + 5], B[i + 5], k);
   s.aim = B[i + 6];
   const r = B[i + 7] ? (A[i + 7] <= B[i + 7] ? lerp(A[i + 7], B[i + 7], k) : B[i + 7]) : 0;
-  if (r) {
+  const hop = readCues(B[i], s);
+  if (r && hop) s.hop = r;
+  else if (r) {
     s.roll = r;
-    s.rollA = (r + 0.055 * Math.sin(r * Math.PI * 2 - Math.PI)) * Math.PI * 2;
+    s.rollA = rollAngle(r);
   }
   const n = ACTS[B[i + 8]],
     id = B[i + 9];
@@ -161,10 +165,11 @@ class Mate extends Body {
     this.sync();
     c.update(dt, s);
     if (/^(slash|cleave|heavy|throw)/.test(fresh || '')) G.a.play('swing', this.p);
-    if (s.roll && !this.rolled) G.a.play('swing', this.p);
-    this.rolled = Boolean(s.roll);
+    const dodge = Boolean(s.roll || s.hop);
+    if (dodge && !this.rolled) G.a.play('swing', this.p);
+    this.rolled = dodge;
     if (c.step) G.a.play('step', this.p);
-    this.aim = damp(this.aim, s.aim && !s.roll ? 1 : 0, 13, dt);
+    this.aim = damp(this.aim, s.aim && !dodge ? 1 : 0, 13, dt);
     this.kick = this.kick || 0;
     this.show(s);
   }
@@ -184,7 +189,7 @@ class Mate extends Body {
     if (aim) {
       this.gun = this.guns[this.gunK];
       const a = smooth(0.05, 0.7, this.aim);
-      this.G.holdGun(this, lerp(s.pitch - 0.7, s.pitch, a), (1 - a) * 0.8, smooth(0.03, 0.4, this.aim));
+      this.G.holdGun(this, lerp(s.pitch - 0.7, s.pitch, a), (1 - a) * 0.8, smooth(0.02, 0.8, this.aim));
     }
   }
   // enemies strike what the host sees; the player's own machine decides whether they dodged or parried it

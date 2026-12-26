@@ -8,7 +8,8 @@ import { V } from '../src/util.js';
 import { RECIPES, FOES } from '../src/data.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { cleanCode, cleanName, makeCode, packet, packets } from '../src/link.js';
-import { Coop, Stream } from '../src/coop.js';
+import { Coop, Stream, pose, unpose } from '../src/coop.js';
+import { dodgeKind, dodgeSpeed, heading, ROLL_TIME, steer, travel } from '../src/motion.js';
 import { pad, stick, glyphs, label } from '../src/gamepad.js';
 import { CUES, Music } from '../src/music.js';
 import { checkpoint, storeCheckpoint, write } from '../src/checkpoints.js';
@@ -331,4 +332,103 @@ test('online: bad messages from another player change nothing', () => {
     before = JSON.stringify([H.S, H.W.segs]);
   for (const m of [{ t: 'stash', d: { constructor: 5, gold: 9, wood: 'x' } }, { t: 'seg', i: 99 }, { t: 'hit', id: 1, d: null }, { t: 's', T: 1, v: [1, 2] }, { t: 'nope' }]) H.co.room.fn(H.co.room.peers[0], m);
   assert.equal(JSON.stringify([H.S, H.W.segs]), before);
+});
+
+/* ---------- movement, at 30, 60 and 120 steps a second ---------- */
+const RATES = [30, 60, 120];
+function runner(yaw = 0, speed = 6.1) {
+  return { p: V(), v: V(Math.sin(yaw) * speed, 0, Math.cos(yaw) * speed), yaw, yv: 0 };
+}
+function moveOn(P, face, seconds, fps, sp = 6.1, each) {
+  const d = face === null ? null : V(Math.sin(face), 0, Math.cos(face));
+  for (let i = 0; i < Math.round(seconds * fps); i++) {
+    const e = d ? steer(P, face, 1 / fps) : 0;
+    travel(P, d, sp, e, 1 / fps);
+    P.p.addScaledVector(P.v, 1 / fps);
+    each?.(P);
+  }
+}
+
+test('a sprint reversal never drives the body backward, and is quick', () => {
+  for (const fps of RATES) {
+    const P = runner();
+    moveOn(P, Math.PI, 0.6, fps, 6.1, (q) => {
+      const away = Math.abs(heading(q.yaw, q.v)) > Math.PI / 2;
+      assert.ok(!(away && q.v.z < -0.8), `${fps}: ${q.v.z} m/s while facing away`);
+    });
+    assert.ok(P.v.z < -5.5, `${fps}: back at a sprint within 0.6 s`);
+    assert.ok(Math.abs(Math.cos(P.yaw) + 1) < 0.01);
+  }
+});
+
+test('steering answers on the first step, even for a tap from rest', () => {
+  for (const fps of RATES) {
+    const P = runner(0, 0);
+    moveOn(P, Math.PI, 1 / fps, fps, 3.7);
+    assert.ok(P.v.z < -0.05 && Math.abs(P.yv) > 1);
+  }
+});
+
+test('alternating reversals leave no spin behind', () => {
+  for (const fps of RATES) {
+    const P = runner();
+    for (let i = 0; i < 12; i++) moveOn(P, i % 2 ? 0 : Math.PI, 0.1, fps);
+    moveOn(P, 0, 0.8, fps);
+    const yaw = P.yaw;
+    moveOn(P, 0, 0.3, fps);
+    assert.ok(Math.abs(P.yaw - yaw) < 0.01 && Math.abs(P.yv) < 0.1);
+    assert.ok(Math.abs(yaw) < Math.PI * 4);
+  }
+});
+
+test('stops cover the same ground at every frame rate', () => {
+  const d = RATES.map((fps) => {
+    const P = runner();
+    moveOn(P, null, 1, fps);
+    return P.p.z;
+  });
+  assert.ok(Math.max(...d) < 0.65 && Math.max(...d) - Math.min(...d) < 0.1, d.join());
+});
+
+test('dodges land slowly, and quick steps are shorter than rolls', () => {
+  const run = (kind, exit, sprint) => {
+    let d = 0;
+    for (let i = 0; i < 200; i++) d += (dodgeSpeed((i + 0.5) / 200, kind, exit, sprint) * ROLL_TIME) / 200;
+    return d;
+  };
+  assert.ok(Math.abs(dodgeSpeed(1, 'roll', 1.2, 0) - 1.2) < 1e-9);
+  assert.equal(dodgeSpeed(1, 'step', 0, 0), 0);
+  const roll = run('roll', 1.2, 0),
+    step = run('step', 0, 0);
+  assert.ok(roll > 3 && roll < 3.5 && step > 2 && step < 2.6, `${roll} ${step}`);
+  assert.ok(run('roll', 1.2, 1) > roll);
+  assert.equal(dodgeKind(Math.PI, true, 0), 'step');
+  assert.equal(dodgeKind(Math.PI, false, 0), 'roll');
+  assert.equal(dodgeKind(Math.PI, true, 1), 'roll');
+  assert.equal(dodgeKind(0, true, 0), 'roll');
+});
+
+test('a wall takes the speed that was going into it and leaves the rest', () => {
+  const g = session();
+  Object.assign(g.P, { v: V(5, 0, 2), vy: 0 });
+  g.foes = [];
+  g.W = { floor: () => 0, resolve: (p) => (p.x = Math.min(p.x, 0)) };
+  g.move(1 / 60);
+  assert.ok(Math.abs(g.P.v.x) < 1e-9 && g.P.v.z === 2);
+});
+
+test('dodges, turns and posture reach the other players, and older versions still read the pose', () => {
+  const send = (s) => {
+    const row = JSON.parse(JSON.stringify(pose({ s, act: null })));
+    assert.equal(row.length, 12);
+    return [row, unpose({ act: null }, row, row, 1, 0)[0]];
+  };
+  const [row, hop] = send({ speed: 5, rel: -1.57, hop: 0.4, guard: 1, crouch: 0, pitch: 0, look: 0 });
+  assert.ok(hop.hop === 0.4 && !hop.roll && hop.guard === 1 && Math.abs(hop.rel + 1.57) < 0.01);
+  assert.equal(row[0] & 255, 0, 'the first eight flags keep their old meaning');
+  const [, roll] = send({ roll: 0.5, rollA: 1 });
+  assert.ok(roll.roll === 0.5 && !roll.hop && roll.rollA > 3);
+  const [, turn] = send({ pivot: -0.6, brake: 0.5, tired: 1, hurt: 0.7 });
+  assert.ok(Math.abs(turn.pivot + 0.6) < 0.08 && Math.abs(turn.brake - 0.5) < 0.08 && turn.tired === 1 && Math.abs(turn.hurt - 0.7) < 0.2);
+  assert.equal(send({})[1].pivot, 0);
 });

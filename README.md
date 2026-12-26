@@ -92,6 +92,8 @@ Quality can be changed in Settings. Changing quality reloads from the last check
 | Hunter sense, flashlight, ally orders | X, T, Z |
 | Pause and settings | P or Esc |
 
+Near enemies, or while aiming, dodging sideways or backward is a short quick step that keeps you facing them. Dodging forward, sprinting, or dodging with no danger near is a roll. Both cost the same stamina and protect you for the same time.
+
 ### Playing online
 
 Choose **Play online** from the title screen to hold the safehouse with up to three friends, each on their own computer.

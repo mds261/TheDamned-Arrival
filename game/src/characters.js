@@ -130,16 +130,18 @@ export class Character {
   set(n, x, y = 0, z = 0) { const i = BI[n] * 3; this.tgt[i] = x; this.tgt[i + 1] = y; this.tgt[i + 2] = z; }
   add(n, x, y = 0, z = 0) { const i = BI[n] * 3; this.tgt[i] += x; this.tgt[i + 1] += y; this.tgt[i + 2] += z; }
   update(dt, s) { this.s = s; // s: speed, rel (move dir relative to facing), crouch, aim, pitch, cling, down
-    const c = this, K = c.K, p = K.p, und = K.und; c.t += dt; const sp = (s.speed || 0) / c.scale, jog = (c.jog = damp(c.jog, smooth(2.2, 3.3, sp), 10, dt)), fast = (c.fast = damp(c.fast || 0, smooth(3.9, 5.7, sp), 8, dt)), run = (c.run = jog * lerp(0.62, 1, fast)), go = (c.go = damp(c.go, clamp(sp / 0.9), 12, dt)), cr = (c.cr = damp(c.cr || 0, s.crouch || 0, 11, dt)), aim = s.aim ? 1 : 0; c.aimW = damp(c.aimW, aim, 14, dt); c.lk = damp(c.lk || 0, s.look || 0, 12, dt);
-    const W = G.walk, J = G.jog, R = G.sprint, leg = p.ul + p.ll, limp = (K.limp || 0) * (1 - run), act = c.act, env = act ? stance(act) : 0;
+    const c = this, K = c.K, p = K.p, und = K.und; c.t += dt; const sp = (s.speed || 0) / c.scale, jog = (c.jog = damp(c.jog, smooth(2.2, 3.3, sp), 10, dt)), fast = (c.fast = damp(c.fast || 0, smooth(3.9, 5.7, sp), 8, dt)), run = (c.run = jog * lerp(0.62, 1, fast)), go = (c.go = damp(c.go, s.hop > 0 ? 0 : clamp(sp / 0.9), s.hop > 0 ? 26 : 12, dt)), cr = (c.cr = damp(c.cr || 0, s.crouch || 0, 11, dt)), aim = s.aim ? 1 : 0; c.aimW = damp(c.aimW, aim, 14, dt); c.lk = damp(c.lk || 0, s.look || 0, 12, dt);
+    const W = G.walk, J = G.jog, R = G.sprint, leg = p.ul + p.ll, act = c.act, env = act ? stance(act) : 0;
+    // cues for braking, turning, danger, tiredness and wounds: each fades in and out, and none changes speed or aim
+    const ease = (k, up, down) => { const v = s[k] || 0, o = c[k] || 0; return (c[k] = damp(o, v, Math.abs(v) > Math.abs(o) ? up : down, dt)); }, brake = ease('brake', 26, 7), pivot = ease('pivot', 26, 11), guard = ease('guard', 9, 6) * (1 - aim) * (1 - fast * 0.8), tired = ease('tired', 3, 2) * (1 - aim), hurt = ease('hurt', 3, 3) * (1 - aim), limp = Math.max((K.limp || 0) * (1 - run), hurt * 0.5 * (1 - run * 0.75)), low = Math.abs(pivot);
     const amp = go * lerp(lerp(0.82, 1, Math.min(1, sp / 2)), lerp(lerp(0.78, 1, smooth(2.2, 4.4, sp)), 1, fast), jog) * (1 - cr * 0.2) * (1 - Math.abs(env) * 0.6);
-    const stride = Math.max(0.5, lerp(lerp(W.len, J.len, jog), R.len, fast) * leg * Math.max(0.55, amp) * (K.stride || 1) * lerp(0.55, 1, Math.abs(Math.cos(s.rel || 0)))), back = Math.cos(s.rel || 0) < -0.3 ? -1 : 1, pp = c.ph; c.ph += (sp * dt / stride) * back; c.step = Math.floor(c.ph * 2) !== Math.floor(pp * 2) && go > 0.3;
+    const stride = Math.max(0.5, lerp(lerp(W.len, J.len, jog), R.len, fast) * leg * Math.max(0.55, amp) * (K.stride || 1) * lerp(0.55, 1, Math.abs(Math.cos(s.rel || 0)))), back = (c.back = Math.cos(s.rel || 0) < (c.back < 0 ? 0 : -0.3) ? -1 : 1), pp = c.ph; c.ph += (sp * dt / stride) * back; c.step = Math.floor(c.ph * 2) !== Math.floor(pp * 2) && go > 0.3;
     c.contact.visible = !s.air && c.root.position.y < 0.12 && !s.dead; c.tgt.fill(0);
     // how the body is being pushed around: it leans into turns and into every start and stop
     const yaw = c.root.rotation.y, sy = Math.sin(yaw), cy = Math.cos(yaw), P = c.root.position; let lf = 0, ls2 = 0;
     if (c.live && dt > 1e-4) { const vx = (P.x - c.lp2.x) / dt, vz = (P.z - c.lp2.z) / dt, v2 = vx * vx + vz * vz; if (v2 < 200) { const ox = c.vel.x, oz = c.vel.z, q = 1 - Math.exp(-14 * dt); c.vel.x += (vx - ox) * q; c.vel.z += (vz - oz) * q; const e = 1 - Math.exp(-9 * dt); c.acc.x += ((c.vel.x - ox) / dt - c.acc.x) * e; c.acc.z += ((c.vel.z - oz) / dt - c.acc.z) * e; } else { c.vel.set(0, 0, 0); c.acc.set(0, 0, 0); } c.lp2.copy(P); lf = clamp((c.acc.x * sy + c.acc.z * cy) * 0.013, -0.2, 0.22); ls2 = clamp((c.acc.x * cy - c.acc.z * sy) * 0.015, -0.2, 0.2); }
-    const free = s.dead || s.air || s.cling || s.roll || s.down ? 0 : 1; lf *= free; ls2 *= free;
-    const f = Math.abs(Math.cos(s.rel || 0)), sd = Math.sin(s.rel || 0) * back, lean = K.hunch || 0.02, bend = (K.bend || 0.03) + cr * 1.02 + (und ? run * 0.1 : 0) + Math.abs(ls2) * 0.4, br = Math.sin(c.t * 1.7) * 0.022, sway = K.sway || 1;
+    const free = s.dead || s.air || s.cling || s.roll || s.down || (s.hop > 0 && s.hop < 0.62) ? 0 : 1; lf *= free; ls2 *= free;
+    const f = Math.abs(Math.cos(s.rel || 0)), sd = Math.sin(s.rel || 0) * back, lean = K.hunch || 0.02, bend = (K.bend || 0.03) + cr * 1.02 + (und ? run * 0.1 : 0) + Math.abs(ls2) * 0.4 + brake * 0.46 + low * 0.36 + guard * 0.15, br = Math.sin((c.bt = (c.bt || 0) + dt * (1.7 + 2.6 * tired))) * (0.022 + 0.04 * tired), sway = K.sway || 1;
     const idle = (1 - go) * (1 - cr), shift = Math.sin(c.t * 0.45) * idle;
     const mix = (a, b, d) => lerp(lerp(a, b, jog), d, fast);
     // one leg at phase t: thigh, shin and foot angles
@@ -166,6 +168,14 @@ export class Character {
       if (s.alert && (K.hunch > 0.35)) { c.add('clavL', 0, 0, 0.16); c.add('clavR', 0, 0, -0.16); }
     } else { const cc = K.arms ? 1 : 0; for (const [q, z, k] of [['L', 1, SI], ['R', -1, -SI]]) { c.set('arm' + q, k * swing * 1.05 + 0.05 + run * 0.16 - cr * 0.3 - idle * 0.02 + bob * 0.08, -z * run * 0.12, z * (0.17 + run * 0.1 + idle * 0.03 + Math.max(0, k) * run * 0.1)); c.set('fore' + q, -0.28 - run * 1.02 - cr * 0.5 - Math.max(0, -k) * swing * 0.8 + Math.max(0, k) * swing * 0.25 - idle * 0.12 - bob * 0.1); c.set('hand' + q, cc * (0.55 - run * 0.3) * (c['grip' + q] > 0.5 ? 1 : 0), 0, -z * 0.06); } }
     for (const [q, z, k] of [['L', 1, SI], ['R', -1, -SI]]) c.add('clav' + q, 0, k * 0.1 * amp * z, z * (run * 0.05 + Math.abs(br)));
+    if (!und && guard > 0.01) { const g = guard * (1 - run * 0.6); c.add('spine', 0.1 * g); c.add('chest', 0.07 * g, 0.1 * g, 0); c.add('neck', -0.08 * g); c.add('head', -0.08 * g); c.add('armL', -0.34 * g, 0, 0.05 * g); c.add('armR', -0.2 * g, 0, -0.07 * g); c.add('foreL', -0.72 * g); c.add('foreR', -0.6 * g); }
+    if (tired > 0.01) { c.add('spine', 0.1 * tired); c.add('chest', 0.06 * tired); c.add('head', -0.05 * tired); }
+    if (hurt > 0.01) { c.add('spine', 0.07 * hurt, 0, -0.06 * hurt); c.add('foreL', -0.3 * hurt * (1 - run)); }
+    // braking sits back over bent knees; a pivot drops, and the hips lead the shoulders round
+    if (brake > 0.01) { c.add('hips', -0.13 * brake); c.add('spine', -0.05 * brake); c.add('armL', -0.16 * brake, 0, 0.12 * brake); c.add('armR', -0.16 * brake, 0, -0.12 * brake); }
+    if (low > 0.01) { c.add('hips', 0.03 * low, -0.24 * pivot, 0); c.add('spine', 0.06 * low, 0.1 * pivot, 0); c.add('chest', 0, 0.12 * pivot, 0); c.add('armL', 0, 0, 0.16 * low); c.add('armR', 0, 0, -0.16 * low); }
+    // a quick step: load the far leg, push, and land with the feet apart
+    if (s.hop > 0) { const h = s.hop, a = s.rel || 0, x = Math.sin(a), y = Math.cos(a), u = smooth(0, 0.14, h) * (1 - smooth(0.42, 0.8, h)), l = smooth(0.4, 0.62, h) * (1 - smooth(0.72, 1, h)); for (const [q, z] of [['L', 1], ['R', -1]]) { const lead = (z * x > 0 ? 1 : -1) * Math.abs(x); c.set('thigh' + q, -0.42 - 0.3 * l - 0.3 * u * y * z, 0, z * 0.09 + x * u * (lead > 0 ? 0.55 : 0.22) + z * l * 0.16); c.set('shin' + q, 0.72 + 0.4 * l + 0.25 * u * (lead > 0 ? 1 : 0.2)); c.set('foot' + q, -0.25); } c.add('spine', 0.12 + 0.12 * l - 0.12 * u * y, 0, -x * 0.16 * u); c.add('hips', 0, 0, x * 0.14 * u); }
     if (aim) { const pt = s.pitch || 0; c.set('spine', 0.06 - pt * 0.35 + cr * 0.15, -0.18, 0); c.set('chest', 0.05 - pt * 0.45 + cr * 0.1, -0.32, 0); c.set('neck', 0, 0.2, 0); c.set('head', 0.08 - pt * 0.15 - cr * 0.2, 0.28, -0.12); }
     if (s.torch && !aim) { c.set('armL', -0.75, 0, 0.1); c.set('foreL', -0.75); c.set('handL', 0); }
     if (s.cling) { c.set('armL', -2.6, 0, 0.9); c.set('armR', -1.7, 0, -1.1); c.set('foreL', -0.8); c.set('foreR', -1.1); c.set('thighL', -1.4, 0, 0.9); c.set('thighR', -0.8, 0, -0.9); c.set('shinL', 1.7); c.set('shinR', 1.4); c.set('neck', -0.6); c.set('head', -0.7, Math.sin(c.t) * 0.5, 0); }
@@ -186,8 +196,8 @@ export class Character {
     const tw2 = Math.sin(c.t * 2.3); for (const [q, z] of [['L', -1], ['R', 1]]) { const g = c['grip' + q], base = und ? K.curl * (1 - open * 0.6) : 0.32, a = lerp(base * (0.75 + 0.1 * tw2), 1.35, g), b = lerp(base * 1.35, 1.5, g); for (let i = 2; i < 6; i++) { const sp2 = (i - 3.4) * (0.05 + open * 0.13) * (1 - g); c.set(`f${i}a${q}`, sp2 + (und ? 0 : 0), 0, z * (a + i * 0.045 * (1 - g))); c.set(`f${i}b${q}`, 0, 0, z * b); } c.set(`f1a${q}`, lerp(0.1, 0.35, g), 0, z * lerp(0.15, 0.55, g)); c.set(`f1b${q}`, 0, 0, z * lerp(0.2, 0.75, g)); }
     c.kick = damp(c.kick || 0, 0, 11, dt); c.flinch = damp(c.flinch, c.kick, 34, dt); if (c.flinch > 0.01) { const k = c.flinch; c.add('chest', -0.32 * k, c.fx * 0.4 * k, 0); c.add('head', -0.4 * k, -c.fx * 0.3 * k, c.fx * 0.3 * k); c.add('spine', -0.14 * k, c.fx * 0.2 * k, 0); }
     // A change of action carries the old pose and its momentum into the new one, then lets go of it. Nothing is smoothed in between, so no movement is dulled.
-    const cu = c.cur, key = `${c.act ? c.act.id : 0}|${s.roll > 0 ? 1 : 0}|${s.stag ? 1 : 0}|${s.dead ? 1 : 0}|${s.air ? 1 : 0}|${s.ram ? 1 : 0}|${s.down ? 1 : 0}|${s.torch ? 1 : 0}|${aim}|${s.cling ? 1 : 0}|${s.alert ? 1 : 0}|${back}|${c.gripL}`;
-    if (key !== c.key) { const first = c.key === ''; c.key = key; c.ease = s.dead ? 9 : s.roll > 0 ? 26 : c.act ? 21 : 14; for (let i = 0; i < NF; i++) { const v = (cu[i] - c.last[i]) / Math.max(dt, 0.008); c.ox[i] = first ? 0 : cu[i] - c.tgt[i]; c.ov[i] = first ? 0 : clamp(v * 0.7, -14, 14); } }
+    const cu = c.cur, key = `${c.act ? c.act.id : 0}|${s.roll > 0 ? 1 : s.hop > 0 ? 2 : 0}|${s.stag ? 1 : 0}|${s.dead ? 1 : 0}|${s.air ? 1 : 0}|${s.ram ? 1 : 0}|${s.down ? 1 : 0}|${s.torch ? 1 : 0}|${aim}|${s.cling ? 1 : 0}|${s.alert ? 1 : 0}|${back}|${c.gripL}`;
+    if (key !== c.key) { const first = c.key === ''; c.key = key; c.ease = s.dead ? 9 : s.roll > 0 || s.hop > 0 ? 26 : c.act ? 21 : 14; for (let i = 0; i < NF; i++) { const v = (cu[i] - c.last[i]) / Math.max(dt, 0.008); c.ox[i] = first ? 0 : cu[i] - c.tgt[i]; c.ov[i] = first ? 0 : clamp(v * 0.7, -14, 14); } }
     { const w = c.ease || 14, e = Math.exp(-w * dt), X = c.ox, Y = c.ov; for (let i = 0; i < NF; i++) { const j = Y[i] + w * X[i]; X[i] = (X[i] + j * dt) * e; Y[i] = (Y[i] - w * j * dt) * e; c.last[i] = cu[i]; cu[i] = c.tgt[i] + X[i]; } }
     // planted feet: the hips ride on whichever leg reaches lower, toes included. A run leaves the ground between steps.
     const span = (a, sh, ft, z) => { const b = a + sh; ft += b; return (p.ul * Math.cos(a) + p.ll * Math.cos(b)) * Math.cos(z) + p.ankle * Math.cos(ft) + Math.max(0, Math.sin(ft)) * 0.15 + Math.max(0, -Math.sin(ft)) * 0.05; }, reach = (q) => span(cu[BI['thigh' + q] * 3], cu[BI['shin' + q] * 3], cu[BI['foot' + q] * 3], cu[BI['thigh' + q] * 3 + 2]);
@@ -197,24 +207,30 @@ export class Character {
     c.secondary(dt, s); for (let i = 0; i < NB; i++) c.bones[i].rotation.set(cu[i * 3], cu[i * 3 + 1], cu[i * 3 + 2]);
     // hands that were on a gun leave it smoothly
     if (c.ikd) { c.hb = 0.16; c.ikd = 0; } if (c.hb > 0) { const w = smooth(0, 0.16, c.hb); for (const n of ARMS) if (c.hold?.[n]) c.b[n].quaternion.slerp(c.hold[n], w); c.hb -= dt; }
-    if (c.live && free) c.plant(dt, s, duty, go, sy, cy); else for (const q of c.feet) q.on = q.ox = q.oz = 0;
-    if (s.dead) { c.dt = (c.dt || 0) + dt; const T = Math.max(0, c.dt - 0.2) / (0.6 * Math.sqrt(c.scale)); c.fall = T < 1 ? T * T * (0.35 + 0.65 * T) : 1 - 0.045 * Math.sin(Math.min(1, (T - 1) * 3.2) * Math.PI); } else { c.dt = 0; c.fall = damp(c.fall, 0, 8, dt); } c.body.rotation.x = -c.fall * 1.5 * c.fallDir + (s.rollA || 0) + (s.air ? 0.5 : 0) + (s.cling ? -0.2 : 0); c.body.position.y = c.fall * 0.13; if (s.rollA) { const a = s.rollA, h = 0.4; c.body.position.y += h - h * Math.cos(a); c.body.position.z = -h * Math.sin(a); c.body.rotation.z = 0.32 * Math.sin(a / 2); } else { c.body.position.z = damp(c.body.position.z, 0, 12, dt); c.body.rotation.z = damp(c.body.rotation.z, 0, 14, dt); }
+    if (c.live && free) c.plant(dt, s, duty, go, sy, cy); else { c.sink = 0; for (const q of c.feet) q.on = q.ox = q.oz = q.g = 0; }
+    if (s.dead) { c.dt = (c.dt || 0) + dt; const T = Math.max(0, c.dt - 0.2) / (0.6 * Math.sqrt(c.scale)); c.fall = T < 1 ? T * T * (0.35 + 0.65 * T) : 1 - 0.045 * Math.sin(Math.min(1, (T - 1) * 3.2) * Math.PI); } else { c.dt = 0; c.fall = damp(c.fall, 0, 8, dt); } c.body.rotation.x = -c.fall * 1.5 * c.fallDir + (s.rollA || 0) + (s.air ? 0.5 : 0) + (s.cling ? -0.2 : 0); c.body.position.y = c.fall * 0.13 + (s.hop > 0 ? 0.1 * Math.sin(clamp(s.hop / 0.62) * Math.PI) : 0); if (s.rollA) { const a = s.rollA, h = 0.4; c.body.position.y += h - h * Math.cos(a); c.body.position.z = -h * Math.sin(a); c.body.rotation.z = 0.32 * Math.sin(a / 2); } else { c.body.position.z = damp(c.body.position.z, 0, 12, dt); c.body.rotation.z = damp(c.body.rotation.z, 0, 14, dt); }
   }
   // A foot that is down stays exactly where it landed: the leg bends to reach it while the body moves over it.
   plant(dt, s, duty, go, sy, cy) {
-    const c = this, p = c.K.p, k = c.scale, P = c.root.position, H = c.bones[0]; _m.makeRotationFromEuler(H.rotation); _m.setPosition(H.position); const inv = _m2.copy(_m).invert();
+    const c = this, p = c.K.p, k = c.scale, P = c.root.position, H = c.bones[0]; 
+    // the ground under each boot, measured from the ground under the body. The hips sink until the lower boot can reach.
+    const G = c.ground; let least = 0;
+    for (const F of c.feet) { let g = 0; if (G) { if (!F.on || F.gy === undefined) { const y = F.nx === undefined ? P.y : G(F.nx, F.nz, P.y); F.gy = Math.abs(y - P.y) > 0.46 * k ? P.y : y; } g = clamp((F.gy - P.y) / k, -0.42, 0.42); } else F.gy = undefined; F.g = damp(F.g || 0, g, 22, dt); if (F.on || go < 0.25) least = Math.min(least, F.g); }
+    c.sink = damp(c.sink || 0, least, 14, dt); H.position.y += c.sink;
+    _m.makeRotationFromEuler(H.rotation); _m.setPosition(H.position); const inv = _m2.copy(_m).invert();
     for (let i = 0; i < 2; i++) {
       const q = i ? 'R' : 'L', F = c.feet[i], T = c.b['thigh' + q], S = c.b['shin' + q], B = c.b['foot' + q], off = T.position, t = c.ph + i * 0.5, u = t - Math.floor(t), th = T.rotation.x, sh = S.rotation.x, z = T.rotation.z;
       const wy = p.ul + p.ll * Math.cos(sh), wz = -p.ll * Math.sin(sh), ay = -Math.cos(z) * wy; _a.set(off.x + Math.sin(z) * wy, off.y + ay * Math.cos(th) - wz * Math.sin(th), off.z + ay * Math.sin(th) + wz * Math.cos(th)).applyMatrix4(_m);
-      const ft = H.rotation.x + th + sh + B.rotation.x, low = p.ankle * Math.cos(ft) + Math.max(0, Math.sin(ft)) * 0.15 + Math.max(0, -Math.sin(ft)) * 0.05, down = go > 0.25 ? u > 0.01 && u < duty - 0.02 : _a.y < low + 0.05;
+      const ft = H.rotation.x + th + sh + B.rotation.x, flat = p.ankle * Math.cos(ft) + Math.max(0, Math.sin(ft)) * 0.15 + Math.max(0, -Math.sin(ft)) * 0.05, low = flat + F.g, down = go > 0.25 ? u > 0.01 && u < duty - 0.02 : _a.y - c.sink < flat + 0.05;
       const x = P.x + (_a.x * cy + _a.z * sy) * k, zz = P.z + (_a.z * cy - _a.x * sy) * k;
       if (down && F.on && Math.hypot(F.x - x, F.z - zz) > (go > 0.25 ? 0.34 : 0.2) * k) { F.on = 0; F.wait = 0.16; }
       F.wait = Math.max(0, (F.wait || 0) - dt);
       if (down && !F.on && !F.wait && Math.hypot(F.ox, F.oz) < 0.16 * k) { F.on = 1; F.x = x + F.ox; F.z = zz + F.oz; }
       if (!down) F.on = 0;
+      F.nx = x + F.ox; F.nz = zz + F.oz;
       if (F.on) { F.ox = F.x - x; F.oz = F.z - zz; } else { const e = Math.exp(-(go > 0.25 ? 13 : 16) * dt); F.ox *= e; F.oz *= e; }
       const dx = (F.ox * cy - F.oz * sy) / k, dz = (F.oz * cy + F.ox * sy) / k, slide = Math.hypot(dx, dz); _a.x += dx; _a.z += dz; F.y = damp(F.y || 0, F.on ? 1 : 0, 26, dt);
-      _a.y = Math.max(low, lerp(_a.y + (F.on ? 0 : slide * 0.45), low, F.y)); _a.applyMatrix4(inv).sub(off);
+      _a.y = Math.max(low, lerp(_a.y + (F.on ? 0 : slide * 0.45), low, F.y)); if (!F.on) _a.y += Math.max(0, F.g) * (1 - F.y); _a.applyMatrix4(inv).sub(off);
       const L = clamp(_a.length(), Math.abs(p.ul - p.ll) + 0.12, p.ul + p.ll - 0.002), ns = Math.acos(clamp((L * L - p.ul * p.ul - p.ll * p.ll) / (2 * p.ul * p.ll), -1, 1)), my = p.ul + p.ll * Math.cos(ns), mz = -p.ll * Math.sin(ns), nz = Math.asin(clamp(_a.x / my, -0.8, 0.8)), nx = Math.atan2(_a.z, -_a.y), cur = Math.atan2(mz, Math.cos(nz) * my), nt0 = -(nx - cur), sure = smooth(0.12, 0.34, -_a.y), nt = th + Math.atan2(Math.sin(nt0 - th), Math.cos(nt0 - th)) * sure;
       const kn = lerp(sh, ns, sure), lat = lerp(z, nz, sure); T.rotation.set(nt, 0, lat); S.rotation.x = kn; B.rotation.x += th + sh - nt - kn; B.rotation.z -= lat - z;
     }

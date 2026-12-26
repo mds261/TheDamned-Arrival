@@ -21,6 +21,8 @@ export class Body {
   sync() {
     this.c.root.position.copy(this.p);
     this.c.root.rotation.y = this.yaw;
+    const q = this.G.P?.p;
+    this.c.ground = q && dist2(q, this.p) < 14 ? this.G.ground : null;
   }
   go(dir, speed, dt, face = true, turn = 7) {
     speed *= this.buff || 1;
