@@ -250,3 +250,18 @@ test('the analog stick moves relative to the camera, and keys take over from it'
   G.wish(v);
   assert.ok(v.z < -0.99);
 });
+
+test('an attack pressed during a dodge lands as soon as the dodge ends', () => {
+  const G = session();
+  G.P.roll = 0.5;
+  G.swing('light');
+  const done = [];
+  G.swing = (k) => done.push(k);
+  G.retry(0.05);
+  assert.deepEqual(done, []);
+  G.P.roll = 0;
+  G.retry(0.05);
+  assert.deepEqual(done, ['light']);
+  G.retry(0.05);
+  assert.equal(done.length, 1);
+});

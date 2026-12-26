@@ -171,6 +171,7 @@ export class Game {
     const s = this.g.scene;
     world.roofs.forEach((r, i) => i < 4 && gfx.rainU.uZ.value[i].set(...r));
     const c = new Character('hero');
+    c.live = true;
     s.add(c.root);
     this.P = {
       c,
@@ -526,6 +527,17 @@ export class Game {
     }
   }
   /* ---------- player ---------- */
+  // a press made a moment too early still counts
+  later(what, arg) {
+    this.want = { what, arg, t: 0.32 };
+  }
+  retry(dt) {
+    const q = this.want;
+    if (!q || (q.t -= dt) <= 0) return (this.want = null);
+    if (this.busy() || (q.what === 'swing' && this.P.aim > 0.5) || (q.what === 'parry' && this.P.parT > -0.25)) return;
+    this.want = null;
+    this[q.what](q.arg);
+  }
   busy() {
     const P = this.P;
     return P.roll > 0 || P.tw || P.ex || P.dead || P.useT > 0 || P.thT > 0;
@@ -556,6 +568,7 @@ export class Game {
   }
   swing(k) {
     const P = this.P;
+    if (P.roll > 0 || P.ex) return this.later('swing', k);
     if (this.busy() || P.aim > 0.5) return;
     const A = P.c.act;
     if (A && P.sw) {
@@ -639,6 +652,7 @@ export class Game {
   }
   dodge() {
     const P = this.P;
+    if (P.roll > 0 || P.ex) return this.later('dodge');
     if (this.busy()) return;
     const f = this.wish(_a) ? Math.atan2(_a.x, _a.z) : this.yaw;
     const fx = Math.sin(f),
@@ -681,6 +695,7 @@ export class Game {
   }
   parry() {
     const P = this.P;
+    if (P.roll > 0) return this.later('parry');
     if (this.busy() || P.aim > 0.5 || P.parT > -0.25) return;
     P.parT = 0.3;
     P.reT = 0;
@@ -801,7 +816,7 @@ export class Game {
     this.g.cam.getWorldPosition(o);
     this.g.cam.getWorldDirection(d);
   }
-  holdGun(B, pitch, low = 0) {
+  holdGun(B, pitch, low = 0, w = 1) {
     const c = B.c,
       g = B.gun;
     if (!g) return;
@@ -819,8 +834,8 @@ export class Game {
     const pole = V(r.x * 0.5, -1, r.z * 0.5),
       R = V(0, -0.05, -0.03).applyMatrix4(g.matrixWorld),
       L = V(0, -0.04, g.userData.fore).applyMatrix4(g.matrixWorld);
-    c.ik('R', R, pole);
-    c.ik('L', L, V(-r.x * 0.4, -1, -r.z * 0.4));
+    c.ik('R', R, pole, w);
+    c.ik('L', L, V(-r.x * 0.4, -1, -r.z * 0.4), w);
   }
   bladeTrails(dt) {
     const P = this.P,
@@ -1013,8 +1028,8 @@ export class Game {
     if (P.dead) {
       P.fallT += dt;
       P.v.multiplyScalar(Math.exp(-6 * dt));
-      c.update(dt, { dead: 1 });
       this.place();
+      c.update(dt, { dead: 1 });
       this.show(false);
       if (P.fallT > 2.6 && this.mode === 'play') {
         this.mode = 'dead';
@@ -1027,6 +1042,7 @@ export class Game {
       }
       return;
     }
+    this.retry(dt);
     const w = this.wish(_d),
       aim = (this.rd || this.shotBuffer > 0) && !P.sw && !this.busy();
     P.aim = damp(P.aim, aim ? 1 : 0, 13, dt);
@@ -1086,8 +1102,8 @@ export class Game {
       if (T.climb) {
         s.speed = 1.5;
       }
-      c.update(dt, s);
       this.place();
+      c.update(dt, s);
       this.show(false);
       if (t >= 1) {
         P.tw = null;
@@ -1125,18 +1141,18 @@ export class Game {
         X.e.locked = false;
         P.ex = null;
       }
-      c.update(dt, {});
       this.place();
+      c.update(dt, {});
       this.show(false);
       return;
     }
     if (P.roll > 0) {
       P.roll += dt / 0.56;
       const r = P.roll;
-      const q = 7.4 * (1 - r * 0.55);
+      const q = 5.2 + 3 * Math.sin(Math.min(1, r * 1.25 + 0.18) * PI);
       P.v.set(Math.sin(P.rollY) * q, 0, Math.cos(P.rollY) * q);
       s.roll = r;
-      s.rollA = smooth(0, 1, r) * PI * 2;
+      s.rollA = (r + 0.055 * Math.sin(r * PI * 2 - PI)) * PI * 2;
       if (r >= 1) {
         P.roll = 0;
         P.pd = 0;
@@ -1144,8 +1160,8 @@ export class Game {
         s.rollA = 0;
       }
       this.move(dt);
-      c.update(dt, s);
       this.place();
+      c.update(dt, s);
       this.show(false);
       return;
     }
@@ -1180,15 +1196,25 @@ export class Game {
           P.next = null;
           P.sw = null;
           this.swing(n);
+        } else if (w && !P.next && A.t > h + (P.sw.k === 'heavy' ? 0.26 : 0.19)) {
+          // the blow has landed: walking or running takes over from the follow-through
+          P.sw = null;
+          c.act = null;
         }
       }
     }
     if (!P.sw) {
-      const k = w ? 11 : 13;
+      const now = Math.hypot(P.v.x, P.v.z),
+        k = w ? (now > sp + 0.3 ? 6 : 10) : now > 4.4 ? 7.5 : 12;
       P.v.x = damp(P.v.x, w ? _d.x * sp : 0, k, dt);
       P.v.z = damp(P.v.z, w ? _d.z * sp : 0, k, dt);
       if (P.aim > 0.3 || P.thT > 0) P.yaw = dampAng(P.yaw, this.yaw, 18, dt);
-      else if (w) P.yaw = dampAng(P.yaw, Math.atan2(_d.x, _d.z), 11, dt);
+      else if (w) {
+        // the turn eases in and out instead of snapping round
+        const e = angDiff(P.yaw, Math.atan2(_d.x, _d.z));
+        P.yv = damp(P.yv || 0, clamp(e * 13, -13, 13), 20, dt);
+        P.yaw += Math.abs(P.yv * dt) > Math.abs(e) ? e : P.yv * dt;
+      } else P.yaw += (P.yv = damp(P.yv || 0, 0, 14, dt)) * dt;
     }
     this.move(dt);
     P.spread = damp(P.spread, 0.05 + Math.min(1, P.sp / 4) * 0.5 + (P.crouch > 0.5 ? -0.04 : 0), 7, dt);
@@ -1202,6 +1228,7 @@ export class Game {
     s.pitch = this.pitch;
     s.look = angDiff(P.yaw, this.yaw) * 0.5;
     if (this.kneel) s.down = 1;
+    this.place();
     c.update(dt, s);
     if (c.step) {
       this.a.play('step', P.p);
@@ -1217,7 +1244,7 @@ export class Game {
         });
     }
     this.place();
-    this.show(P.aim > 0.3);
+    this.show(P.aim > 0.05);
   }
   move(dt) {
     const P = this.P,
@@ -1301,7 +1328,9 @@ export class Game {
             P.kick = v;
           }
         },
-        this.pitch + (P.reT > 0 ? -0.25 : 0)
+        lerp(this.pitch - 0.7, this.pitch, smooth(0.05, 0.7, P.aim)) - (P.reDip = damp(P.reDip || 0, P.reT > 0 ? 0.25 : 0, 12, this.simDt || 0.016)),
+        (1 - smooth(0.05, 0.7, P.aim)) * 0.8,
+        smooth(0.03, 0.4, P.aim)
       );
   }
   launch() {
@@ -2852,6 +2881,16 @@ export class Game {
       f = V(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)),
       r = V(-Math.cos(y), 0, Math.sin(y));
     const T = _a.copy(P.p);
+    // the camera has a little weight: it trails a burst of speed and catches up
+    const G2 = (this.trail ||= V());
+    if (dt > 0) {
+      const e = 1 - Math.exp(-7 * dt),
+        loose = (1 - a) * 0.052;
+      G2.x += (clamp(P.v.x, -9, 9) * loose - G2.x) * e;
+      G2.z += (clamp(P.v.z, -9, 9) * loose - G2.z) * e;
+    }
+    T.x -= G2.x;
+    T.z -= G2.z;
     this.cy = this.cy === undefined || Math.abs(this.cy - P.p.y) > 4 ? P.p.y : damp(this.cy, P.p.y, 14, dt);
     T.y = this.cy + lerp(1.56, 1.02, P.crouch) + (P.dead ? -0.7 : 0) + a * 0.04;
     const bo = this.boss && !this.boss.dead ? 1 : 0;

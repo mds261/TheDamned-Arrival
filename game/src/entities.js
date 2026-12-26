@@ -10,6 +10,7 @@ class Body {
     this.G = G;
     this.p = V(x, 0, z);
     this.c = new Character(kind, scale, variant);
+    this.c.live = true;
     G.g.scene.add(this.c.root);
     this.v = V();
     this.yaw = rand(6.28);
@@ -27,7 +28,15 @@ class Body {
     this.v.x += (dir.x * speed - this.v.x) * k;
     this.v.z += (dir.z * speed - this.v.z) * k;
     if (face && speed > 0.1 && (dir.x || dir.z))
-      this.yaw = turnTo(this.yaw, Math.atan2(dir.x, dir.z), turn * dt);
+      this.turn(Math.atan2(dir.x, dir.z), turn, dt);
+  }
+  // turning gathers speed and eases off, like anything with weight
+  turn(to, rate, dt) {
+    const e = angDiff(this.yaw, to);
+    if (dt > 0.3) return (this.yaw += e);
+    this.yv = damp(this.yv || 0, clamp(e * 9, -rate, rate), 16, dt);
+    const q = this.yv * dt;
+    this.yaw += Math.abs(q) > Math.abs(e) ? e : q;
   }
   stop(dt) {
     const k = Math.exp(-10 * dt);
@@ -49,7 +58,7 @@ class Body {
     this.sp = Math.hypot(this.p.x - ox, this.p.z - oz) / Math.max(dt, 0.001);
   }
   face(q, dt, turn = 6) {
-    this.yaw = turnTo(this.yaw, Math.atan2(q.x - this.p.x, q.z - this.p.z), turn * dt);
+    this.turn(Math.atan2(q.x - this.p.x, q.z - this.p.z), turn, dt);
   }
   dispose() {
     this.G.g.scene.remove(this.c.root);
@@ -274,6 +283,8 @@ export class Foe extends Body {
       if (D.heavy || D.armor) G.a.play('stagger', this.p);
       this.atk = null;
       this.c.act = null;
+      // reel back a step or two
+      if (o.dir) this.v.addScaledVector(o.dir, D.boss ? 0.8 : D.armor || D.heavy ? 1.8 : 4.6);
     } else if (!D.armor && !D.heavy && o.type !== 'burn' && !this.atk) {
       if (this.spitT > 0) this.spitT = 0;
       this.c.play('hit');
@@ -401,15 +412,15 @@ export class Foe extends Body {
               }
         }
       }
-      c.update(dt, s);
       this.sync();
+      c.update(dt, s);
       return;
     }
     if (this.locked) {
       this.stop(dt);
       s.stag = 1;
-      c.update(dt, s);
       this.sync();
+      c.update(dt, s);
       return;
     }
     if (this.st === 'stag') {
@@ -417,12 +428,14 @@ export class Foe extends Body {
       this.stop(dt);
       this.step(dt, this.r);
       s.stag = 1;
+      s.speed = this.sp;
+      s.rel = this.sp > 0.2 ? angDiff(this.yaw, Math.atan2(this.v.x, this.v.z)) : 0;
       if (this.stT <= 0) {
         this.st = this.st1 || 'hunt';
         this.cd = 0.4;
       }
-      c.update(dt, s);
       this.sync();
+      c.update(dt, s);
       return;
     }
     if (this.callT > 0) {
@@ -439,8 +452,8 @@ export class Foe extends Body {
         }
         this.cd = 6;
       }
-      c.update(dt, s);
       this.sync();
+      c.update(dt, s);
       return;
     }
     if (this.spitT > 0 && this.spit(dt, s)) return;
@@ -465,8 +478,9 @@ export class Foe extends Body {
         }
       }
       this.step(dt, this.r, this.k === 'warlord' ? 2.4 : 0.45);
-      c.update(dt, s);
+      s.speed = this.sp;
       this.sync();
+      c.update(dt, s);
       return;
     }
     const see = !this.hunting && this.st !== 'siege' ? this.see(dt) : false;
@@ -488,8 +502,8 @@ export class Foe extends Body {
           );
           this.st = 'hunt';
         }
-        c.update(dt, s);
         this.sync();
+        c.update(dt, s);
         return;
       case 'idle':
         if (this.feed) {
@@ -556,6 +570,7 @@ export class Foe extends Body {
     this.strafe = null;
     this.step(dt, this.r, this.k === 'warlord' ? 2.4 : 0.45);
     s.speed = this.sp;
+    this.sync();
     c.update(dt, s);
     if (c.step && this.dist < 24) G.a.play(D.armor || D.heavy ? 'heavy' : 'step', this.p);
     if ((this.k === 'warlord' || this.k === 'hangman') && c.step) G.shake = Math.max(G.shake, 0.12);
@@ -698,8 +713,8 @@ export class Foe extends Body {
       this.cd = this.D.cd * rand(1, 1.5);
     }
     this.step(dt, this.r);
-    this.c.update(dt, s);
     this.sync();
+    this.c.update(dt, s);
     return true;
   }
   rush(T) {
@@ -757,8 +772,8 @@ export class Foe extends Body {
       this.cd = 1.4;
     }
     s.speed = this.sp;
-    c.update(dt, s);
     this.sync();
+    c.update(dt, s);
   }
   // The Matriarch comes apart into ash and gathers herself somewhere else.
   blink(dt, s) {
@@ -792,8 +807,8 @@ export class Foe extends Body {
       G.a.play('whisper', this.p);
     }
     this.stop(dt);
-    c.update(dt, s);
     this.sync();
+    c.update(dt, s);
     if (t > D + 0.75) {
       this.blinkT = undefined;
       this.gone_ = 0;
@@ -1072,8 +1087,8 @@ export class Ally extends Body {
         G.ui.say(this.name.toUpperCase(), 'Still breathing. Keep moving.');
       }
       this.gun.visible = false;
-      c.update(dt, s);
       this.sync();
+      c.update(dt, s);
       return;
     }
     this.hp = Math.min(this.max, this.hp + dt * (G.S.night ? 1.2 : 4));
@@ -1185,9 +1200,12 @@ export class Ally extends Body {
     if (!this.on && !T && far < 9) this.face(P.p, dt, 3);
     this.step(dt, this.r);
     s.speed = this.sp;
-    c.update(dt, s);
     this.sync();
-    G.holdGun(this, T ? s.pitch : -0.55, T ? 0 : 0.5);
+    c.update(dt, s);
+    // raise and lower the gun instead of snapping it up
+    this.low = damp(this.low ?? 0.5, T ? 0 : 0.5, 10, dt);
+    this.gp = damp(this.gp ?? -0.55, T ? s.pitch : -0.55, 12, dt);
+    G.holdGun(this, this.gp, this.low < 0.01 ? 0 : this.low);
   }
 }
 
@@ -1207,7 +1225,7 @@ export class Npc extends Body {
     if (far < 4.5) this.face(this.G.P.p, dt, 2.4);
     else this.yaw = turnTo(this.yaw, this.y0, 1.5 * dt);
     const look = far < 8 ? clamp(angDiff(this.yaw, Math.atan2(this.G.P.p.x - this.p.x, this.G.P.p.z - this.p.z)), -0.8, 0.8) : 0;
-    this.c.update(dt, { speed: 0, look, down: this.kneel ? 1 : 0 });
     this.sync();
+    this.c.update(dt, { speed: 0, look, down: this.kneel ? 1 : 0 });
   }
 }
