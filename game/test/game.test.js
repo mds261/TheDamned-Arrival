@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { Foe } from '../src/entities.js';
+import { BLADES } from '../src/arsenal.js';
 import { World } from '../src/world.js';
 import { V } from '../src/util.js';
 import { RECIPES, FOES } from '../src/data.js';
@@ -52,12 +53,12 @@ test('legacy saves survive opening the other mode and keep independent snapshots
 
 test('crafting checks available slots after paying the recipe', () => {
   const g = session();
-  g.S.inv = { wood: 64, scrap: 2, powder: 2 };
+  g.S.inv = { wood: 80, scrap: 2, powder: 2 };
   assert.equal(g.used(), g.cap());
   const recipe = RECIPES.find(([k]) => k === 'shells');
   assert.equal(g.canCraft(...recipe), false);
   g.craft(...recipe);
-  assert.deepEqual(g.S.inv, { wood: 64, scrap: 2, powder: 2 });
+  assert.deepEqual(g.S.inv, { wood: 80, scrap: 2, powder: 2 });
   assert.deepEqual(g.S.stash, {});
   g.S.inv.scrap = 1;
   g.craft(...recipe);
@@ -68,7 +69,7 @@ test('crafting checks available slots after paying the recipe', () => {
 test('safehouse overflow goes to the stash and stays there on leaving', () => {
   const g = session();
   g.P.p.set(0, 0, 74);
-  g.S.inv = { wood: 80 };
+  g.S.inv = { wood: 96 };
   g.S.stash = { scrap: 1, powder: 1 };
   g.craft(...RECIPES[0]);
   assert.equal(g.have('shells'), 4);
@@ -144,4 +145,34 @@ test('partial loot is saved independently of the live container', () => {
   g.save(g.P.p);
   loot.left.wood = 1;
   assert.equal(checkpoint('story').S.partialLoot[0].wood, 4);
+});
+
+test('fuel always fits, so a full satchel cannot block the generator', () => {
+  const g = session();
+  g.S.inv = { wood: 96 };
+  assert.equal(g.used(), g.cap());
+  assert.equal(g.give('fuel', 2, true), 0);
+  assert.equal(g.count('fuel'), 2);
+  assert.equal(g.give('scrap', 1, true), 1);
+});
+
+test('guns and blades are only available once found', () => {
+  const g = session();
+  assert.equal(Boolean(g.owns('shotgun')), true);
+  assert.equal(Boolean(g.owns('crossbow')), false);
+  g.S.crossbow = true;
+  assert.equal(Boolean(g.owns('crossbow')), true);
+  g.S.blade = 'cleaver';
+  assert.equal(g.blade(), BLADES.axes);
+  g.S.cleaver = true;
+  assert.equal(g.blade(), BLADES.cleaver);
+});
+
+test('the throw key falls back to whatever is left', () => {
+  const g = session();
+  g.S.thr = 'purge';
+  g.S.inv = { bottle: 1 };
+  assert.equal(g.thrown(), 'bottle');
+  g.S.inv = { purge: 1, bottle: 1 };
+  assert.equal(g.thrown(), 'purge');
 });

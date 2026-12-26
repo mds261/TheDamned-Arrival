@@ -6,7 +6,16 @@ Browser survival-horror game. Cross a quarantined city, scavenge by day, and hol
 
 Story and Hold the Line have separate checkpoints in your current browser. Use Continue for the story or choose Hold the Line to resume a siege. The game also reads older single-slot saves. Saves stay on the current site and browser profile.
 
+## The story
+
+Cross the bridge, light the safehouse, and survive three nights. Two hunters are trapped in the city, each held by something worse than a thrall: the Matriarch in the metro and the Hangman in the courtyard. Between the nights, talk to Ines, collect the three seals that open the cathedral, and read the papers people left behind. The altar offers a choice at the end. There are three endings, and one of them only appears if you have read every paper.
+
 ## In the field
+
+- Choose Story, Hunter or Damned difficulty in Settings.
+- Light blows, parries, close dodges, gun kills and finishers fill the fury bar. Press Y when it is full: harder and faster blows, less damage taken, and every hit heals.
+- Spitters lob acid that pools on the ground. Brutes charge in a straight line and will go through a fence. Dodge a charge near a wall and they stun themselves.
+- Fire bottles burn a patch of ground. The crossbow is quiet and its bolts can be picked up again. Both are made in the satchel.
 
 - Open the map with M or J. Click an open street to mark it. The compass follows your waypoint until you reach it or clear it.
 - During a siege the small map faces north. Red dots show enemies at the wire. Damaged fences turn amber, then red. A cross marks a breach. The gold square is your generator.
@@ -67,10 +76,13 @@ Quality can be changed in Settings. Changing quality reloads from the last check
 | Axe attack, heavy attack | Left click, V or hold left click |
 | Dodge, parry | Space, Q |
 | Silent kill, leap kill, finisher | F |
-| Reload, switch gun | R, 1 and 2 or mouse wheel |
+| Reload, switch gun | R, 1 to 3 or mouse wheel |
+| Axes or cleaver | 4 |
+| Purge charge or fire bottle | 5 |
+| Fury | Y or middle click |
 | Search, talk, climb, revive | E |
 | Build, brace or repair | Hold B |
-| Throw a purge charge, use a dressing | G, H |
+| Throw, use a dressing | G, H |
 | Satchel, crafting and skills | Tab or I |
 | Map and field journal | M or J |
 | Hunter sense, flashlight, ally orders | X, T, Z |

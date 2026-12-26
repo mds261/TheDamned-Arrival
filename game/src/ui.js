@@ -2,7 +2,8 @@ import { logEvent } from './state.js';
 import { drawMap, drawPerimeter } from './district-map.js';
 import { write } from './checkpoints.js';
 import { clamp, angDiff, V } from './util.js';
-import { ITEMS, RECIPES, UPGRADES, SKILLS } from './data.js';
+import { ITEMS, RECIPES, UPGRADES, SKILLS, GUNS, DIFFICULTY } from './data.js';
+import { SEALS } from './story.js';
 const $ = (s) => document.querySelector(s);
 const _v = V();
 const cost = (c, has) =>
@@ -85,10 +86,21 @@ export class UI {
     $('#hint').style.display = 'none';
     $('#pause .row').hidden = false;
   }
+  film(on) {
+    $('#hud').classList.toggle('film', on);
+    if (on) this.set('#pr', '');
+  }
+  title(t) {
+    const e = $('#bossname');
+    e.innerHTML = t ? `<b>${t[0]}</b><span>${t[1]}</span>` : '';
+    e.classList.toggle('on', Boolean(t));
+  }
   vitals() {
     const { P, S, allies } = this.G;
     $('#hpr').style.width = 100 * clamp(P.hp / P.max) + '%';
     $('#str').style.width = 100 * clamp(P.st / P.stMax) + '%';
+    $('#fur').style.width = clamp(S.fury || 0, 0, 100) + '%';
+    $('#fur').classList.toggle('full', (S.fury || 0) >= 100 || P.rage > 0);
     this.txt('#hp', `${Math.max(0, Math.ceil(P.hp))} / ${P.max}`);
     this.txt('#state', P.hid ? 'Hidden' : P.crouch > 0.5 ? 'Crouched' : P.winded ? 'Winded' : '');
     this.txt('#lvl', S.lvl);
@@ -107,19 +119,23 @@ export class UI {
   weapon() {
     const G = this.G,
       P = G.P;
-    const sg = P.gun === 'shotgun';
-    const ammo = G.count(sg ? 'shells' : 'rounds');
+    const I = GUNS[P.gun];
+    const ammo = G.count(I.ammo),
+      thr = G.thrown(),
+      owned = Object.keys(GUNS).filter((k) => G.owns(k));
     this.set(
       '#gun',
-      `<div>${sg ? 'Pump shotgun' : 'Carbine'}</div>
+      `<div>${I.name}</div>
       <strong class="${P.mag[P.gun] ? '' : 'empty'}">${String(P.mag[P.gun]).padStart(2, '0')}</strong>
       <span>/ ${String(ammo).padStart(2, '0')}</span>
-      <div class="quick"><kbd>H</kbd> Dressing <b>${G.count('medkit')}</b> <kbd>G</kbd> Purge <b>${G.count('purge')}</b></div>`
+      <div class="quick"><kbd>H</kbd> Dressing <b>${G.count('medkit')}</b> <kbd>G</kbd> ${thr === 'purge' ? 'Purge' : 'Fire bottle'} <b>${G.count(thr)}</b></div>
+      <div class="belt">${owned.map((k, i) => `<i class="${k === P.gun ? 'on' : ''}">${Object.keys(GUNS).indexOf(k) + 1}</i>`).join('')}${G.S.cleaver ? `<i class="on">4 ${G.blade().name}</i>` : ''}</div>`
     );
     let action = '';
     if (P.reT > 0) action = `Reloading <progress max="1" value="${1 - P.reT / P.reloadDuration}"></progress>`;
     else if (P.useT > 0 && P.useF)
       action = `Healing <progress max="1" value="${1 - P.useT / 1.15}"></progress>`;
+    else if (P.rage > 0) action = `Fury <progress max="1" value="${P.rage / 9}"></progress>`;
     else if (P.parT > 0) action = 'Parry';
     else if (P.aim > 0.5 && !P.mag[P.gun]) action = ammo ? '<kbd>R</kbd> Reload' : 'Out of ammo';
     else if (G.senseT > 0) action = 'Hunter sense';
@@ -130,7 +146,7 @@ export class UI {
     if (G.damageAngle != null)
       danger.style.transform = `translate(-50%,-50%) rotate(${-angDiff(G.yaw, G.damageAngle)}rad)`;
     $('#x').classList.toggle('on', P.aim > 0.5);
-    const sp = (sg ? 9 : 3) + P.spread * 42;
+    const sp = I.x + P.spread * 42;
     this.xs[0].style.top = -8 - sp + 'px';
     this.xs[1].style.top = sp + 'px';
     this.xs[2].style.left = -8 - sp + 'px';
@@ -169,7 +185,7 @@ export class UI {
     if (S.waypoint) marker(S.waypoint.x, 2, S.waypoint.z, 'goal pin', 'Waypoint');
     for (const e of foes) {
       if (e.dead || !e.vis || e.locked || e.dist > 42 || e === boss) continue;
-      const warning = e.callT > 0 || (e.atk && !e.atk.h && !e.atk.T.structure && e.atk.T === P);
+      const warning = e.callT > 0 || (e.atk && !e.atk.h && !e.atk.T.structure && e.atk.T === P) || (e.chg && e.chg.t < 0.9) || e.spitT > 0;
       const tracking = e.aw > 0.05 && e.st !== 'siege' && !e.hunting;
       if (!warning && !tracking && e.st !== 'stag' && !(e.fl > 0 || e.healthT > 0 || senseT > 0)) continue;
       const head = e.c.world('head', _v);
@@ -178,7 +194,9 @@ export class UI {
         e.callT > 0
           ? 'Interrupt'
           : warning
-            ? 'Parry [Q]'
+            ? e.chg || e.spitT > 0
+              ? 'Dodge [Space]'
+              : 'Parry [Q]'
             : e.st === 'stag'
               ? 'Staggered'
               : tracking
@@ -211,10 +229,12 @@ export class UI {
     if (!this.cs || (this.cs.t -= dt) <= 0) {
       const n = (this.cs = this.subs.shift() || null);
       if (n) {
-        G.a.play('radio');
-        logEvent(S.world, 'radio', n.who, n.text);
+        const close = n.who !== 'INES' || (S.home && G.atHome());
+        G.a.play(!n.who ? 'page' : close ? 'voice' : 'radio');
+        if (n.who) logEvent(S.world, 'radio', n.who, n.text);
       }
-      $('#sub').innerHTML = n ? `<b>${n.who}</b>${n.text}` : '';
+      $('#sub').innerHTML = n ? (n.who ? `<b>${n.who}</b>` : '') + n.text : '';
+      $('#sub').classList.toggle('narr', Boolean(n && !n.who));
     }
     if (this.ht > 0 && (this.ht -= dt) <= 0) $('#hint').style.display = 'none';
     this.vitals();
@@ -248,11 +268,11 @@ export class UI {
         .join('')
     );
     const b = G.boss;
-    $('#boss').style.display = b && !b.dead ? 'block' : 'none';
+    $('#boss').style.display = b && !b.dead && !G.movie ? 'block' : 'none';
     if (b) {
-      const incoming = b.air || (b.atk && !b.atk.h);
-      const title = incoming ? 'Dodge [Space]' : b.st === 'stag' ? 'Staggered' : 'The Warlord';
-      this.set('#boss', `<span>${title}</span><i><b style="width:${clamp(b.hp / b.D.hp) * 100}%"></b></i>`);
+      const incoming = b.air || b.chg || b.spitT > 0 || (b.atk && !b.atk.h);
+      const title = incoming ? 'Dodge [Space]' : b.st === 'stag' ? 'Staggered: finish with F' : b.D.name;
+      this.set('#boss', `<span>${title}</span><i><b style="width:${clamp(b.hp / b.maxHp) * 100}%"></b></i>`);
     }
   }
   txt(id, t) {
@@ -271,7 +291,7 @@ export class UI {
     storage.replaceChildren();
     const transfer = (k, amount, deposit) => {
       if (deposit) {
-        if (k === (G.P.gun === 'shotgun' ? 'shells' : 'rounds')) G.P.reT = 0;
+        if (k === GUNS[G.P.gun].ammo) G.P.reT = 0;
         if (k === 'medkit' && G.P.useT && G.P.useF) {
           G.P.useT = 0;
           G.P.useF = null;
@@ -391,7 +411,20 @@ export class UI {
     $('#journalBody').innerHTML =
       `<div class="quest"><b>${G.obj.t || 'Survive the night'}</b><p>${G.obj.d || ''}</p>
       <small>Threat ${Math.round(w.threat * 100)}% · ${active.length} active nests</small>
-      <small>${S.kills} kills · ${S.silent} silent · ${S.nights} nights survived</small></div>`;
+      <small>${S.kills} kills · ${S.silent} silent · ${S.nights} nights survived</small>
+      <small>Seals ${S.seals.map((i) => SEALS[i].text.match(/([A-Z]{2,})\.$/)?.[1]).join(' ') || 'none'} · Papers ${S.notes.length}/${G.W.notes.length}</small></div>`;
+    const docs = $('#papers');
+    docs.replaceChildren();
+    for (const i of S.notes) {
+      const n = G.W.notes[i];
+      if (!n) continue;
+      const d = document.createElement('details'),
+        t = document.createElement('summary');
+      t.textContent = n.t;
+      d.append(t, n.b);
+      docs.append(d);
+    }
+    if (!S.notes.length) docs.textContent = 'Papers you read are kept here.';
     $('#events').replaceChildren();
     for (const event of events) {
       const row = document.createElement('div');
@@ -420,11 +453,14 @@ export class UI {
         ['Aim gun', 'Right click'],
         ['Fire while aiming', 'Left click'],
         ['Reload', 'R'],
-        ['Shotgun, carbine', '1, 2'],
+        ['Shotgun, carbine, crossbow', '1, 2, 3'],
+        ['Axes or cleaver', '4'],
+        ['Purge charge or fire bottle', '5'],
+        ['Fury, when the bar is full', 'Y / Middle click'],
         ['Finish, silent kill, leap', 'F'],
         ['Use, loot, revive', 'E'],
         ['Build or repair', 'Hold B'],
-        ['Throw purge charge', 'G'],
+        ['Throw', 'G'],
         ['Use dressing', 'H'],
         ['Hunter sense', 'X'],
         ['Flashlight', 'T'],
@@ -440,7 +476,7 @@ export class UI {
   }
   settings() {
     const s = this.G.opt;
-    return `<label class="set">Quality<select id="oQ">${['low', 'medium', 'high'].map((q) => `<option ${s.q === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label><label class="set">Mouse sensitivity<input id="oS" type="range" min=".3" max="2.5" step=".05" value="${s.sens}"></label><label class="set">Volume<input id="oV" type="range" min="0" max="1" step=".02" value="${s.vol}"></label><label class="set">Brightness<input id="oB" type="range" min=".7" max="1.8" step=".02" value="${s.br}"></label><label class="set">Invert vertical look<input id="oI" type="checkbox" ${s.inv ? 'checked' : ''}></label><label class="set">Camera shake and lightning<input id="oMotion" type="checkbox" ${s.motion ? 'checked' : ''}></label>${window.__game ? '<p>Changing quality reloads the game. Continue from your latest checkpoint.</p>' : ''}`;
+    return `<label class="set">Quality<select id="oQ">${['low', 'medium', 'high'].map((q) => `<option ${s.q === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label><label class="set">Difficulty<select id="oD">${Object.entries(DIFFICULTY).map(([k, d]) => `<option value="${k}" ${(s.diff || 'hunter') === k ? 'selected' : ''}>${d[0]}</option>`).join('')}</select></label><label class="set">Mouse sensitivity<input id="oS" type="range" min=".3" max="2.5" step=".05" value="${s.sens}"></label><label class="set">Volume<input id="oV" type="range" min="0" max="1" step=".02" value="${s.vol}"></label><label class="set">Brightness<input id="oB" type="range" min=".7" max="1.8" step=".02" value="${s.br}"></label><label class="set">Invert vertical look<input id="oI" type="checkbox" ${s.inv ? 'checked' : ''}></label><label class="set">Camera shake and lightning<input id="oMotion" type="checkbox" ${s.motion ? 'checked' : ''}></label>${window.__game ? '<p>Changing quality reloads the game. Continue from your latest checkpoint.</p>' : ''}`;
   }
   bindSettings() {
     const G = this.G,
@@ -452,6 +488,11 @@ export class UI {
       s.q = e.target.value;
       sv();
       if (window.__game) location.reload();
+    };
+    $('#oD').onchange = (e) => {
+      s.diff = e.target.value;
+      if (G.S) G.foeHp = DIFFICULTY[s.diff][2];
+      sv();
     };
     $('#oS').oninput = (e) => {
       s.sens = +e.target.value;

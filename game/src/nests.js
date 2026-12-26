@@ -151,6 +151,7 @@ export class NestField {
     G.g.blood(p, null, 35);
     G.g.puff(p, 35, { c: [.35, .015, .03], a: .8, sp: 5, s: .12, life: 1, g: 4 });
     G.drop(V(n.x, 0, n.z), 'purge', 1);
+    G.S.nk = (G.S.nk || 0) + 1;
     G.xp(90, 'brood nest destroyed');
     G.ui.news('Brood nest destroyed');
   }

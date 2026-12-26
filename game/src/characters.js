@@ -4,7 +4,7 @@ import { V, clamp, lerp, damp, smooth } from './util.js';
 import { actor, tex } from './actor-assets.js';
 import { TRACKS } from './tracks.js';
 export { TRACKS };
-export { makeAxe, makeGun } from './arms.js';
+export { makeAxe, makeGun, makeCleaver } from './arms.js';
 
 /* ---------- rig (must match tools/actors/lib.mjs) ---------- */
 const S2 = (f) => ['L', 'R'].flatMap(f);
@@ -134,6 +134,7 @@ export class Character {
     if (s.torch && !aim) { c.set('armL', -0.75, 0, 0.1); c.set('foreL', -0.75); c.set('handL', 0); }
     if (s.cling) { c.set('armL', -2.6, 0, 0.9); c.set('armR', -1.7, 0, -1.1); c.set('foreL', -0.8); c.set('foreR', -1.1); c.set('thighL', -1.4, 0, 0.9); c.set('thighR', -0.8, 0, -0.9); c.set('shinL', 1.7); c.set('shinR', 1.4); c.set('neck', -0.6); c.set('head', -0.7, Math.sin(c.t) * 0.5, 0); }
     if (s.air) { c.set('armL', -1.5, 0, 0.7); c.set('armR', -1.9, 0, -0.7); c.set('thighL', -1.2, 0, 0.2); c.set('thighR', -0.3, 0, -0.2); c.set('shinL', 1.5); c.set('shinR', 1); c.set('jaw', 0.7); }
+    if (s.ram) { c.set('spine', 0.45); c.set('chest', 0.5, 0.35, 0); c.set('head', -0.75, -0.2, 0); c.set('armR', -0.9, 0, 0.3); c.set('foreR', -1.9); c.set('armL', 0.5, 0, 0.4); c.set('foreL', -0.9); }
     if (s.down) { c.set('thighL', -1.5, 0, 0.2); c.set('shinL', 1.6); c.set('thighR', -0.1, 0, -0.2); c.set('shinR', 1.7); c.set('footR', 0.7); c.set('spine', 0.5); c.set('chest', 0.4); c.set('head', 0.5); c.set('armL', -0.7, 0, 0.1); c.set('armR', -0.2, 0, -0.2); }
     if (s.roll > 0) { c.set('spine', 0.8); c.set('chest', 0.7); c.set('head', 0.7); for (const [q, z] of [['L', 1], ['R', -1]]) { c.set('thigh' + q, -2, 0, z * 0.1); c.set('shin' + q, 2.1); c.set('arm' + q, -1.2); c.set('fore' + q, -1.6); } }
     if (s.stag) { const w = Math.sin(c.t * 6) * 0.1; c.set('spine', 0.45, w, w); c.set('chest', 0.35, w, 0); c.set('head', 0.5, 0, w * 2); c.set('armL', 0.15, 0, 0.25); c.set('armR', 0.15, 0, -0.25); }

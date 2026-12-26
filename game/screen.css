@@ -1117,6 +1117,105 @@ select {
 #news.on {
   opacity: 1;
 }
+/* Scenes inside the game: bars top and bottom, everything but speech hidden */
+#hud:before,
+#hud:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: #000;
+  transition: height 0.5s ease;
+}
+#hud:before {
+  top: 0;
+}
+#hud:after {
+  bottom: 0;
+}
+#hud.film:before,
+#hud.film:after {
+  height: 10.5vh;
+}
+#hud.film > *:not(#sub):not(#bossname) {
+  visibility: hidden;
+}
+#hud.film #sub {
+  bottom: 13.5vh;
+  z-index: 2;
+}
+#sub.narr {
+  font-style: italic;
+  color: #e9e2cf;
+}
+#bossname {
+  left: var(--edge);
+  bottom: 15vh;
+  opacity: 0;
+  transform: translateX(-1.2em);
+  transition:
+    opacity 0.6s,
+    transform 0.9s ease-out;
+}
+#bossname.on {
+  opacity: 1;
+  transform: none;
+}
+#bossname b {
+  display: block;
+  font:
+    400 clamp(44px, 6.6vw, 122px)/1 Anton,
+    sans-serif;
+  text-transform: uppercase;
+  color: #efe9dc;
+  mask-image: var(--grit);
+}
+#bossname span {
+  display: block;
+  margin-top: 0.5em;
+  font-size: 1.35em;
+  color: #ff8b78;
+  letter-spacing: 0.03em;
+}
+.meters .fury b {
+  background: #8d2f86;
+}
+.meters #fur.full {
+  background: #ff4be0;
+  box-shadow: 0 0 9px #ff39d3;
+}
+.belt {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.35em;
+  margin-top: 0.5em;
+  font-size: 0.8em;
+}
+.belt i {
+  font-style: normal;
+  padding: 0.05em 0.45em;
+  border: 1px solid #dfe6dd40;
+  color: #aeb5b1;
+}
+.belt i.on {
+  border-color: #f0ede2b0;
+  color: #fff;
+}
+#papers {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 1em;
+  color: var(--dim);
+}
+#papers details {
+  border-bottom: 1px solid var(--line);
+  padding: 0.35em 0;
+}
+#papers summary {
+  cursor: pointer;
+  color: var(--bone);
+}
 @keyframes fadeIn {
   from {
     opacity: 0;

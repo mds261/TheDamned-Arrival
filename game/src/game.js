@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 import { V, clamp, lerp, damp, dampAng, turnTo, angDiff, rand, pick, dist2, smooth, noise2 } from './util.js';
 import { U, flat } from './gfx.js';
-import { Character, makeAxe, makeGun, TRACKS } from './characters.js';
+import { Character, makeAxe, makeGun, makeCleaver, TRACKS } from './characters.js';
 import { Foe, Ally } from './entities.js';
 import { UI, cost } from './ui.js';
-import { ITEMS, UPGRADES, LOOT, FORCED, BUILD, SPAWNS, nightWave } from './data.js';
+import { ITEMS, UPGRADES, LOOT, FORCED, BUILD, SPAWNS, GUNS, DIFFICULTY, nightWave } from './data.js';
+import { Hazards } from './hazards.js';
+import { arsenal, BLADES } from './arsenal.js';
+import { film } from './film.js';
+import { story } from './story.js';
 import { NestField } from './nests.js';
 import { ThreatDirector } from './director.js';
 import { checkpoint, storeCheckpoint, write } from './checkpoints.js';
@@ -45,11 +49,24 @@ const fresh = () => ({
   kills: 0,
   silent: 0,
   t: 0,
-  mag: { shotgun: 6, carbine: 0 },
+  mag: { shotgun: 6, carbine: 0, crossbow: 1 },
   carbine: false,
+  crossbow: false,
+  cleaver: false,
+  blade: 'axes',
+  thr: 'purge',
+  fury: 0,
+  seals: [],
+  matron: false,
+  hangman: false,
+  fallen: false,
+  nk: 0,
+  tonic: 0,
+  talk: '',
   seen: {},
   hp: 100
 });
+const S_notes = (G) => G.S.notes || [];
 const LIGHT = {
   dusk: {
     fog: 0x586870,
@@ -178,11 +195,19 @@ export class Game {
       c.b.hips.add(b);
       return { h, b };
     });
-    this.guns = { shotgun: makeGun('shotgun'), carbine: makeGun('carbine') };
+    this.guns = Object.fromEntries(Object.keys(GUNS).map((k) => [k, makeGun(k)]));
+    this.cleaver = { h: makeCleaver(), b: makeCleaver() };
+    this.cleaver.h.position.set(-0.005, -0.088, 0.0);
+    c.b.handR.add(this.cleaver.h);
+    this.cleaver.b.position.set(0.24, 0.2, -0.24);
+    this.cleaver.b.rotation.set(1.45, 0.1, 0.55, 'ZXY');
+    c.b.chest.add(this.cleaver.b);
+    this.haz = new Hazards(this);
     this.allies = [new Ally(this, 'mara', 128.5, -3), new Ally(this, 'cole', -45.6, -24)];
     this.nests = new NestField(gfx, world);
     this.director = new ThreatDirector(this);
     this.input();
+    this.stage();
     this.slotMeshes();
     this.sentT = 0;
     this.beam = new THREE.Mesh(
@@ -218,6 +243,7 @@ export class Game {
       )
         event.preventDefault();
       if (event.repeat) return;
+      if (this.movie) return this.skipFilm();
       if (this.mode === 'bag' && event.code === 'Tab') event.preventDefault();
       if (this.mode === 'play') this.keys[event.code] = 1;
       this.key(event.code);
@@ -241,6 +267,11 @@ export class Game {
     canvas.addEventListener('mousedown', (event) => {
       if (this.mode !== 'play' || this.P.dead) return;
       if (!document.pointerLockElement) this.lock();
+      if (this.movie) return this.skipFilm();
+      if (event.button === 1) {
+        event.preventDefault();
+        return this.rage();
+      }
       if (event.button === 2) this.rd = true;
       if (event.button !== 0) return;
       this.md = true;
@@ -257,8 +288,7 @@ export class Game {
     });
     addEventListener('contextmenu', (event) => event.preventDefault());
     addEventListener('wheel', (event) => {
-      if (this.mode === 'play' && this.S.carbine && Math.abs(event.deltaY) > 5)
-        this.swap(this.P.gun === 'shotgun' ? 'carbine' : 'shotgun');
+      if (this.mode === 'play' && !this.movie && Math.abs(event.deltaY) > 5) this.cycleGun(event.deltaY > 0 ? 1 : -1);
     });
     document.addEventListener('pointerlockerror', () => {
       this.drag = !document.pointerLockElement;
@@ -339,6 +369,10 @@ export class Game {
     if (k === 'KeyR') this.reload();
     if (k === 'Digit1') this.swap('shotgun');
     if (k === 'Digit2') this.swap('carbine');
+    if (k === 'Digit3') this.swap('crossbow');
+    if (k === 'Digit4') this.swapBlade();
+    if (k === 'Digit5') this.swapThrown();
+    if (k === 'KeyY') this.rage();
     if (k === 'KeyH') this.heal();
     if (k === 'KeyG') this.throwP();
     if (k === 'KeyX') this.sense();
@@ -380,11 +414,11 @@ export class Game {
   }
   /* ---------- items ---------- */
   cap() {
-    return this.S.up.bag ? 14 : 10;
+    return this.S.up.bag ? 16 : 12;
   }
   used(inv = this.S.inv) {
     let n = 0;
-    for (const k in inv) n += Math.ceil((inv[k] || 0) / ITEMS[k][1]);
+    for (const k in inv) if (k !== 'fuel') n += Math.ceil((inv[k] || 0) / ITEMS[k][1]);
     return n;
   }
   count(k) {
@@ -404,6 +438,8 @@ export class Game {
     return Object.entries(c).every(([k, n]) => this.have(k) >= n);
   }
   room(k) {
+    // fuel hangs off the belt, so a full satchel never blocks the story
+    if (k === 'fuel') return 8 - this.count(k);
     const st = ITEMS[k][1],
       h = this.count(k),
       fr = this.cap() - this.used();
@@ -446,7 +482,7 @@ export class Game {
   recalc() {
     const P = this.P;
     P.stMax = this.S.sk.lungs ? 140 : 100;
-    P.max = 100 + (this.S.lvl - 1) * 4;
+    P.max = 100 + (this.S.lvl - 1) * 4 + (this.S.tonic ? 25 : 0);
   }
   need() {
     return Math.round(90 * Math.pow(this.S.lvl, 1.28));
@@ -473,7 +509,8 @@ export class Game {
   axeDmg() {
     const S = this.S;
     return (
-      (1 + (S.up.axe1 ? 0.25 : 0) + (S.up.axe2 ? 0.25 : 0)) * (S.sk.edge ? 1.2 : 1) * (1 + (S.lvl - 1) * 0.03)
+      (1 + (S.up.axe1 ? 0.25 : 0) + (S.up.axe2 ? 0.25 : 0)) * (S.sk.edge ? 1.2 : 1) *
+      (this.P.rage > 0 ? 1.5 : 1) * (1 + (S.lvl - 1) * 0.03)
     );
   }
   gunDmg() {
@@ -485,6 +522,7 @@ export class Game {
     for (const e of this.foes) e.hear(p, r);
   }
   spendStamina(amount) {
+    if (this.P.rage > 0) amount *= 0.4;
     if (this.P.st < amount) {
       this.ui.toast('Recover stamina');
       return false;
@@ -500,15 +538,18 @@ export class Game {
       if (A.t >= A.tr.hit[0] - 0.1) P.next = k;
       return;
     }
-    if (!this.spendStamina(k === 'heavy' ? 24 : 9)) return;
+    const B = this.blade();
+    if (!this.spendStamina(B.cost[k === 'heavy' ? 1 : 0])) return;
     P.stD = 0.6;
     if (P.reT > 0) P.reT = 0;
     const n =
       k === 'heavy'
-        ? 'heavy'
-        : ['slash1', 'slash2', 'slash3'][(P.combo = P.comboT > 0 ? ((P.combo || 0) + 1) % 3 : 0)];
-    P.comboT = 1;
-    P.c.play(n, { speed: k === 'heavy' ? (this.S.up.axe2 ? 1.15 : 1) : 1.12 });
+        ? B.heavy
+        : B.light[(P.combo = P.comboT > 0 ? ((P.combo || 0) + 1) % B.light.length : 0)];
+    P.comboT = 1.3;
+    P.c.play(n, {
+      speed: (k === 'heavy' ? B.speed[1] * (this.S.up.axe2 ? 1.15 : 1) : B.speed[0]) * (P.rage > 0 ? 1.22 : 1)
+    });
     P.sw = { n, hit: false, k };
     let b = null,
       bs = 4.6;
@@ -532,22 +573,27 @@ export class Game {
   swingHit() {
     const P = this.P,
       k = P.sw.k,
-      R = k === 'heavy' ? 2.45 : 2.05;
+      B = this.blade(),
+      R = B.reach[k === 'heavy' ? 1 : 0],
+      third = P.sw.n === 'slash3';
     let n = 0;
     for (const e of this.foes) {
       if (e.dead || e.air) continue;
       const d = dist2(P.p, e.p) - e.r;
       if (d > R || Math.abs(e.p.y - P.p.y) > 1.8 || !this.W.canReach(P.p, e.p)) continue;
       const an = Math.abs(angDiff(P.yaw, Math.atan2(e.p.x - P.p.x, e.p.z - P.p.z)));
-      if (an > (P.sw.n === 'slash3' ? 1.5 : 1.1)) continue;
+      if (an > (third ? B.wide : B.arc)) continue;
       const dir = V(e.p.x - P.p.x, 0, e.p.z - P.p.z).normalize(),
-        D = (k === 'heavy' ? 62 : P.sw.n === 'slash3' ? 38 : 27) * this.axeDmg();
+        D = (k === 'heavy' ? B.dmg[1] : third ? B.dmg[2] : B.dmg[0]) * this.axeDmg();
       e.hurt(D, {
         type: k === 'heavy' ? 'heavy' : 'axe',
         dir,
-        poise: k === 'heavy' ? 58 * (this.S.up.axe2 ? 1.4 : 1) : 17,
-        big: k === 'heavy'
+        poise: (k === 'heavy' ? B.poise[1] * (this.S.up.axe2 ? 1.4 : 1) : B.poise[0]) * (P.rage > 0 ? 1.5 : 1),
+        big: k === 'heavy' || P.rage > 0 || B !== BLADES.axes
       });
+      if (this.S.up.axe3 && !e.dead) e.burn = Math.max(e.burn, 1.2);
+      this.addFury(k === 'heavy' ? 7 : 4);
+      if (P.rage > 0) P.hp = Math.min(P.max, P.hp + 5);
       n++;
     }
     for (const nest of this.nests?.list || [])
@@ -626,11 +672,13 @@ export class Game {
         P.pd = 1;
         this.slow = 0.32;
         P.st = Math.min(P.stMax, P.st + 14);
+        this.addFury(14);
         this.ui.toast('Perfect dodge');
       }
       return;
     }
     if (P.parT > 0 && e && !un && e.k !== 'warlord') {
+      this.addFury(16);
       this.a.play('clang', P.p);
       this.g.sparks(
         _c
@@ -639,15 +687,15 @@ export class Game {
           .add(V(Math.sin(P.yaw) * 0.6, 0, Math.cos(P.yaw) * 0.6)),
         24
       );
-      e.poise = 0;
-      e.hurt(4, { type: 'parry', poise: 999 });
+      if (!e.D.boss) e.poise = 0;
+      e.hurt(4, { type: 'parry', poise: e.D.boss ? 85 : 999 });
       this.slow = 0.35;
       this.shake = 0.2;
       P.parT = 0;
       this.xp(4, 'parry');
       return;
     }
-    d *= this.S.up.coat ? 0.8 : 1;
+    d *= (this.S.up.coat ? 0.8 : 1) * (DIFFICULTY[this.opt?.diff] || DIFFICULTY.hunter)[1] * (P.rage > 0 ? 0.6 : 1);
     P.hp -= d;
     P.hurtT = 1;
     this.damageAngle = e ? Math.atan2(e.p.x - P.p.x, e.p.z - P.p.z) : null;
@@ -691,9 +739,11 @@ export class Game {
   }
   throwP() {
     const P = this.P;
-    if (this.busy() || P.sw || !this.count('purge')) return;
+    const k = this.thrown();
+    if (this.busy() || P.sw || !this.count(k)) return;
     P.reT = 0;
-    this.S.inv.purge--;
+    P.throwing = k;
+    this.S.inv[k]--;
     P.c.play('throwIt');
     P.thT = 0.3;
     P.face = this.yaw;
@@ -705,22 +755,21 @@ export class Game {
   }
   swap(k) {
     const P = this.P;
-    if (k === P.gun || (k === 'carbine' && !this.S.carbine)) return;
+    if (k === P.gun || !GUNS[k] || !this.owns(k) || this.busy()) return;
     P.gun = k;
     P.reT = 0;
     this.a.play('reload');
   }
   reload() {
     const P = this.P,
-      sg = P.gun === 'shotgun',
-      mx = sg ? 6 : 20,
-      am = sg ? 'shells' : 'rounds';
-    if (P.sw || P.reT > 0 || P.mag[P.gun] >= mx || !this.count(am) || this.busy()) return;
-    P.reT = P.reloadDuration = (sg ? 0.42 : 1.4) * (this.S.sk.quick ? 0.6 : 1);
+      I = GUNS[P.gun];
+    if (P.sw || P.reT > 0 || P.mag[P.gun] >= I.mag || !this.count(I.ammo) || this.busy()) return;
+    P.reT = P.reloadDuration = I.load * (this.S.sk.quick ? 0.6 : 1) * (P.rage > 0 ? 0.6 : 1);
+    if (P.gun === 'crossbow') this.a.play('crank', P.p);
   }
   sense() {
     if (this.senseC > 0) return;
-    this.senseT = 5;
+    this.senseT = this.S.sk.hawk ? 10 : 5;
     this.senseC = 9;
     this.a.play('sense');
   }
@@ -764,27 +813,36 @@ export class Game {
   }
   fire() {
     const P = this.P,
-      sg = P.gun === 'shotgun';
+      sg = P.gun === 'shotgun',
+      I = GUNS[P.gun];
     if (P.aim < 0.6 || P.fcd > 0 || this.busy() || P.thT > 0) return;
     if (P.mag[P.gun] <= 0) {
       this.a.play('dry');
-      if (this.count(sg ? 'shells' : 'rounds')) this.reload();
+      if (this.count(I.ammo)) this.reload();
       this.md = false;
       return;
     }
     if (P.reT > 0) P.reT = 0;
     P.mag[P.gun]--;
-    P.fcd = sg ? 0.82 : 0.15;
+    P.fcd = I.rate;
     this.a.play(P.gun, P.p);
     const o = V(),
       d = V();
     this.aimRay(o, d);
+    if (P.gun === 'crossbow') {
+      P.kick = 0.5;
+      this.shake = Math.max(this.shake, 0.05);
+      this.noise(I.noise);
+      this.shootBolt(o, d);
+      if (this.count('bolts')) this.reload();
+      return;
+    }
     this.muzzle(this.guns[P.gun], d);
     P.kick = 1;
     this.pitch = Math.min(1, this.pitch + (sg ? 0.045 : 0.012));
     this.yaw += rand(-0.008, 0.008);
     this.shake = Math.max(this.shake, sg ? 0.22 : 0.08);
-    this.noise(sg ? 34 : 28);
+    this.noise(I.noise);
     const n = sg ? 9 : 1,
       hits = new Map(),
       sp = (sg ? (this.S.up.choke ? 0.03 : 0.045) : 0.003) + P.spread * 0.06,
@@ -881,6 +939,8 @@ export class Game {
     }
   }
   wish(o) {
+    if (this.autoW) return Boolean(o.copy(this.autoW));
+    if (this.movie) return false;
     const K = this.keys,
       x = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0),
       z = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0);
@@ -943,13 +1003,12 @@ export class Game {
     if (P.reT > 0) {
       P.reT -= dt;
       if (P.reT <= 0) {
-        const sg = P.gun === 'shotgun',
-          am = sg ? 'shells' : 'rounds',
-          n = sg ? Math.min(1, this.count(am)) : Math.min(20 - P.mag.carbine, this.count('rounds'));
+        const I = GUNS[P.gun],
+          n = Math.min(I.one || I.mag - P.mag[P.gun], this.count(I.ammo));
         P.mag[P.gun] += n;
-        S.inv[am] -= n;
+        S.inv[I.ammo] -= n;
         this.a.play('reload');
-        if (sg && P.mag.shotgun < 6 && this.count('shells')) this.reload();
+        if (I.one && P.mag[P.gun] < I.mag && this.count(I.ammo)) this.reload();
       }
     }
     if (P.useT > 0) {
@@ -1013,6 +1072,7 @@ export class Game {
             this.g.blood(at, dir, 40);
             this.shake = 0.3;
             if (i) {
+              this.addFury(18);
               this.slow = 0.4;
               X.kill();
             }
@@ -1046,7 +1106,8 @@ export class Game {
       this.show(false);
       return;
     }
-    let sp = run ? 6.1 : aim ? 1.9 : P.crouch > 0.5 ? 2.1 : 3.7;
+    let sp = this.autoW ? 1.5 : run ? 6.1 : aim ? 1.9 : P.crouch > 0.5 ? 2.1 : 3.7;
+    if (P.rage > 0) sp *= 1.12;
     if (P.useT > 0) sp = 1.4;
     if (P.sw) {
       const A = c.act;
@@ -1096,6 +1157,7 @@ export class Game {
     s.aim = P.aim > 0.3 ? 1 : 0;
     s.pitch = this.pitch;
     s.look = angDiff(P.yaw, this.yaw) * 0.5;
+    if (this.kneel) s.down = 1;
     c.update(dt, s);
     if (c.step) {
       this.a.play('step', P.p);
@@ -1159,22 +1221,33 @@ export class Game {
   show(aim) {
     const P = this.P,
       s = this.g.scene;
+    const big = this.blade() !== BLADES.axes;
     this.axes.forEach((a) => {
-      a.h.visible = !aim;
-      a.b.visible = aim;
+      a.h.visible = !aim && !big && !this.movie;
+      a.b.visible = !a.h.visible;
     });
-    P.c.gripL = P.c.gripR = 1;
+    this.cleaver.h.visible = !aim && big && !this.movie;
+    this.cleaver.b.visible = Boolean(this.S.cleaver) && !this.cleaver.h.visible;
+    this.guns.crossbow.userData.bolt.visible = P.mag.crossbow > 0;
+    P.c.gripL = P.c.gripR = this.movie ? 0 : 1;
     for (const k in this.guns) {
       const g = this.guns[k];
-      g.visible = k === 'shotgun' || this.S.carbine;
+      g.visible = this.owns(k);
       if (aim && k === P.gun) {
         if (g.parent !== s) s.add(g);
         P.gunM = g;
       } else if (g.parent !== P.c.b.chest) {
         P.c.b.chest.add(g);
-        g.position.set(k === 'shotgun' ? 0.12 : -0.1, -0.12, k === 'shotgun' ? -0.329 : -0.362);
-        g.rotation.set(-1.6, 0, k === 'shotgun' ? 0.75 : -0.75, 'ZXY');
+        const [x, y, z, rx, rz] = GUNS[k].hold;
+        g.position.set(x, y, z);
+        g.rotation.set(rx, 0, rz, 'ZXY');
       }
+    }
+    if (big && P.sw && !aim) {
+      // the off hand follows the grip of the long blade
+      P.c.root.updateMatrixWorld(true);
+      const h = V(0, 0, -0.13).applyMatrix4(this.cleaver.h.matrixWorld);
+      P.c.ik('L', h, V(Math.cos(P.yaw) * 0.5, -1, -Math.sin(P.yaw) * 0.5), 0.9);
     }
     if (aim)
       this.holdGun(
@@ -1196,6 +1269,11 @@ export class Game {
     const P = this.P,
       d = V();
     this.g.cam.getWorldDirection(d);
+    if (P.throwing === 'bottle') {
+      this.a.play('swing', P.p);
+      this.haz.shot('bottle', P.c.world('handR'), d.multiplyScalar(15).add(V(0, 3.2, 0)), { g: 15 });
+      return;
+    }
     const m = new THREE.Mesh(
         new THREE.IcosahedronGeometry(0.085, 1),
         new THREE.MeshBasicMaterial({ color: C3(0x9a5cff).multiplyScalar(4) })
@@ -1212,6 +1290,7 @@ export class Game {
     this.beam.visible = true;
     this.beam.position.copy(p);
     this.beamT = 1;
+    this.g.shockwave?.(p, 0x8a4cff);
     this.purL.p.copy(p).y += 0.8;
     this.purL.on = true;
     this.g.puff(p, 70, { c: [2.2, 0.7, 5], a: 0, sp: 11, s: 0.035, life: 0.8, g: 4 });
@@ -1224,7 +1303,7 @@ export class Game {
         const d = e.p.distanceTo(p);
         if (d < 7) {
           e.burn = 3;
-          e.hurt(190 * (1 - d / 9) * (e.k === 'warlord' ? 1.4 : 1), {
+          e.hurt(190 * (1 - d / 9) * (e.D.boss ? 1.4 : 1), {
             type: 'purge',
             dir: V(e.p.x - p.x, 0, e.p.z - p.z).normalize(),
             poise: 160
@@ -1274,7 +1353,7 @@ export class Game {
   token(e) {
     let n = 0;
     for (const f of this.foes)
-      if (f !== e && (f.callT > 0 || (f.atk && !f.atk.T.structure) || (f.air && !f.air.safe))) n++;
+      if (f !== e && !f.dead && (f.callT > 0 || f.spitT > 0 || f.chg || (f.atk && !f.atk.T.structure) || (f.air && !f.air.safe))) n++;
     return n < (this.S.night ? 3 : 2);
   }
   addFoe(k, x, z, o = {}) {
@@ -1306,6 +1385,7 @@ export class Game {
     this.foes.forEach((e) => e.dispose());
     this.foes = [];
     this.boss = null;
+    this.haz.clear();
   }
   killed(e, o) {
     const S = this.S;
@@ -1314,19 +1394,22 @@ export class Game {
     if (o.silent) S.silent++;
     this.xp(e.D.xp + (o.silent ? 12 : 0), o.silent ? 'silent' : o.head ? 'headshot' : '');
     if (e.st1 === 'siege' || e.st === 'siege' || e.side) this.siege && this.siege.k++;
-    if (e === this.boss) return this.win();
-    if (Math.random() < (S.night ? 0.2 : 0.26) + (e.D.armor ? 1 : 0)) {
-      const sg = !S.carbine || Math.random() < 0.55;
-      this.drop(e.p, sg ? 'shells' : 'rounds', sg ? 2 : 6);
+    if (o.type === 'gun' || o.type === 'bolt') this.addFury(5);
+    if (e.k === 'spitter') this.haz.pool('acid', e.p.x, e.p.z, 1.7, 5, e);
+    if (e === this.boss) return e.k === 'warlord' ? this.win() : this.bossDown(e);
+    if (Math.random() < (S.night ? 0.2 : 0.26) * (S.sk.forage ? 2 : 1) + (e.D.armor || e.D.heavy ? 1 : 0)) {
+      const k = pick(['shells', ...(S.carbine ? ['rounds'] : ['shells']), ...(S.crossbow && !S.night ? ['bolts'] : [])]);
+      this.drop(e.p, k, { shells: 2, rounds: 6, bolts: 3 }[k]);
     }
-    if (e.D.armor && e.k === 'knight') this.drop(e.p, 'purge', 1);
+    if (e.k === 'knight') this.drop(e.p, 'purge', 1);
+    if (e.k === 'brute') this.drop(e.p, 'bottle', 1);
   }
   drop(p, k, n) {
     const m = new THREE.Mesh(
       new THREE.BoxGeometry(0.2, 0.14, 0.15),
       new THREE.MeshStandardMaterial({
-        color: k === 'purge' ? 0x5a2aaa : k === 'shells' ? 0x8a1a12 : 0x5c6246,
-        emissive: k === 'purge' ? 0x4a1aa0 : 0x401408,
+        color: { purge: 0x5a2aaa, shells: 0x8a1a12, medkit: 0xc8c0b0, bottle: 0x9a5a18, bolts: 0x7a6a50 }[k] || 0x5c6246,
+        emissive: { purge: 0x4a1aa0, bottle: 0x6a2c06 }[k] || 0x401408,
         roughness: 0.5
       })
     );
@@ -1352,7 +1435,7 @@ export class Game {
   }
   hitGen(d) {
     const G = this.W.gen;
-    G.hp -= d * 0.55;
+    G.hp -= d * 0.45;
     this.g.sparks(V(G.x, 1.2, G.z), 10);
     this.a.play('clang', V(G.x, 1, G.z));
     if (!this.genW && G.hp < G.max * 0.6) {
@@ -1536,7 +1619,7 @@ export class Game {
       on = W.gen.on && W.gen.hp > 0 && !(this.director?.blackoutT > 0),
       P = this.P;
     for (const s of W.slots) {
-      s.gh.visible = !s.lvl && dist2(P.p, s) < 14 && !this.S.night;
+      s.gh.visible = !s.lvl && dist2(P.p, s) < 14 && !this.S.night && !this.movie;
       if (!s.lvl) continue;
       s.cd -= dt;
       if (s.k === 'spikes') {
@@ -1683,7 +1766,7 @@ export class Game {
         }
     if (!this.use)
       for (const n of W.notes)
-        if (!n.got && near(n, 1.6)) {
+        if (!n.got && S.nights >= (n.nights || 0) && near(n, 1.6)) {
           pr.push({ k: 'E', t: 'Read' });
           this.use = () => {
             n.got = true;
@@ -1717,6 +1800,7 @@ export class Game {
           };
         }
       }
+    this.storyPrompts(pr, near);
     for (const a of this.allies) {
       if (a.show === false) continue;
       if (a.down && near(a.p, 1.9)) {
@@ -1762,7 +1846,7 @@ export class Game {
         this.use = () => {
           let n = 0;
           for (const k in S.inv)
-            if (!['shells', 'rounds', 'medkit', 'purge'].includes(k) && S.inv[k]) {
+            if (!['shells', 'rounds', 'bolts', 'medkit', 'purge', 'bottle'].includes(k) && S.inv[k]) {
               S.stash[k] = (S.stash[k] || 0) + S.inv[k];
               n += S.inv[k];
               S.inv[k] = 0;
@@ -1848,14 +1932,14 @@ export class Game {
   execute(e, k) {
     const P = this.P,
       S = this.S,
-      big = e.k === 'warlord';
+      big = e.D.boss;
     const fin = (sil) => {
       const dir = V(Math.sin(P.yaw), 0, Math.cos(P.yaw));
-      const dm = big ? 260 * this.axeDmg() : e.D.armor ? (sil ? 260 : 330) * this.axeDmg() : 9999;
+      const dm = big ? 260 * this.axeDmg() : e.D.armor || e.D.heavy ? (sil ? 260 : 330) * this.axeDmg() : 9999;
       e.locked = false;
       if (e.st === 'stag' && !big) e.stT = 0.1;
       e.poise = Math.max(e.poise, 1);
-      e.hurt(dm, { type: 'exec', silent: sil, big: 1, poise: sil && e.D.armor ? 999 : 0 });
+      e.hurt(dm, { type: 'exec', silent: sil, big: 1, poise: sil && (e.D.armor || e.D.heavy) ? 999 : 0 });
       if (S.sk.feast) P.hp = Math.min(P.max, P.hp + 25);
     };
     P.sw = P.next = null;
@@ -1945,6 +2029,8 @@ export class Game {
       got.shells = (got.shells || 0) + 2;
       delete got.rounds;
     }
+    if (S.crossbow && (l.type === 'crate' || l.type === 'ammo') && Math.random() < 0.45) got.bolts = 3;
+    if (l.type === 'shelf' && Math.random() < 0.3) got.bottle = 1;
     this.a.play('loot', this.P.p);
     this.P.c.play('use', { speed: 1.8 });
     this.P.useT = 0.45;
@@ -2033,6 +2119,11 @@ export class Game {
           q.push([k, k === 'thrall' ? rand() * 0.92 : k === 'ripper' ? rand(0.2, 1) : rand(0.4, 1)]);
       q.sort((a, b) => a[1] - b[1]);
       this.siege = { q: q.map((e) => e[0]), n: q.length, k: 0, t: 5 };
+      if (S.mode === 'story' && S.nights === 2) {
+        this.siege.confess = 1;
+        this.director.trigger('blood_moon');
+        if (S.world.event) S.world.eventT = 9999;
+      }
       this.setGate(false, 1);
       this.a.play('quest');
       this.a.play('thunder');
@@ -2067,9 +2158,16 @@ export class Game {
     const s = this.siege;
     if (!s) return;
     s.t -= dt;
+    if (s.confess && s.k > s.n * 0.45) {
+      s.confess = 0;
+      if (!S_notes(this).includes(11)) this.ui.say('INES', 'If this goes badly, there is something you should know. The first night, one of them reached me. I have been sitting under the lamps ever since.');
+      this.ui.say('MARA', 'We know, Ines. We have known for days. Watch the east wire.');
+    }
     const al = this.foes.filter((e) => !e.dead).length;
     if (s.q.length && s.t <= 0 && al < (this.g.q.lights > 8 ? 17 : 13)) {
-      s.t = rand(0.5, 1.9) * (this.S.nights ? 0.62 : 1.1);
+      s.t = rand(0.5, 1.9) * ([2.3, 1.45, 1.1][this.S.nights] || 0.7);
+      // the wave breathes: a lull after every sixth arrival
+      if ((s.n - s.q.length) % 6 === 0) s.t += this.S.nights < 3 ? 7 : 4;
       const k = s.q.shift(),
         r = Math.random();
       const [x, z] =
@@ -2081,6 +2179,8 @@ export class Game {
       const e = this.addFoe(k, x, z, { st: 'siege', side: 1, hpx: 1 + this.S.nights * 0.08 });
       e.yaw = Math.atan2(-x, 80 - z);
     }
+    // stragglers give up on the wire and come for the player
+    if (!s.q.length && s.t < -45) for (const e of this.foes) if (!e.dead && e.st === 'siege') e.st = 'hunt', (e.hunting = true);
     if (s.k >= s.n || (!s.q.length && al === 0)) this.dawn();
   }
   dawn() {
@@ -2116,8 +2216,12 @@ export class Game {
           'INES',
           'She is in the metro, east. He is in the courtyard, north-west. We need them both.'
         );
-      } else if (S.mara && S.cole) {
+        if (S.talk !== 'hunters') this.ui.say('INES', 'Come and see me by the radio before you go.');
+      } else if (S.mara && S.cole && S.nights === 2) {
         this.ui.say('COLE', 'They come from the cathedral. All of them. We end it there.');
+        this.ui.say('INES', 'You will not get through that door. Come and see me. I have been reading.');
+      } else if (S.mara && S.cole && S.nights >= 3) {
+        this.ui.say('INES', S.seals.length < 3 ? 'Three nights. Bring me the last of those seals and we can stop counting.' : 'Three nights, three seals. The door is open. Go and end him.');
       }
     } else {
       this.S.stash.wood = (this.S.stash.wood || 0) + 8;
@@ -2134,13 +2238,12 @@ export class Game {
     const go = () => {
       this.clearFoes();
       const b = (this.boss = this.addFoe('warlord', 0, -139, { hunt: 1 }));
+      b.cd = 2.5;
       b.p.y = 14;
       b.yaw = 0;
       b.air = { a: V(0, 15, -138), b: V(0, 0, -136), t: 0, d: 0.7, h: 0 };
       this.S.boss = true;
       this.a.play('roar', b.p);
-      this.ui.say('MARA', 'What in God’s name...', 2);
-      this.ui.say('COLE', 'Not His. Together. Now!');
       this.P.p.set(0, 0, -122);
       this.P.v.set(0, 0, 0);
       this.yaw = PI;
@@ -2151,9 +2254,25 @@ export class Game {
           a.hp = a.max;
         }
       });
-      this.ui.hint(
-        'Sweeps can be dodged through. When he raises both fists, get clear. Purge charges break his armour.',
-        12
+      const lines = () => {
+        this.ui.say('COLE', 'Together. Now!');
+        this.ui.hint(
+          'Sweeps can be dodged through. When he raises both fists, get clear. Leave the red circles. Purge charges break his armour.',
+          12
+        );
+      };
+      if (retry) return lines();
+      const head = () => b.c.world('head');
+      this.film(
+        [
+          { dur: 2.2, from: V(3, 0.6, -126), to: V(2.4, 0.8, -127), look: V(0, 8, -138), look2: head, fov: 48, say: [['MARA', 'What in God’s name...', 2]] },
+          {
+            dur: 3.6, from: V(-1.6, 1.1, -129.5), to: V(-1, 2, -128), look: head, fov: 40, title: [b.D.name, b.D.title],
+            fn: () => { b.air = null; b.p.set(0, 0, -136); b.yaw = 0; b.c.play('roar', { speed: 0.7 }); this.shake = 0.8; this.a.play('roar', b.p); }
+          }
+        ],
+        lines,
+        { hold: 1 }
       );
     };
     if (retry) return go();
@@ -2177,20 +2296,22 @@ export class Game {
       this.drop(V(s * 4, 0, -112 - n * 8), n === 1 ? 'shells' : 'purge', n === 1 ? 6 : 1);
   }
   win() {
-    this.won = 1;
-    this.slow = 1.4;
+    this.slow = 1.6;
+    this.shake = 0.8;
+    const S = this.S;
+    this.boss = null;
     this.foes.forEach((e) => {
       if (!e.dead) e.die();
     });
-    this.S.done = true;
-    this.clearSave();
-    write('damnedDone', 1);
+    this.haz.clear();
+    S.fallen = true;
     this.winTimer = setTimeout(() => {
+      if (this.S !== S || this.P.dead) return;
       this.ui.news('The Warlord is dead');
       this.ui.say('INES', 'They stopped. All of them, all at once. They just... stopped.');
-      this.ui.say('MARA', 'Is that light? Is that actual light?');
+      this.ui.say('MARA', 'Then why is the altar still breathing?');
+      this.checkpoint(V(0, 0, -132));
     }, 2500);
-    this.endT = 11;
   }
   cine(f, caps, done) {
     this.mode = 'cine';
@@ -2217,7 +2338,10 @@ export class Game {
       };
     let o;
     const hv = (k) => this.count(k) + (S.stash[k] || 0);
-    if (S.done) o = { t: 'It is over', d: 'Watch the sun come up' };
+    this.bossTriggers();
+    if (S.done) o = { t: '', d: '' };
+    else if (S.fallen) o = { t: 'Go to the altar', d: 'Something under it is still awake', m: [M(0, -147, 'Altar')] };
+    else if (this.boss && this.boss.k !== 'warlord') o = { t: 'Kill ' + this.boss.D.name.replace('The', 'the'), d: this.boss.k === 'hangman' ? 'Bait his charge into a wall' : 'Expect her behind you' };
     else if (S.night) {
       const br = W.segs.filter((s) => s.broken);
       o = {
@@ -2280,22 +2404,31 @@ export class Game {
     else if (!S.mara || !S.cole)
       o = {
         t: 'Find the other hunters',
-        d: `Mara: ${S.mara ? 'with you' : 'metro tunnel, east'}\nCole: ${S.cole ? 'with you' : 'courtyard, north-west'}`,
+        d: `Mara: ${S.mara ? 'with you' : 'metro tunnel, east'}\nCole: ${S.cole ? 'with you' : 'courtyard, north-west'}` + this.nestLine(),
         m: [
           ...(S.mara ? [] : [M(p.x > 58 ? 128 : 58, p.x > 58 ? -3 : -1, 'Mara')]),
-          ...(S.cole ? [] : [p.x > -16 ? M(-10, -43, 'Cole') : M(-45.6, -24, 'Cole')])
+          ...(S.cole ? [] : [p.x > -7 || (p.x > -16 && Math.abs(p.z + 43) > 6) ? M(-10, -43, 'Cole') : M(-45.6, -24, 'Cole')])
         ]
       };
     else if (S.nights < 2)
       o = { t: 'Survive one more night', d: 'Get ready, then ring the bell', m: [M(3.6, 85.4, 'Bell')] };
+    else if (!S.church && S.seals.length < 3)
+      o = {
+        t: 'Recover the three seals',
+        d: this.seals.map((q, i) => `${S.seals.includes(i) ? '✓' : '○'} ${q.zone[0].toUpperCase() + q.zone.slice(1)}`).join('\n') + this.nestLine(),
+        m: this.seals.filter((q, i) => !S.seals.includes(i)).map((q) => M(q.x, q.z, 'Seal'))
+      };
+    else if (S.nights < 3)
+      o = { t: 'Survive the last night', d: 'He knows the door is open\nGet ready, then ring the bell', m: [M(3.6, 85.4, 'Bell')] };
     else if (!S.church) {
       o = {
         t: 'End it at the cathedral',
         d: `Purge charges ${hv('purge')} (craft at least 3)`,
-        m: [M(0, -88, 'Cathedral')]
+        m: [M(0, -94, 'Cathedral')]
       };
       if (p.z < -92 && Math.abs(p.x) < 16) {
         S.church = true;
+        this.setVeil(false);
         this.clearFoes();
         this.a.play('quest');
         ui.say('MARA', 'Five sacs on the pillars. Violet fire, up close.');
@@ -2305,7 +2438,9 @@ export class Game {
           ['ripper', 1, -128],
           ['stalker', 9, -122],
           ['thrall', 4, -136],
-          ['ripper', -3, -140]
+          ['ripper', -3, -140],
+          ['spitter', -10, -134],
+          ['brute', 0, -132]
         ])
           this.addFoe(k, x, z, {});
         if (W.sacs.every((s) => s.dead)) this.bossIn();
@@ -2377,20 +2512,10 @@ export class Game {
           )
         );
     }
-    if (this.endT > 0 && (this.endT -= dt) <= 0) {
-      this.mode = 'end';
-      this.free();
-      ui.show('#hud', false);
-      const m = (S.t / 60) | 0;
-      ui.card(
-        'Dawn',
-        `Build for the night. Fight for the dawn.\n\n${S.kills} vampires destroyed, ${S.silent} without a sound\n${S.nights} nights survived, level ${S.lvl}\n${m} ${m === 1 ? 'minute' : 'minutes'}`,
-        [
-          ['Hold the line: endless nights', () => this.start('hold')],
-          ['Title screen', () => this.title()]
-        ]
-      );
-    }
+  }
+  nestLine() {
+    const S = this.S;
+    return S.talk && S.talk !== 'start' && S.talk !== 'night' && !S.tonic ? `\nNests burned for Ines ${Math.min(S.nk, 3)}/3` : '';
   }
   /* ---------- save ---------- */
   save(pos) {
@@ -2422,13 +2547,20 @@ export class Game {
     const state = structuredClone(d.S);
     // Give players a moment to prepare if the daylight timer expired on the save frame.
     if (state.gen && state.time <= 0) state.time = 30;
-    this.reset({ ...fresh(), ...state, mode }, d.pos, d.yaw);
+    this.reset({ ...fresh(), ...state, mode, mag: { ...fresh().mag, ...state.mag } }, d.pos, d.yaw);
     this.play();
+    if (this.S.fallen) return;
     // Older saves could have five destroyed sacs but no active boss.
     if (this.S.boss || (this.S.church && this.W.sacs.every((s) => s.dead))) this.bossIn(true);
   }
   reset(S, pos, yaw) {
     this.clearInput();
+    this.movie = this.autoW = null;
+    this.god = false;
+    this.kneel = this.ashUp = 0;
+    if (this.g.rainU) this.g.rainU.uAmt.value = 1;
+    this.ui.film(false);
+    this.foeHp = (DIFFICULTY[this.opt.diff] || DIFFICULTY.hunter)[2];
     clearTimeout(this.winTimer);
     this.holdDone = false;
     this.stop = this.hitT = this.slow = this.shake = this.senseC = this.senseT = 0;
@@ -2470,6 +2602,7 @@ export class Game {
       vy: 0,
       st: 100,
       gun: 'shotgun',
+      rage: 0,
       mag: S.mag,
       hurtT: 0,
       fcd: 0,
@@ -2543,7 +2676,7 @@ export class Game {
     });
     if (S.church) {
       this.clearFoes();
-      if (!S.boss)
+      if (!S.boss && !S.fallen)
         for (const [k, x, z] of [
           ['thrall', 3, -110],
           ['ripper', 1, -128],
@@ -2551,6 +2684,7 @@ export class Game {
         ])
           this.addFoe(k, x, z, {});
     } else this.spawnDay();
+    this.stageReset();
     this.applyLight(1);
     this.ui.show('#hud');
   }
@@ -2571,8 +2705,12 @@ export class Game {
         lvl: 4,
         hp: 112,
         pts: 3,
-        mag: { shotgun: 6, carbine: 20 },
-        inv: { shells: 12, rounds: 40, medkit: 2, purge: 2 },
+        crossbow: true,
+        cleaver: true,
+        hangman: true,
+        matron: true,
+        mag: { shotgun: 6, carbine: 20, crossbow: 1 },
+        inv: { shells: 12, rounds: 40, medkit: 2, purge: 2, bottle: 2, bolts: 10 },
         stash: { wood: 24, scrap: 24, cloth: 8, alcohol: 4, powder: 8, silver: 4, parts: 10 }
       });
       this.reset(S, [0, 0, 74], PI);
@@ -2661,6 +2799,7 @@ export class Game {
     }
   }
   camera(dt) {
+    if (this.movie) return this.filmCamera();
     const P = this.P,
       a = P.aim,
       cam = this.g.cam,
@@ -2724,6 +2863,8 @@ export class Game {
       dt *= 0.06;
     }
     S.t += rdt;
+    this.filmTick(rdt);
+    this.rageTick(dt);
     this.hitT -= rdt;
     this.senseT -= rdt;
     this.senseC -= rdt;
@@ -2734,19 +2875,33 @@ export class Game {
     }
     this.simDt = dt;
     this.player(dt);
-    for (const e of this.foes) e.update(dt);
+    if (this.movie?.hold)
+      for (const e of this.foes) {
+        if (e.dead) e.update(dt);
+        else if (e === this.boss || e.dist < 30) {
+          e.c.update(dt, { alert: 1 });
+          e.sync();
+        }
+      }
+    else for (const e of this.foes) e.prop ? (e.c.update(dt, { alert: 1 }), e.sync()) : e.update(dt);
+    this.haz.update(dt);
+    this.stageTick(dt);
+    this.endingFx(dt);
     if (this.foes.some((e) => e.gone))
       this.foes = this.foes.filter((e) => {
         if (e.gone) e.dispose();
         return !e.gone;
       });
     for (const a of this.allies) a.update(dt);
-    this.interact(dt);
+    if (this.movie) this.prompts = [];
+    else this.interact(dt);
     this.defences(dt);
-    this.nests.update(dt, this);
-    this.director.update(dt);
+    if (!this.movie) {
+      this.nests.update(dt, this);
+      this.director.update(dt);
+    }
     if (S.night) this.siegeTick(dt);
-    this.story(dt);
+    if (!this.movie) this.story(dt);
     for (const b of this.bombs) {
       b.t += dt;
       b.v.y -= 15 * dt;
@@ -2809,7 +2964,7 @@ export class Game {
     for (const l of this.W.loot) l.g.visible = l.g.position.distanceTo(P.p) < 38;
     this.applyLight(1 - Math.exp(-1.6 * rdt));
     this.camera(rdt);
-    const auto = this.md && this.aimClick && this.rd && P.gun === 'carbine';
+    const auto = this.md && this.aimClick && this.rd && GUNS[P.gun].auto;
     if ((auto || this.shotBuffer > 0) && P.aim >= 0.6 && !P.fcd && !this.busy()) {
       this.fire();
       this.shotBuffer = 0;
@@ -2832,6 +2987,7 @@ export class Game {
       hp: P.hp / P.max
     });
     this.ui.tick(rdt);
-    this.g.tick(dt, this.t, P.p, rdt);
+    this.g.tick(dt, this.t, this.movie ? _a.copy(this.g.cam.position).setY(0) : P.p, rdt);
   }
 }
+Object.assign(Game.prototype, arsenal, film, story);

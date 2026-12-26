@@ -18,9 +18,9 @@ The trailer script itself is in [TRAILER_SCRIPT.md](TRAILER_SCRIPT.md).
 | Resident Evil 4: over-the-shoulder combat | Shoulder camera, tight aim, headshots, staggered enemies open to a finisher |
 | Resident Evil 4: resource management | A satchel with limited slots, scarce ammunition, a stash at the safehouse |
 | Assassin's Creed Valhalla: stealth and exploration | Crouch, sight cones and noise, tall grass, ladders and ledges, kills from behind and from above, a sense pulse, a compass |
-| Assassin's Creed Valhalla: brutal melee | Twin axes, light and heavy attacks, dodge, parry |
+| Assassin's Creed Valhalla: brutal melee | Twin axes or a two-handed cleaver, light and heavy attacks, dodge, parry, finishers, and a fury meter |
 | Hunter: The Reckoning: cooperative survival | Two rescued hunters, Mara and Cole, who fight beside you and can be revived |
-| Hunter: The Reckoning: enemy variety | Thrall, Ripper, Stalker, Screamer, Dread Knight, and the Warlord |
+| Hunter: The Reckoning: enemy variety | Thrall, Ripper, Stalker, Screamer, Spitter, Brute, Dread Knight, and three bosses: the Matriarch, the Hangman and the Warlord |
 | Scavenge, craft and build, as in The Walking Dead | Loot by day, craft and fortify the compound, hold the fence until dawn |
 
 ## Look and feel, taken from the concept art and clips
@@ -35,8 +35,10 @@ The trailer script itself is in [TRAILER_SCRIPT.md](TRAILER_SCRIPT.md).
 
 1. **Arrival.** You cross the quarantine bridge into the city and reach a fenced compound.
 2. **First night.** You find fuel and parts, start the generator and hold the fence.
-3. **The hunters.** You find Mara in the metro and Cole in the courtyard, then survive a harder night.
-4. **The cathedral.** You burn out the brood sacs with purge charges and face the Warlord.
+3. **The hunters.** The Matriarch holds Mara in the metro. The Hangman holds Cole in the courtyard. You kill both, then survive a harder night.
+4. **The seals.** Ines knows how the cathedral was closed. You collect three seals from the garden, the army camp and the bridge, and hold the fence for a third night.
+5. **The cathedral.** You burn out the brood sacs with purge charges and face the Warlord.
+6. **The altar.** The Warlord was the lock, not the thing behind the door. You take his place, burn the altar and leave, or call him by his name if you have read every paper.
 
 ## Nightfall update
 
@@ -57,10 +59,12 @@ Double-click `index.html` in this folder. It runs offline in Chrome or Edge, wit
 | Axe attack, heavy attack | Left click, V or hold left click |
 | Dodge, parry | Space, Q |
 | Silent kill, leap kill, finisher | F |
-| Reload, switch gun | R, 1 and 2 |
+| Reload, switch gun | R, 1 to 3 or mouse wheel |
+| Axes or cleaver, purge charge or fire bottle | 4, 5 |
+| Fury | Y or middle click |
 | Search, talk, climb, revive | E |
 | Build, brace or repair | Hold B |
-| Throw a purge charge, use a dressing | G, H |
+| Throw, use a dressing | G, H |
 | Satchel, crafting and skills | Tab |
 | Field journal | J |
 | Hunter sense, flashlight, ally orders | X, T, Z |

@@ -61,9 +61,9 @@ export class Foe extends Body {
     super();
     this.k = k;
     const D = (this.D = FOES[k]);
-    this.init(G, k, x, z, (D.scale || 1) * (k === 'warlord' ? 1 : rand(0.95, 1.05)));
+    this.init(G, D.model || k, x, z, (D.scale || 1) * (D.boss ? 1 : rand(0.95, 1.05)));
     this.callT = this.healthT = this.fl = 0;
-    this.hp = this.maxHp = D.hp * (o.hpx || 1);
+    this.hp = this.maxHp = D.hp * (o.hpx || 1) * (G.foeHp || 1);
     this.poise = D.poise;
     this.st = o.st || 'idle';
     this.aw = 0;
@@ -123,7 +123,7 @@ export class Foe extends Body {
     this.aw = 1;
     if (this.st !== 'cling' && this.st !== 'siege') this.st = 'hunt';
     if (loud) {
-      this.G.a.play(this.k === 'stalker' ? 'click' : this.k === 'knight' ? 'knight' : 'alert', this.p);
+      this.G.a.play({ stalker: 'click', knight: 'knight', brute: 'bellow', hangman: 'bellow', spitter: 'gurgle', matriarch: 'shriek' }[this.k] || 'alert', this.p);
       for (const e of this.G.foes)
         if (e !== this && !e.dead && !e.hunting && dist2(e.p, this.p) < 11)
           ((e.aw = Math.max(e.aw, 0.7)), (e.wp = this.G.P.p.clone()), e.st === 'idle' && (e.st = 'sus'));
@@ -188,8 +188,9 @@ export class Foe extends Body {
       return;
     }
     G.a.play('swing', this.p);
+    if (D.heavy) G.shake = Math.max(G.shake, 0.16);
     if (T.structure) {
-      T.structure(D.dmg * (this.k === 'thrall' ? 0.9 : 0.75));
+      T.structure(D.dmg * (this.k === 'thrall' ? 0.9 : D.heavy ? 1.5 : 0.75));
       return;
     }
     const re = D.reach * (n === 'lunge' ? 1.2 : 1) + 0.3;
@@ -200,7 +201,7 @@ export class Foe extends Body {
         d < re &&
         G.W.canReach(this.p, q.p) &&
         Math.abs(q.p.y - this.p.y) < 1.6 &&
-        Math.abs(angDiff(this.yaw, Math.atan2(q.p.x - this.p.x, q.p.z - this.p.z))) < (D.armor ? 1.25 : 0.85)
+        Math.abs(angDiff(this.yaw, Math.atan2(q.p.x - this.p.x, q.p.z - this.p.z))) < (D.armor || D.heavy ? 1.25 : 0.85)
       )
         q.hurt(D.dmg * (n === 'lunge' ? 1.2 : 1) * rand(0.85, 1.15) * (G.director?.enemyBuff() || 1), this);
     }
@@ -228,6 +229,7 @@ export class Foe extends Body {
     const G = this.G,
       D = this.D;
     this.healthT = 1.65;
+    if (this.gone_ > 0) return;
     if (this.callT > 0 && o.type !== 'burn') {
       this.callT = 0;
       this.cd = 4;
@@ -246,29 +248,37 @@ export class Foe extends Body {
     }
     d *= m;
     this.hp -= d;
-    this.c.u.uFlash.value.setRGB(...(this.k === 'warlord' ? [0.035, 0.005, 0.003] : [0.16, 0.02, 0.01]));
+    this.c.u.uFlash.value.setRGB(...(D.boss ? [0.035, 0.005, 0.003] : [0.16, 0.02, 0.01]));
     this.fl = 0.12;
     if (o.type !== 'burn') {
       this.poise -= (o.poise || d) * (m < 1 ? 0.7 : 1);
       if (m === 1 || Math.random() < 0.4) {
         G.a.play('flesh', this.p);
         G.g.blood(o.at || this.c.world('chest'), o.dir, o.big ? 34 : 16);
+        this.c.u.uGore.value = Math.min(1, 1.15 * (1 - this.hp / this.maxHp));
       }
     }
+    if (this.hp <= 0) {
+      if (!this.hunting && !o.silent && this.st !== 'siege') this.alert();
+      return this.die(o);
+    }
     if (!this.hunting && this.st !== 'siege') this.alert();
-    if (this.hp <= 0) return this.die(o);
     if (o.type !== 'burn') this.c.jolt(o.big ? 1.1 : 0.6, rand(-1, 1));
     if (this.poise <= 0 && this.st !== 'stag' && !this.air) {
       this.poise = D.poise;
       this.st1 = this.st === 'siege' ? 'siege' : 'hunt';
       this.st = 'stag';
-      this.stT = this.k === 'warlord' ? 3.2 : D.armor ? 2.8 : 2;
+      this.stT = D.boss ? 3.2 : D.armor || D.heavy ? 2.8 : 2;
+      this.chg = null;
+      this.spitT = 0;
+      if (D.heavy || D.armor) G.a.play('stagger', this.p);
       this.atk = null;
       this.c.act = null;
-    } else if (!D.armor && o.type !== 'burn' && !this.atk) {
+    } else if (!D.armor && !D.heavy && o.type !== 'burn' && !this.atk) {
+      if (this.spitT > 0) this.spitT = 0;
       this.c.play('hit');
       this.v.addScaledVector(o.dir || V(), 2.2);
-    } else if (!D.armor && o.type === 'axe' && this.atk && (d > 60 || Math.random() < 0.3)) {
+    } else if (!D.armor && !D.heavy && (o.type === 'axe' || o.type === 'bolt') && this.atk && (d > 60 || Math.random() < 0.3)) {
       this.atk = null;
       this.c.play('hit');
       this.cd = 0.7;
@@ -278,12 +288,14 @@ export class Foe extends Body {
     const G = this.G;
     this.dead = true;
     this.dt = 0;
-    this.atk = null;
+    this.atk = this.chg = null;
+    this.spitT = 0;
     this.c.act = null;
+    this.c.u.uDis.value = 0;
     this.c.fallDir = o.dir && Math.cos(Math.atan2(o.dir.x, o.dir.z) - this.yaw) > 0 ? -1 : 1;
-    if (o.dir) this.v.copy(o.dir).multiplyScalar(this.D.armor ? 1 : 3);
+    if (o.dir) this.v.copy(o.dir).multiplyScalar(this.D.armor || this.D.heavy ? 1 : 3);
     this.v.y = 0;
-    G.a.play(this.k === 'warlord' ? 'roar' : 'die', this.p);
+    G.a.play(this.D.boss ? 'roar' : this.D.heavy ? 'bellow' : 'die', this.p);
     G.killed(this, o);
   }
   update(dt) {
@@ -302,8 +314,8 @@ export class Foe extends Body {
       this.stop(dt * 0.5);
       this.step(dt, this.r * 0.5);
       c.update(dt, { dead: 1 });
-      const k = this.k === 'warlord' ? 3.5 : 1.5,
-        s = this.k === 'warlord' ? 2 : 0.9;
+      const k = D.boss ? 3.5 : 1.5,
+        s = D.boss ? 2 : 0.9;
       if (this.dt > s) {
         c.u.uDis.value = (this.dt - s) / k;
         if (Math.random() < dt * 40)
@@ -342,6 +354,22 @@ export class Foe extends Body {
         });
       if (this.hp <= 0) return this.die();
     }
+    if (this.fireT > 0) {
+      this.fireT -= dt;
+      this.hp -= (D.boss ? 9 : 17) * dt;
+      if (Math.random() < dt * 40) {
+        const q = c.world(pick(['chest', 'hips', 'head', 'foreL', 'foreR']));
+        G.g.puff(q, 1, { c: [2.8, 0.8, 0.13], a: 0, sp: 0.7, up: 2, sprd: 0.4, s: 0.13, life: 0.5, g: -2, grow: -0.1, j: 0.14 });
+      }
+      if (this.hp <= 0) return this.die({ type: 'fire' });
+    }
+    if (this.bleedT > 0) {
+      this.bleedT -= dt;
+      this.hp -= 9 * dt;
+      if (Math.random() < dt * 5) G.g.puff(c.world('chest'), 2, { sp: 0.7, s: 0.02, life: 0.6 });
+      if (this.hp <= 0) return this.die();
+    }
+    if (this.blinkT !== undefined && this.blink(dt, s)) return;
     if (this.air) {
       const A = this.air;
       A.t += dt / A.d;
@@ -354,7 +382,7 @@ export class Foe extends Body {
         this.cd = 0.5;
         this.v.set(0, 0, 0);
         W.resolve(this.p, this.r);
-        if (this.k === 'warlord') this.shock(6.5, D.dmg * 0.9);
+        if (this.k === 'warlord' || this.k === 'hangman') this.shock(this.k === 'warlord' ? 6.5 : 4.5, D.dmg * 0.9);
         else {
           G.a.play('step', this.p);
           if (!A.safe)
@@ -407,6 +435,8 @@ export class Foe extends Body {
       this.sync();
       return;
     }
+    if (this.spitT > 0 && this.spit(dt, s)) return;
+    if (this.chg) return this.charge(dt, s);
     if (this.atk) {
       const A = this.atk,
         a = c.act,
@@ -416,7 +446,7 @@ export class Foe extends Body {
         this.cd = D.cd * rand(0.7, 1.3);
       } else {
         const h = A.tr.hit[0];
-        if (a.t < h - 0.12) this.face(T.p, dt, D.armor ? 2.6 : 5);
+        if (a.t < h - 0.12) this.face(T.p, dt, D.armor || D.heavy ? 2.6 : 5);
         if (a.t > h - 0.25 && a.t < h && !T.structure && dist2(this.p, T.p) > D.reach * 0.55) {
           this.v.x = Math.sin(this.yaw) * (A.tr.push || 2) * (c.scale > 2 ? 1.8 : 1);
           this.v.z = Math.cos(this.yaw) * (A.tr.push || 2) * (c.scale > 2 ? 1.8 : 1);
@@ -500,7 +530,7 @@ export class Foe extends Body {
           d = Math.hypot(dx, dz),
           m = this.r + e.r + 0.12;
         if (d < m && d > 0.001) {
-          const f = (m - d) * (e.D.armor && !D.armor ? 1 : 0.5);
+          const big = D.armor || D.heavy, f = (m - d) * ((e.D.armor || e.D.heavy) && !big ? 1 : big && !(e.D.armor || e.D.heavy) ? 0.12 : 0.5);
           this.p.x += (dx / d) * f * Math.min(1, dt * 10);
           this.p.z += (dz / d) * f * Math.min(1, dt * 10);
         }
@@ -519,11 +549,11 @@ export class Foe extends Body {
     this.step(dt, this.r, this.k === 'warlord' ? 2.4 : 0.45);
     s.speed = this.sp;
     c.update(dt, s);
-    if (c.step && this.dist < 24) G.a.play(D.armor ? 'heavy' : 'step', this.p);
-    if (this.k === 'warlord' && c.step) G.shake = Math.max(G.shake, 0.12);
+    if (c.step && this.dist < 24) G.a.play(D.armor || D.heavy ? 'heavy' : 'step', this.p);
+    if ((this.k === 'warlord' || this.k === 'hangman') && c.step) G.shake = Math.max(G.shake, 0.12);
     this.sync();
     if (Math.random() < dt * 0.05 && this.dist < 26)
-      G.a.play(this.k === 'stalker' ? 'click' : 'growl', this.p);
+      G.a.play({ stalker: 'click', spitter: 'gurgle', screamer: 'weep' }[this.k] || 'growl', this.p);
   }
   leap(to, safe, h = 1.6) {
     const a = this.p.clone(),
@@ -533,7 +563,7 @@ export class Foe extends Body {
     b.y = this.G.W.floor(b.x, b.z, to.y || 0);
     this.air = { a, b, t: 0, d: clamp(d / 13, 0.45, 1.1), h, safe };
     this.face(to, 1, 50);
-    this.G.a.play(this.k === 'warlord' ? 'roar' : 'alert', this.p);
+    this.G.a.play(this.D.boss ? 'roar' : 'alert', this.p);
   }
   path(T, dt) {
     const W = this.G.W;
@@ -572,6 +602,26 @@ export class Foe extends Body {
     if (this.k === 'warlord') return this.boss(dt, T, d);
     this.path(T, dt);
     if (T === G.P && G.P.dead) return 0;
+    if (this.k === 'matriarch') return this.matriarch(dt, T, d);
+    if (this.k === 'hangman' && this.hangman(dt, T, d)) return 0;
+    if (this.k === 'spitter') {
+      if (this.clear && d > 4.5 && d < 18 && this.cd <= 0 && G.token(this)) return this.windup(T);
+      if (d < 6.5 && this.cd > 0 && d > 2.2) {
+        this.strafe = T.p;
+        _d.multiplyScalar(-1);
+        return D.sp * 0.9;
+      }
+      if (this.clear && d < 11 && this.cd > 0) {
+        this.strafe = T.p;
+        const x = _d.x, w = Math.sin(this.t * 0.6 + this.home.z) > 0 ? 1 : -1;
+        _d.set(-_d.z * w, 0, x * w);
+        return D.sp * 0.4;
+      }
+    }
+    if ((this.k === 'brute' || this.k === 'hangman') && this.clear && d > 5 && d < 17 && dy < 1 && this.cd <= 0 && !G.inside(this.p) && G.token(this)) {
+      this.rush(T);
+      return 0;
+    }
     if (this.k === 'screamer' && this.clear && d > 7 && d < 24 && this.cd <= 0 && G.token(this)) {
       return this.callHorde('Screamer • Hit it to silence the call');
     }
@@ -613,9 +663,211 @@ export class Foe extends Body {
     }
     return D.sp * (this.k === 'thrall' && d > 9 ? 1.15 : 1);
   }
+  /* ---------- special moves ---------- */
+  windup(T) {
+    this.spitT = this.k === 'matriarch' ? 0.75 : 0.95;
+    this.spitAt = T;
+    this.c.play('spit', { speed: this.k === 'matriarch' ? 1.25 : 1 });
+    this.G.a.play('gurgle', this.p);
+    return 0;
+  }
+  spit(dt, s) {
+    const G = this.G,
+      T = this.spitAt;
+    this.spitT -= dt;
+    this.face(T.p, dt, 6);
+    this.stop(dt);
+    if (this.spitT <= 0) {
+      const from = this.c.world('head').add(V(Math.sin(this.yaw) * 0.25, -0.05, Math.cos(this.yaw) * 0.25)),
+        n = this.k === 'matriarch' ? 3 + this.phase : 1;
+      for (let i = 0; i < n; i++) {
+        const a = (i - (n - 1) / 2) * 1.9,
+          lead = n === 1 ? 0.35 : 0.1,
+          to = V(T.p.x + (T.v?.x || 0) * lead + Math.cos(this.yaw) * a, T.p.y + 0.5, T.p.z + (T.v?.z || 0) * lead - Math.sin(this.yaw) * a);
+        G.haz.lob('acid', from, to, { from: this, dmg: this.D.dmg * 0.8, r: 1.35 });
+      }
+      G.a.play('spit', this.p);
+      this.cd = this.D.cd * rand(1, 1.5);
+    }
+    this.step(dt, this.r);
+    this.c.update(dt, s);
+    this.sync();
+    return true;
+  }
+  rush(T) {
+    this.chg = { t: 0, T, hit: 0 };
+    this.c.play('roar', { speed: 1.9 });
+    this.G.a.play('bellow', this.p);
+  }
+  charge(dt, s) {
+    const G = this.G,
+      C = this.chg,
+      c = this.c;
+    C.t += dt;
+    if (C.t < 0.85) {
+      this.face(C.T.p, dt, 5);
+      this.stop(dt);
+    } else {
+      if (!C.d) {
+        C.d = V(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+        c.act = null;
+      }
+      this.v.set(C.d.x * 10.5, 0, C.d.z * 10.5);
+      s.ram = 1;
+      if (c.step) {
+        G.shake = Math.max(G.shake, 0.24);
+        G.a.play('heavy', this.p);
+        G.g.puff(this.p, 6, { c: [0.16, 0.15, 0.14], a: 0.4, sp: 2, s: 0.12, life: 0.7, g: 1, grow: 0.6 });
+      }
+      for (const q of [G.P, ...G.allies])
+        if (!C.hit && !q.dead && !q.down && q.on !== false && Math.abs(q.p.y - this.p.y) < 1.2 && dist2(q.p, this.p) < this.r + 0.75) {
+          const hp = q.hp;
+          q.hurt(this.D.dmg * 1.15, this, true);
+          if (q.hp < hp) {
+            C.hit = 1;
+            q.v.addScaledVector(C.d, 9);
+            G.a.play('slam', this.p);
+          }
+        }
+    }
+    this.hitCol = null;
+    this.step(dt, this.r * 0.8);
+    const W = this.hitCol;
+    if (C.d && W && W.y1 > 1 && C.t > 1) {
+      const seg = G.W.segs.find((q) => q.col === W);
+      G.shake = 0.5;
+      G.a.play('slam', this.p);
+      G.g.puff(c.world('chest'), 30, { c: [0.2, 0.18, 0.15], a: 0.5, sp: 5, s: 0.16, life: 0.9, g: 3, grow: 0.5 });
+      if (seg) G.hitSeg(seg, 70);
+      this.chg = null;
+      this.st1 = this.st === 'siege' ? 'siege' : 'hunt';
+      this.st = 'stag';
+      this.stT = this.D.boss ? 2.6 : 2.4;
+      this.cd = 1;
+    } else if (C.t > 2.3 || C.hit) {
+      this.chg = null;
+      this.cd = 1.4;
+    }
+    s.speed = this.sp;
+    c.update(dt, s);
+    this.sync();
+  }
+  // The Matriarch comes apart into ash and gathers herself somewhere else.
+  blink(dt, s) {
+    const c = this.c,
+      G = this.G;
+    this.blinkT += dt;
+    const t = this.blinkT,
+      D = 0.38;
+    this.gone_ = t > D * 0.6 && t < D + 0.45 ? 1 : 0;
+    c.u.uDis.value = t < D ? t / D : t < D + 0.45 ? 1 : Math.max(0, 1 - (t - D - 0.45) / 0.3);
+    if (Math.random() < dt * 70) G.g.puff(c.world('chest'), 3, { c: [0.05, 0.01, 0.012], a: 0.8, sp: 2.4, s: 0.12, life: 0.7, g: -1, grow: 0.5, j: 0.5 });
+    if (t >= D && !this.moved) {
+      this.moved = 1;
+      const P = this.target(),
+        W = G.W;
+      let b = null;
+      for (let i = 0; i < 14; i++) {
+        const a = rand(6.28),
+          d = rand(4.5, 8),
+          q = V(P.p.x + Math.sin(a) * d, 0, P.p.z + Math.cos(a) * d);
+        const o = q.clone();
+        W.resolve(q, this.r + 0.1);
+        if (q.distanceTo(o) < 0.05 && W.canReach(P.p, q)) {
+          b = q;
+          break;
+        }
+      }
+      if (b) this.p.copy(b);
+      this.yaw = Math.atan2(P.p.x - this.p.x, P.p.z - this.p.z);
+      this.v.set(0, 0, 0);
+      G.a.play('whisper', this.p);
+    }
+    this.stop(dt);
+    c.update(dt, s);
+    this.sync();
+    if (t > D + 0.75) {
+      this.blinkT = undefined;
+      this.gone_ = 0;
+      c.u.uDis.value = 0;
+      this.cd = 0.1;
+      this.after = pick(['lunge', 'spit']);
+    }
+    return true;
+  }
+  vanish() {
+    this.blinkT = 0;
+    this.moved = 0;
+    this.atk = null;
+    this.c.act = null;
+    this.G.a.play('whisper', this.p);
+    return 0;
+  }
+  matriarch(dt, T, d) {
+    const G = this.G,
+      f = this.hp / this.maxHp;
+    if (this.phase < 2 && f < [0.66, 0.33][this.phase]) {
+      this.phase++;
+      this.c.play('roar');
+      this.atk = { n: 'roar', tr: { hit: [9] }, h: 1, T };
+      G.a.play('shriek', this.p);
+      G.shake = 0.5;
+      G.a.play('roar', this.p);
+      G.ui.say('MARA', this.phase === 1 ? 'She is waking the ones on the train. Watch the doors!' : 'She is coming apart. Keep at it!');
+      for (let i = 0; i < 2 + this.phase; i++) G.addFoe(i === 0 && this.phase > 1 ? 'ripper' : 'thrall', this.home.x - 8 - i * 5, i % 2 ? -5 : 1.6, { hunt: 1 });
+      this.blinkCd = 3;
+      return 0;
+    }
+    this.blinkCd = (this.blinkCd ?? 5) - dt;
+    if (this.after && this.cd <= 0) {
+      const a = this.after;
+      this.after = null;
+      if (a === 'spit' && this.clear) return this.windup(T);
+      if (d < 7) {
+        this.attack('lunge', T);
+        return 0;
+      }
+    }
+    if (this.blinkCd <= 0) {
+      this.blinkCd = rand(5, 8) - this.phase;
+      return this.vanish();
+    }
+    if (this.cd <= 0) {
+      if (d < this.D.reach) {
+        this.attack(pick(['clawR', 'clawL']), T);
+        return 0;
+      }
+      if (this.clear && d > 6 && Math.random() < dt * 1.6) return this.windup(T);
+      if (this.clear && d > 3 && d < 5.5) {
+        this.attack('lunge', T);
+        return 0;
+      }
+    }
+    if (d < 1.9) {
+      this.face(T.p, dt);
+      return 0;
+    }
+    return this.D.sp * (this.cd > 0 && d < 5 ? 0.35 : 1);
+  }
+  hangman(dt, T, d) {
+    const G = this.G;
+    if (this.phase < 1 && this.hp < this.maxHp * 0.5) {
+      this.phase = 1;
+      this.D = { ...this.D, cd: 1.05, sp: 3.8 };
+      this.c.play('roar');
+      this.atk = { n: 'roar', tr: { hit: [9] }, h: 1, T };
+      G.a.play('bellow', this.p);
+      G.a.play('roar', this.p);
+      G.shake = 0.6;
+      G.ui.say('COLE', 'Now he is angry. When he runs, put a wall behind you!');
+      for (let i = 0; i < 3; i++) G.addFoe('thrall', -48 + i * 11, -26 - (i % 2) * 28, { hunt: 1 });
+      return true;
+    }
+    return false;
+  }
   boss(dt, T, d) {
     const G = this.G,
-      f = this.hp / this.D.hp;
+      f = this.hp / this.maxHp;
     if (this.phase < 2 && f < [0.68, 0.35][this.phase]) {
       this.phase++;
       this.c.play('roar');
@@ -630,6 +882,16 @@ export class Foe extends Body {
       return 0;
     }
     this.path(T, dt);
+    if (this.phase && (this.rite = (this.rite ?? 4) - dt) <= 0) {
+      // from the second phase on he pulls the blood out of the floor
+      this.rite = 8.5 - this.phase * 1.7;
+      for (let i = 0; i < 2 + this.phase * 2; i++) {
+        const a = i ? rand(6.28) : 0,
+          r = i ? rand(2, 5) : 0;
+        G.haz.spikes(clamp(G.P.p.x + Math.sin(a) * r, -14, 14), G.P.p.z + Math.cos(a) * r, 26, this, 1.1 + i * 0.16);
+      }
+      G.a.play('whisper', this.p);
+    }
     if (this.cd <= 0) {
       if (d < 5.4) {
         this.attack(pick(this.D.atk), T);
@@ -650,6 +912,16 @@ export class Foe extends Body {
       d = dist2(this.p, T.p),
       ins = G.inside(this.p),
       near = d < (ins ? 11 : 6.5);
+    if (this.k === 'spitter' && d > 4 && d < 19 && this.cd <= 0 && G.token(this)) return this.windup(T);
+    if (this.k === 'brute' && !ins && this.seg && !this.seg.broken && !this.seg.open && this.cd <= 0 && !this.rammed) {
+      const g = this.seg,
+        e = Math.abs((this.p.x - g.x) * g.nx + (this.p.z - g.z) * g.nz);
+      if (e > 5 && e < 15 && dist2(this.p, g) < 17) {
+        this.rammed = 1;
+        this.rush({ p: V(this.p.x - g.nx * 9, 0, this.p.z - g.nz * 9) });
+        return 0;
+      }
+    }
     if (this.k === 'screamer' && !ins && d > 7 && d < 24 && this.cd <= 0 && G.token(this)) {
       return this.callHorde('Screamer • Shoot through the wire to interrupt');
     }
@@ -674,6 +946,18 @@ export class Foe extends Body {
         return 0;
       }
       _d.subVectors(q, this.p).setY(0).normalize();
+      // caught between crates: back out along the walkable grid for a moment
+      const left = dist2(this.p, q);
+      if ((this.wedge = left < (this.best ?? 1e9) - 0.3 ? 0 : (this.wedge || 0) + dt) === 0) this.best = left;
+      if (this.wedge > 1.4) {
+        if (this.wedge > 3.4) {
+          this.wedge = 0;
+          this.best = 1e9;
+        }
+        if (this.wedgeA === undefined || Math.random() < dt * 1.5) this.wedgeA = rand(Math.PI * 2);
+        if (!W.dirTo(this.p.x, this.p.z, _d) || this.wedge < 2.2) _d.set(Math.sin(this.wedgeA), 0, Math.cos(this.wedgeA));
+        return D.sp;
+      }
       if (this.hitCol) {
         const x = _d.x,
           s = this.home.x > 0 ? 1 : -1;
@@ -855,7 +1139,7 @@ export class Ally extends Body {
     s.crouch = !G.S.night && P.crouch > 0.5 && !T ? 1 : 0;
     if (T) {
       sp *= 0.6;
-      const mel = this.p.distanceTo(T.p) < 1.9;
+      const mel = this.p.distanceTo(T.p) < (T.D.heavy ? 5 : 1.9);
       sp ? this.go(_d, sp, dt, false) : this.stop(dt);
       this.face(T.p, dt, 9);
       s.aim = 1;
@@ -896,5 +1180,26 @@ export class Ally extends Body {
     c.update(dt, s);
     this.sync();
     G.holdGun(this, T ? s.pitch : -0.55, T ? 0 : 0.5);
+  }
+}
+
+// Someone who stands in the safehouse and talks.
+export class Npc extends Body {
+  constructor(G, k, x, z, yaw) {
+    super();
+    this.k = k;
+    this.init(G, k, x, z);
+    this.yaw = this.y0 = yaw;
+    this.name = 'Ines';
+  }
+  update(dt) {
+    const far = this.p.distanceTo(this.G.P.p);
+    this.c.root.visible = far < 46 && !this.hide;
+    if (!this.c.root.visible) return;
+    if (far < 4.5) this.face(this.G.P.p, dt, 2.4);
+    else this.yaw = turnTo(this.yaw, this.y0, 1.5 * dt);
+    const look = far < 8 ? clamp(angDiff(this.yaw, Math.atan2(this.G.P.p.x - this.p.x, this.G.P.p.z - this.p.z)), -0.8, 0.8) : 0;
+    this.c.update(dt, { speed: 0, look, down: this.kneel ? 1 : 0 });
+    this.sync();
   }
 }

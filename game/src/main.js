@@ -16,6 +16,7 @@ const opt = {
   vol: 0.8,
   br: 1,
   inv: false,
+  diff: 'hunter',
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   ...read('damnedOpt')
 };
