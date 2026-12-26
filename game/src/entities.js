@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { V, clamp, damp, turnTo, angDiff, rand, pick, dist2, smooth } from './util.js';
 import { Character, makeGun, TRACKS } from './characters.js';
 import { FOES } from './data.js';
+import { HUNTERS } from './hunters.js';
 const _a = V(),
   _b = V(),
   _d = V();
@@ -254,6 +255,7 @@ export class Foe extends Body {
       this.callT = 0;
       this.cd = 4;
       this.c.act = null;
+      G.broke?.(o);
       G.ui.toast('Call interrupted');
     }
     let m = 1;
@@ -269,6 +271,7 @@ export class Foe extends Body {
     d *= m;
     if (o.type !== 'burn') G.co?.mark(this, o, m < 1);
     this.hp -= d;
+    if (o.mark) this.markT = 3;
     this.c.u.uFlash.value.setRGB(...(D.boss ? [0.035, 0.005, 0.003] : [0.16, 0.02, 0.01]));
     this.fl = 0.12;
     if (o.type !== 'burn') {
@@ -287,6 +290,7 @@ export class Foe extends Body {
     if (o.type !== 'burn') this.c.jolt(o.big ? 1.1 : 0.6, rand(-1, 1));
     if (this.poise <= 0 && this.st !== 'stag' && !this.air) {
       this.poise = D.poise;
+      G.reeled?.(o);
       this.st1 = this.st === 'siege' ? 'siege' : 'hunt';
       this.st = 'stag';
       this.stT = D.boss ? 3.2 : D.armor || D.heavy ? 2.8 : 2;
@@ -330,6 +334,7 @@ export class Foe extends Body {
       D = this.D,
       c = this.c;
     this.healthT -= dt;
+    if (this.markT > 0) this.markT -= dt;
     this.buff = G.director?.enemyBuff() || 1;
     this.t += dt;
     this.dist = this.p.distanceTo(P.p);
@@ -849,7 +854,7 @@ export class Foe extends Body {
       G.a.play('shriek', this.p);
       G.shake = 0.5;
       G.a.play('roar', this.p);
-      G.ui.say('MARA', this.phase === 1 ? 'She is waking the ones on the train. Watch the doors!' : 'She is coming apart. Keep at it!');
+      G.ui.say(G.allies[0].tag, this.phase === 1 ? 'She is waking the ones on the train. Watch the doors!' : 'She is coming apart. Keep at it!');
       for (let i = 0; i < 2 + this.phase; i++) G.addFoe(i === 0 && this.phase > 1 ? 'ripper' : 'thrall', this.home.x - 8 - i * 5, i % 2 ? -5 : 1.6, { hunt: 1 });
       this.blinkCd = 3;
       return 0;
@@ -895,7 +900,7 @@ export class Foe extends Body {
       G.a.play('bellow', this.p);
       G.a.play('roar', this.p);
       G.shake = 0.6;
-      G.ui.say('COLE', 'Now he is angry. When he runs, put a wall behind you!');
+      G.ui.say(G.allies[1].tag, 'Now he is angry. When he runs, put a wall behind you!');
       for (let i = 0; i < 3; i++) G.addFoe('thrall', -48 + i * 11, -26 - (i % 2) * 28, { hunt: 1 });
       return true;
     }
@@ -1051,29 +1056,48 @@ export class Ally extends Body {
   constructor(G, k, x, z) {
     super();
     this.k = k;
-    this.name = k === 'mara' ? 'Mara' : 'Cole';
-    this.init(G, k, x, z);
+    this.who = k;
+    this.init(G, HUNTERS[k].model, x, z);
+    this.names();
     this.hp = this.max = 150;
     this.on = false;
     this.met = false;
     this.cd = 1;
     this.c.gripL = this.c.gripR = 1;
-    this.gun = makeGun(k === 'mara' ? 'carbine' : 'shotgun');
+    this.gun = makeGun(HUNTERS[k].gun);
     G.g.scene.add(this.gun);
     this.r = 0.34;
     this.post = k === 'mara' ? V(-4.5, 0, 69) : V(4.5, 0, 69);
     this.shotT = 0;
     this.wait = V(x, 0, z);
   }
+  names() {
+    const { name, mid, tag } = HUNTERS[this.who];
+    Object.assign(this, { name, mid, tag });
+  }
+  // `k` is the place this ally waits in; `who` is the hunter found there
+  become(who) {
+    if (this.who === who) return;
+    this.who = who;
+    this.names();
+    const scene = this.G.g.scene;
+    scene.remove(this.c.root, this.gun);
+    this.c = new Character(HUNTERS[who].model);
+    this.c.live = true;
+    this.c.gripL = this.c.gripR = 1;
+    this.gun = makeGun(HUNTERS[who].gun);
+    scene.add(this.c.root, this.gun);
+    this.sync();
+  }
   hurt(d) {
     if (this.down || this.G.co?.guest) return;
-    this.hp -= d * 0.7;
+    this.hp -= this.G.shelter(this.p, d * 0.7);
     this.G.g.blood(this.c.world('chest'), null, 8);
     if (this.hp <= 0) {
       this.down = true;
       this.dT = 30;
       this.hp = 0;
-      this.G.ui.say(this.name.toUpperCase(), pick(['I am down! Get over here!', 'I can’t stand. Help me!']));
+      this.G.ui.say(this.tag, pick(['I am down! Get over here!', 'I can’t stand. Help me!']));
     } else if (!this.c.act) this.c.play('hit');
   }
   up() {
@@ -1098,7 +1122,7 @@ export class Ally extends Body {
       this.dT -= dt;
       if (this.dT <= 0) {
         this.up();
-        G.ui.say(this.name.toUpperCase(), 'Still breathing. Keep moving.');
+        G.ui.say(this.tag, 'Still breathing. Keep moving.');
       }
       this.gun.visible = false;
       this.sync();
@@ -1111,7 +1135,7 @@ export class Ally extends Body {
     if (this.on || far < 14)
       for (const e of G.foes) {
         if (e.dead || !e.vis || !(e.hunting || e.st === 'siege' || e.st === 'stag')) continue;
-        const d = this.p.distanceTo(e.p) - (e.st === 'stag' ? -4 : 0);
+        const d = this.p.distanceTo(e.p) - (e.st === 'stag' ? -4 : 0) - (e.markT > 0 ? 8 : 0);
         if (d < bd) {
           bd = d;
           T = e;
@@ -1193,7 +1217,7 @@ export class Ally extends Body {
         this.cd <= 0 &&
         Math.abs(angDiff(this.yaw, Math.atan2(T.p.x - this.p.x, T.p.z - this.p.z))) < 0.25
       ) {
-        const sg = this.k === 'cole';
+        const sg = HUNTERS[this.who].gun === 'shotgun';
         this.cd = sg ? rand(1.2, 1.7) : rand(0.45, 0.8);
         if (!sg || bd < 13) {
           this.shots = (this.shots || 0) + 1;

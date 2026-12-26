@@ -4,7 +4,9 @@ import { write } from './checkpoints.js';
 import { clamp, angDiff, V } from './util.js';
 import { ITEMS, RECIPES, UPGRADES, SKILLS, GUNS, DIFFICULTY } from './data.js';
 import { SEALS } from './story.js';
+import { HUNTERS, whoIs } from './hunters.js';
 import { pad, glyphs, label as btn, padKeys } from './gamepad.js';
+import { actions, assign, keyFor, nameOf, noMouse, refused, resetKeys } from './keys.js';
 const $ = (s) => document.querySelector(s);
 const _v = V();
 const cost = (c, has) =>
@@ -113,6 +115,7 @@ export class UI {
     $('#hpr').style.width = 100 * clamp(P.hp / P.max) + '%';
     $('#str').style.width = 100 * clamp(P.st / P.stMax) + '%';
     $('#fur').style.width = clamp(S.fury || 0, 0, 100) + '%';
+    $('#vit').style.setProperty('--fury', this.G.who().color);
     $('#fur').classList.toggle('full', (S.fury || 0) >= 100 || P.rage > 0);
     this.txt('#hp', `${Math.max(0, Math.ceil(P.hp))} / ${P.max}`);
     this.txt('#state', P.hid ? 'Hidden' : P.crouch > 0.5 ? 'Crouched' : P.winded ? 'Winded' : '');
@@ -127,32 +130,38 @@ export class UI {
       .filter((a) => a.on)
       .map((a) => `<span>${a.name} <b>${a.down ? 'Down' : Math.ceil(a.hp)}</b></span>`)
       .join('');
-    const crew = (this.G.co?.mates || []).map((m) => `<span style="color:${m.color}">${m.name} <b>${m.down ? 'Down' : Math.max(0, Math.ceil(m.hp))}</b></span>`).join('');
+    const crew = (this.G.co?.mates || []).map((m) => `<span style="color:${m.color}">${m.label} <small>${HUNTERS[m.who].name}</small> <b>${m.down ? 'Down' : Math.max(0, Math.ceil(m.hp))}</b>${m.fury > 0 ? ` <small>${HUNTERS[m.who].fury} ${Math.ceil(m.fury)}s</small>` : ''}</span>`).join('');
     this.set('#team', crew + team + (S.pts ? `<span class="points">+${S.pts} SP <kbd>Tab</kbd></span>` : ''));
   }
   weapon() {
     const G = this.G,
       P = G.P;
-    const I = GUNS[P.gun];
+    const I = GUNS[P.gun],
+      train = P.gun === 'carbine' && P.train > 0,
+      mag = train ? P.train : P.mag[P.gun];
     const ammo = G.count(I.ammo),
       thr = G.thrown(),
       owned = Object.keys(GUNS).filter((k) => G.owns(k));
     this.set(
       '#gun',
       `<div>${I.name}</div>
-      <strong class="${P.mag[P.gun] ? '' : 'empty'}">${String(P.mag[P.gun]).padStart(2, '0')}</strong>
+      <strong class="${mag ? '' : 'empty'}">${String(mag).padStart(2, '0')}</strong>
       <span>/ ${String(ammo).padStart(2, '0')}</span>
       <div class="quick"><kbd>H</kbd> Dressing <b>${G.count('medkit')}</b> <kbd>G</kbd> ${thr === 'purge' ? 'Purge' : 'Fire bottle'} <b>${G.count(thr)}</b></div>
-      <div class="belt">${owned.map((k, i) => `<i class="${k === P.gun ? 'on' : ''}">${Object.keys(GUNS).indexOf(k) + 1}</i>`).join('')}${G.S.cleaver ? `<i class="on">4 ${G.blade().name}</i>` : ''}</div>`
+      <div class="belt">${owned.map((k, i) => `<i class="${k === P.gun ? 'on' : ''}">${Object.keys(GUNS).indexOf(k) + 1}</i>`).join('')}${G.ownsBig() ? `<i class="on">4 ${G.blade().name}</i>` : ''}</div>`
     );
+    const H = G.who(),
+      ward = G.wards.find((w) => w.by === (G.co ? G.co.id : 0)),
+      pips = (n, of) => `<span class="pips">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+    this.set('#ticks', P.train > 0 ? pips(P.train, 6) : '');
     let action = '';
     if (P.down) action = 'You are down';
     else if (P.reT > 0) action = `Reloading <progress max="1" value="${1 - P.reT / P.reloadDuration}"></progress>`;
     else if (P.useT > 0 && P.useF)
       action = `Healing <progress max="1" value="${1 - P.useT / 1.15}"></progress>`;
-    else if (P.rage > 0) action = `Fury <progress max="1" value="${P.rage / 9}"></progress>`;
+    else if (P.rage > 0) action = `${H.fury} <progress max="1" value="${(P.rage / H.time).toFixed(2)}"></progress>${G.red() ? pips(P.lunges, 3) : ward ? pips(Math.floor((ward.used / 150) * 3 + 0.02), 3) : ''}`;
     else if (P.parT > 0) action = 'Parry';
-    else if (P.aim > 0.5 && !P.mag[P.gun]) action = ammo ? '<kbd>R</kbd> Reload' : 'Out of ammo';
+    else if (P.aim > 0.5 && !mag) action = ammo ? '<kbd>R</kbd> Reload' : 'Out of ammo';
     else if (G.senseT > 0) action = 'Hunter sense';
     this.set('#action', action);
     $('#impact').className = G.hitT > 0 ? G.hitKind : '';
@@ -198,11 +207,14 @@ export class UI {
     };
     for (const m of this.G.co?.mates || []) {
       const d = Math.round(distance(m.p));
-      marker(m.p.x, m.p.y + (m.down ? 0.9 : 2.15), m.p.z, m.down ? 'mate warn' : 'mate', `<span style="color:${m.color}">${m.down ? 'Help ' : ''}${m.name}</span>${d > 14 ? ` ${d} m` : ''}`);
+      marker(m.p.x, m.p.y + (m.down ? 0.9 : 2.15), m.p.z, m.down ? 'mate warn' : 'mate', `<span style="color:${m.color}">${m.down ? 'Help ' : ''}${m.label}</span>${d > 14 ? ` ${d} m` : ''}`);
     }
     for (const m of goals) marker(m.x, m.y || 2.2, m.z, 'goal', m.l || '');
     if (S.waypoint) marker(S.waypoint.x, 2, S.waypoint.z, 'goal pin', 'Waypoint');
+    const prey = this.G.lungeAt();
+    if (prey) marker(prey.p.x, prey.p.y + 1.1, prey.p.z, 'enemy warn', `Lunge [${pad.on ? btn('Left click') : noMouse() ? nameOf('Attack') : 'Click'}]`);
     for (const e of foes) {
+      if (e.markT > 0 && !e.dead) marker(e.p.x, e.p.y + 2.35, e.p.z, 'enemy marked', '◎ Marked');
       if (e.dead || !e.vis || e.locked || e.dist > 42 || e === boss) continue;
       const warning = e.callT > 0 || (e.atk && !e.atk.h && !e.atk.T.structure && e.atk.T === P) || (e.chg && e.chg.t < 0.9) || e.spitT > 0;
       const tracking = e.aw > 0.05 && e.st !== 'siege' && !e.hunting;
@@ -458,42 +470,80 @@ export class UI {
     drawMap(G);
   }
   keys() {
-    const list = (title, rows) =>
-      `<h3>${title}</h3><div class="keys">${rows.map(([a, b]) => `<p>${a}<span>${b}</span></p>`).join('')}</div>`;
-    const board = list('Keyboard and mouse', [
-        ['Move', 'W A S D'],
-        ['Look', 'Mouse'],
-        ['Sprint', 'Shift'],
-        ['Crouch', 'C'],
-        ['Dodge, climb over', 'Space'],
-        ['Axe attack', 'Left click'],
-        ['Heavy axe attack', 'V, or hold left click'],
-        ['Parry', 'Q'],
-        ['Aim gun', 'Right click'],
-        ['Fire while aiming', 'Left click'],
-        ['Reload', 'R'],
-        ['Shotgun, carbine, crossbow', '1, 2, 3'],
-        ['Axes or cleaver', '4'],
-        ['Purge charge or fire bottle', '5'],
-        ['Fury, when the bar is full', 'Y / Middle click'],
-        ['Finish, silent kill, leap', 'F'],
-        ['Use, loot, revive', 'E'],
-        ['Build or repair', 'Hold B'],
-        ['Throw', 'G'],
-        ['Use dressing', 'H'],
-        ['Hunter sense', 'X'],
-        ['Flashlight', 'T'],
-        ['Satchel, craft, skills', 'Tab'],
-        ['Allies follow or hold', 'Z'],
-        ['Map and journal', 'M / J'],
-        ['Pause', 'P / Esc']
-      ]);
+    return `<label class="set">Weapons without a mouse<input class="noMouse" type="checkbox" ${noMouse() ? 'checked' : ''}></label><div id="kb">${this.board()}</div>`;
+  }
+  board() {
+    const list = (title, rows, note = '') =>
+      `<h3>${title}</h3>${note}<div class="keys">${rows.map(([a, b]) => `<p>${a}${b[0] === '<' ? b : `<span>${b}</span>`}</p>`).join('')}</div>`;
+    const no = noMouse(),
+      mouse = [['Look', 'Mouse'], ['Attack, fire while aiming', 'Left click'], ['Aim gun', 'Right click']],
+      own = actions().map(([id, what]) => [what, `<button class="bind${keyFor(id) ? '' : ' none'}" data-id="${id}" aria-label="${what}: ${nameOf(id).replace(/"/g, '&quot;')}. Change key">${nameOf(id).replace('<', '&lt;')}</button>`]);
+    const keys = list(no ? 'Keyboard only' : 'Keyboard and mouse', no ? own : [...mouse, ...own],
+      `<div class="set bindBar"><p id="bindMsg" role="status">Choose a key to change it. ${no ? 'Hold the attack key for a heavy attack. The mouse still works too.' : 'Holding left click is also a heavy attack.'} Esc always pauses.</p><button class="btn" id="bindReset">Reset keys</button></div>`);
     const gamepad = list('Controller', padKeys());
-    return pad.on ? gamepad + board : board + gamepad;
+    return pad.on ? gamepad + keys : keys + gamepad;
   }
   settings() {
     const s = this.G.opt;
-    return `<label class="set">Quality<select id="oQ">${['low', 'medium', 'high'].map((q) => `<option ${s.q === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label><label class="set">Difficulty<select id="oD">${Object.entries(DIFFICULTY).map(([k, d]) => `<option value="${k}" ${(s.diff || 'hunter') === k ? 'selected' : ''}>${d[0]}</option>`).join('')}</select></label><label class="set">Mouse sensitivity<input id="oS" type="range" min=".3" max="2.5" step=".05" value="${s.sens}"></label><label class="set">Controller sensitivity<input id="oP" type="range" min=".3" max="2.5" step=".05" value="${s.padSens ?? 1}"></label><label class="set">Controller aim help<input id="oA" type="checkbox" ${s.aimHelp === false ? '' : 'checked'}></label><label class="set">Controller vibration<input id="oR" type="checkbox" ${s.rumble === false ? '' : 'checked'}></label><label class="set">Volume<input id="oV" type="range" min="0" max="1" step=".02" value="${s.vol}"></label><label class="set">Music<input id="oU" type="range" min="0" max="1.4" step=".02" value="${s.mus ?? 1}"></label><label class="set">Severed limbs<input id="oG" type="checkbox" ${s.gore === false ? '' : 'checked'}></label><label class="set">Brightness<input id="oB" type="range" min=".7" max="1.8" step=".02" value="${s.br}"></label><label class="set">Invert vertical look<input id="oI" type="checkbox" ${s.inv ? 'checked' : ''}></label><label class="set">Camera shake and lightning<input id="oMotion" type="checkbox" ${s.motion ? 'checked' : ''}></label>${window.__game ? '<p>Changing quality reloads the game. Continue from your latest checkpoint.</p>' : ''}`;
+    return `<label class="set">Quality<select id="oQ">${['low', 'medium', 'high'].map((q) => `<option ${s.q === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label><label class="set">Difficulty<select id="oD">${Object.entries(DIFFICULTY).map(([k, d]) => `<option value="${k}" ${(s.diff || 'hunter') === k ? 'selected' : ''}>${d[0]}</option>`).join('')}</select></label><label class="set">Weapons without a mouse<input class="noMouse" type="checkbox" ${s.noMouse ? 'checked' : ''}></label><label class="set">Mouse sensitivity<input id="oS" type="range" min=".3" max="2.5" step=".05" value="${s.sens}"></label><label class="set">Controller sensitivity<input id="oP" type="range" min=".3" max="2.5" step=".05" value="${s.padSens ?? 1}"></label><label class="set">Controller aim help<input id="oA" type="checkbox" ${s.aimHelp === false ? '' : 'checked'}></label><label class="set">Controller vibration<input id="oR" type="checkbox" ${s.rumble === false ? '' : 'checked'}></label><label class="set">Volume<input id="oV" type="range" min="0" max="1" step=".02" value="${s.vol}"></label><label class="set">Music<input id="oU" type="range" min="0" max="1.4" step=".02" value="${s.mus ?? 1}"></label><label class="set">Severed limbs<input id="oG" type="checkbox" ${s.gore === false ? '' : 'checked'}></label><label class="set">Brightness<input id="oB" type="range" min=".7" max="1.8" step=".02" value="${s.br}"></label><label class="set">Invert vertical look<input id="oI" type="checkbox" ${s.inv ? 'checked' : ''}></label><label class="set">Camera shake and lightning<input id="oMotion" type="checkbox" ${s.motion ? 'checked' : ''}></label>${window.__game ? '<p>Changing quality reloads the game. Continue from your latest checkpoint.</p>' : ''}`;
+  }
+  // the settings, controls and pause pages share this switch and the list of keys
+  bindKeys() {
+    const { opt } = this.G,
+      kb = $('#kb');
+    const changed = (message, id) => {
+      write('damnedOpt', opt);
+      window.__game?.ui.device();
+      if (!kb) return;
+      kb.innerHTML = this.board();
+      wire();
+      if (message) $('#bindMsg').textContent = message;
+      if (id) kb.querySelector(id)?.focus({ preventScroll: true });
+    };
+    const wire = () => {
+      $('#bindReset').onclick = () => {
+        resetKeys();
+        changed('Every key is back to standard.', '#bindReset');
+      };
+      for (const b of kb.querySelectorAll('.bind')) b.onclick = () => this.listen(b, changed);
+    };
+    for (const box of document.querySelectorAll('#pBody .noMouse'))
+      box.onchange = (e) => {
+        opt.noMouse = e.target.checked;
+        changed();
+      };
+    if (kb) wire();
+  }
+  // waits for the next key and gives it to this action
+  listen(b, changed) {
+    const id = b.dataset.id,
+      what = actions().find((a) => a[0] === id)[1],
+      was = b.textContent;
+    b.textContent = 'Press a key';
+    b.classList.add('wait');
+    b.focus({ preventScroll: true });
+    const stop = () => {
+      removeEventListener('keydown', key, true);
+      b.removeEventListener('blur', stop);
+      b.classList.remove('wait');
+      b.textContent = was;
+    };
+    const key = (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (e.code === 'Escape') return stop();
+      if (refused(e.code)) {
+        $('#bindMsg').textContent = 'That key belongs to the browser or computer. Choose another, or press Esc to cancel.';
+        return;
+      }
+      stop();
+      const other = assign(id, e.code);
+      const swap = other && actions().find((a) => a[0] === other)[1];
+      changed(`${what.split(",")[0]} is now ${nameOf(id)}.${swap ? ` ${swap.split(",")[0]} moved to ${nameOf(other)}.` : ''}`, `[data-id="${id}"]`);
+    };
+    addEventListener('keydown', key, true);
+    b.addEventListener('blur', stop);
   }
   bindSettings() {
     const G = this.G,

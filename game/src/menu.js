@@ -1,5 +1,7 @@
 import { checkpoint, write } from './checkpoints.js';
 import { rng } from './util.js';
+import { choose } from './select.js';
+import { HUNTERS, whoIs } from './hunters.js';
 
 const $ = (selector) => document.querySelector(selector);
 const icons = {
@@ -100,30 +102,32 @@ export function setupMenu(opt, audio, ui, launch) {
   function refresh() {
     const data = checkpoint('story');
     $('#mCont').hidden = !data;
-    if (data) desc.mCont = `Resume the story  ·  Level ${data.S.lvl}  ·  Nights survived ${data.S.nights}`;
+    if (data) desc.mCont = `${HUNTERS[whoIs(data.S.who)].name}  ·  Level ${data.S.lvl}  ·  Nights survived ${data.S.nights}`;
     select(data ? $('#mCont') : $('#mNew'));
     menu.classList.add('on');
     audio.musv = opt.mus ?? 1;
     audio.music.set('menu', { duck: 1 });
     updateAudio();
   }
+  // every new run begins with a choice of hunter
+  const pick = (mode) => choose(opt, ui, mode === 'story' ? 'Who crosses the bridge?' : 'Who holds the line?', () => launch(mode), refresh);
   $('#mCont').onclick = () => launch('story', true);
   $('#mNew').onclick = () => {
-    if (!checkpoint('story')) return launch('story');
+    if (!checkpoint('story')) return pick('story');
     ui.card('New game', 'Replace your current story checkpoint?', [
       ['Cancel', refresh],
-      ['Start over', () => launch('story')]
+      ['Start over', () => pick('story')]
     ]);
   };
   $('#mHold').onclick = () => {
     const data = checkpoint('hold');
-    if (!data) return launch('hold');
+    if (!data) return pick('hold');
     ui.card(
       'Hold the line',
-      `Night ${data.S.nights + 1}  ·  ${data.S.kills} kills\nStarting over replaces your siege checkpoint.`,
+      `${HUNTERS[whoIs(data.S.who)].name}  ·  Night ${data.S.nights + 1}  ·  ${data.S.kills} kills\nStarting over replaces your siege checkpoint.`,
       [
         ['Continue', () => launch('hold', true)],
-        ['Start over', () => launch('hold')],
+        ['Start over', () => pick('hold')],
         ['Back', refresh]
       ]
     );
@@ -134,10 +138,12 @@ export function setupMenu(opt, audio, ui, launch) {
     $('#pause .row').hidden = true;
     ui.show('#pause');
     if (title === 'Settings') ui.bindSettings();
+    ui.bindKeys();
+    if ($('#oK')) $('#oK').onclick = () => $('#mKeys').onclick();
     $('#pause .back').focus();
   }
   $('#mKeys').onclick = () => info('Controls', ui.keys());
-  $('#mSet').onclick = () => info('Settings', ui.settings());
+  $('#mSet').onclick = () => info('Settings', ui.settings() + '<label class="set">Keyboard keys<button class="btn" id="oK">Change</button></label>');
   $('#pause .back').onclick = () => {
     if (!menu.classList.contains('on')) return $('#pRes').click();
     ui.show('#pause', false);
@@ -177,7 +183,7 @@ export function setupMenu(opt, audio, ui, launch) {
   document.addEventListener('fullscreenchange', updateScreen);
   updateScreen();
   document.addEventListener('keydown', (e) => {
-    if (!menu.classList.contains('on') || $('#coop').classList.contains('on')) return;
+    if (!menu.classList.contains('on') || $('#coop').classList.contains('on') || $('#pick').classList.contains('on')) return;
     if ($('#card').classList.contains('on')) {
       if (e.code === 'Escape') ui.show('#card', false);
       return;

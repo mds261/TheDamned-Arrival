@@ -1,6 +1,8 @@
 // Controller support: standard-mapping gamepads (Xbox, PlayStation, Switch Pro and most others).
 // Buttons drive the same actions as the keyboard; menus are moved through by direction.
-import { clamp, angDiff } from './util.js';
+import { clamp } from './util.js';
+import { aimTarget, pullAim } from './keyboard.js';
+import { said, noMouse } from './keys.js';
 
 export const pad = { on: false, kind: 'xbox' };
 const NAMES = {
@@ -16,8 +18,10 @@ const MAP = {
 };
 const name = (b) => b.replace(/\b(A|B|X|Y|LB|RB|LT|RT|L3|R3|VIEW|MENU)\b/, (k) => NAMES[pad.kind][k]);
 const cap = (b) => `<kbd class="pad ${/^[ABXY]$/.test(b) ? pad.kind + ' ' + b : ''}">${name(b)}</kbd>`;
-export const label = (key) => (pad.on && MAP[key.toUpperCase()] ? MAP[key.toUpperCase()].map(name).join(' + ') : key);
+export const label = (key) => (pad.on && MAP[key.toUpperCase()] ? MAP[key.toUpperCase()].map(name).join(' + ') : (!pad.on && said(key)) || key);
 export function glyphs(html) {
+  if (!pad.on && html?.includes('<kbd>'))
+    return html.replace(noMouse() ? ' or the middle mouse button' : '', '').replace(/<kbd>([^<]+)<\/kbd>/g, (all, k) => (said(k) ? `<kbd>${said(k).replace('<', '&lt;')}</kbd>` : all));
   if (!pad.on || !html || !html.includes('<kbd>')) return html;
   return html
     .replace('<kbd>1</kbd><kbd>2</kbd>', '<kbd>1</kbd>')
@@ -36,7 +40,7 @@ export const padKeys = () =>
   ].map(([a, b]) => [a, b.replace(/\b(A|B|X|Y|LB|RB|LT|RT|L3|R3|VIEW|MENU)\b/g, (k) => NAMES[pad.kind][k])]);
 
 const ID = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
-const LAYERS = ['#cine', '#note', '#card', '#coop', '#pause', '#journal', '#bag', '#menu', '#load'];
+const LAYERS = ['#cine', '#note', '#card', '#coop', '#pick', '#pause', '#journal', '#bag', '#menu', '#load'];
 const FOCUS = 'button:not([disabled]),select,input,summary,#map';
 const DEAD = 0.16;
 // a setting is as wide as its whole row
@@ -230,40 +234,18 @@ export class Controller {
     let k = 1;
     this.snap = Math.max(0, (this.snap || 0) - dt);
     if (this.opt.aimHelp !== false && (aimed || this.snap > 0)) {
-      const T = this.target(G);
+      const T = aimTarget(G);
       if (T) {
         const near = Math.atan(0.55 / T.d) + 0.03;
-        if (this.snap > 0 && T.off < 0.2) this.pull(G, T, dt * 11);
+        if (this.snap > 0 && T.off < 0.2) pullAim(G, T, dt * 11);
         else if (T.off < near) {
           k = 0.55;
-          if (R.m || L.m) this.pull(G, T, dt * 2.4);
+          if (R.m || L.m) pullAim(G, T, dt * 2.4);
         }
       }
     }
     G.yaw -= look.x * 2.9 * (1 + this.push * 0.5) * s * k * dt;
     G.pitch = clamp(G.pitch - look.y * 1.9 * s * k * dt * (this.opt.inv ? -1 : 1), -1.15, 1);
-  }
-  pull(G, T, q) {
-    q = Math.min(1, q);
-    G.yaw += T.dy * q;
-    G.pitch = clamp(G.pitch + T.dp * q, -1.15, 1);
-  }
-  // the enemy closest to the middle of the screen, if it can be seen
-  target(G) {
-    const c = G.g.cam.position;
-    let best = null;
-    for (const e of G.foes) {
-      if (e.dead || e.locked || e.dist > 45) continue;
-      const q = e.c.world('chest'),
-        dx = q.x - c.x,
-        dz = q.z - c.z,
-        flat = Math.hypot(dx, dz);
-      const dy = angDiff(G.yaw, Math.atan2(dx, dz)),
-        dp = Math.atan2(q.y - c.y, flat) - G.pitch,
-        off = Math.hypot(dy, dp);
-      if (off < 0.35 && (!best || off < best.off)) best = { q, dy, dp, off, d: flat };
-    }
-    return best && G.W.ray(c, best.q) >= 0.97 ? best : null;
   }
   // vibration follows the same blows that shake the camera
   feel(G) {

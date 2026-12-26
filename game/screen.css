@@ -1179,11 +1179,11 @@ select {
   letter-spacing: 0.03em;
 }
 .meters .fury b {
-  background: #a8481c;
+  background: color-mix(in srgb, var(--fury, #ff866c) 58%, #201008);
 }
 .meters #fur.full {
-  background: #ff7a2e;
-  box-shadow: 0 0 9px #ff5a14;
+  background: var(--fury, #ff866c);
+  box-shadow: 0 0 9px var(--fury, #ff866c);
 }
 .belt {
   display: flex;
@@ -1471,4 +1471,171 @@ kbd.pad.ps.Y {
 .mk.mate {
   font-weight: 700;
   text-shadow: 0 1px 4px #000;
+}
+
+/* Choosing a hunter */
+#hunters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.hunter {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  background: #0d151ad9;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--c);
+  color: var(--bone);
+  transition:
+    transform 0.2s,
+    border-color 0.2s;
+}
+.hunter:hover,
+.hunter:focus-visible {
+  border-color: var(--c);
+  outline: 2px solid var(--c);
+  transform: translateY(-4px);
+}
+.hunter img {
+  width: 100%;
+  height: clamp(150px, 34vh, 380px);
+  object-fit: cover;
+  object-position: 50% 12%;
+  background: radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--c) 30%, #0b1216), #0b1216 72%);
+}
+.hunter .who {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  padding: 12px 16px 0;
+}
+.hunter .who b {
+  font:
+    400 clamp(24px, 2.3vw, 38px)/1.1 Anton,
+    sans-serif;
+  text-transform: uppercase;
+}
+.hunter .who em {
+  font: 600 17px/1.2 var(--f);
+  color: var(--c);
+}
+.hunter .about {
+  display: grid;
+  gap: 7px;
+  padding: 8px 16px 16px;
+  font: 500 17px/1.28 var(--f);
+  color: var(--dim);
+}
+.hunter q {
+  color: var(--bone);
+}
+.hunter .good::before {
+  content: '+ ';
+  color: #8fd694;
+}
+.hunter .bad::before {
+  content: '− ';
+  color: var(--red);
+}
+.hunter strong {
+  color: var(--c);
+  text-transform: uppercase;
+}
+#cHunters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+#cHunters .btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px 6px 6px;
+  text-align: left;
+}
+#cHunters img {
+  width: 52px;
+  height: 58px;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+#cHunters small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--dim);
+}
+#cHunters .btn:hover {
+  background: #ffffff12;
+  border-color: var(--c);
+}
+#cHunters [aria-pressed='true'],
+#cHunters [aria-pressed='true']:hover {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 22%, #0b1216);
+}
+@media (max-width: 820px) {
+  #hunters,
+  #cHunters {
+    grid-template-columns: 1fr;
+  }
+  .hunter img {
+    height: 170px;
+  }
+}
+/* Powers */
+.pips {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.pips i {
+  width: 5px;
+  height: 14px;
+  background: #ffffff30;
+}
+.pips i.on {
+  background: #fff;
+  box-shadow: 0 0 5px #fff;
+}
+#ticks {
+  position: absolute;
+  left: calc(50% + 46px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+.mk.marked {
+  color: #8df5e2;
+}
+#team small {
+  color: var(--dim);
+}
+.bind {
+  font: 600 18px/1.1 var(--f);
+  text-transform: uppercase;
+  color: inherit;
+  background: none;
+  border: 1px solid var(--line);
+  padding: 0.4em 0.6em;
+  min-width: 3.4em;
+  text-align: center;
+  cursor: pointer;
+}
+.bind:hover,
+.bind:focus-visible {
+  border-color: #f2b84b;
+}
+.bind.wait {
+  color: #0b1015;
+  background: #f2b84b;
+}
+.bind.none {
+  color: #ff8a7a;
+}
+.bindBar .btn {
+  flex: none;
 }

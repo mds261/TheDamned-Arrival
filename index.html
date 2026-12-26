@@ -41,6 +41,7 @@
       </div>
       <div id="gun"></div>
       <div id="x"><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="ticks"></div>
       <div id="impact"></div>
       <div id="incoming"></div>
       <div id="action"></div>
@@ -149,6 +150,15 @@
         <div id="pBody"></div>
       </div>
     </div>
+    <div id="pick" class="lay panel">
+      <div class="box">
+        <header>
+          <h2 id="pickT">Who crosses the bridge?</h2>
+          <button class="back">Back <kbd>Esc</kbd></button>
+        </header>
+        <div id="hunters"></div>
+      </div>
+    </div>
     <div id="coop" class="lay panel">
       <div class="box">
         <header>
@@ -178,6 +188,9 @@
           <div id="cWho"></div>
           <div class="row"><button class="btn primary" id="cGo">Start</button><button class="btn" id="cNew">Start from night 1</button></div>
         </div>
+        <h3>Your hunter</h3>
+        <div id="cHunters"></div>
+        <p class="fine">Friends can pick the same one. If you return to a run you already joined, you keep the hunter and gear you had.</p>
         <p id="cMsg" role="status"></p>
       </div>
     </div>

@@ -1,6 +1,8 @@
 // The "Play online" screen: host a game and share its code, or join one.
 import { Room, MAX_PLAYERS, cleanCode, cleanName, makeCode } from './link.js';
 import { checkpoint, write } from './checkpoints.js';
+import { HUNTERS, whoIs } from './hunters.js';
+import { pickRow } from './select.js';
 
 const $ = (s) => document.querySelector(s);
 const SITE = 'https://mds261.github.io/TheDamned-Arrival/';
@@ -26,6 +28,7 @@ export function setupLobby({ opt, ui, launch, back }) {
     room = null;
   }
   function screen(which) {
+    pickRow($('#cHunters'), opt);
     $('#cPick').hidden = which !== 'pick';
     $('#cRoom').hidden = which !== 'room';
   }
@@ -60,7 +63,7 @@ export function setupLobby({ opt, ui, launch, back }) {
     room.onstate = roster;
     $('#cShow').textContent = room.code;
     const d = checkpoint('coop');
-    $('#cGo').textContent = d ? `Continue from night ${d.S.nights + 1}` : 'Start';
+    $('#cGo').textContent = d ? `Continue from night ${d.S.nights + 1} as ${HUNTERS[whoIs(d.S.who)].mid}` : 'Start';
     $('#cNew').hidden = !d;
     screen('room');
     roster();

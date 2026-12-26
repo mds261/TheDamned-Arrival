@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { V, clamp, lerp, damp, angDiff, rand, dist2, smooth } from './util.js';
 import { Body, Foe } from './entities.js';
-import { TRACKS, makeAxe, makeGun, makeCleaver } from './characters.js';
+import { Character, TRACKS, makeAxe, makeGun, makeCleaver } from './characters.js';
 import { backRig, sling } from './rig.js';
 import { FOES, GUNS } from './data.js';
+import { HUNTERS, WHO, whoIs } from './hunters.js';
 import { EVENT_INFO, logEvent, makeWorld } from './state.js';
 import { cleanName } from './link.js';
 import { checkpoint } from './checkpoints.js';
@@ -22,7 +23,7 @@ const ACTS = Object.keys(TRACKS),
   num = (n, lo, hi, d = 0) => (Number.isFinite(n) ? clamp(n, lo, hi) : d),
   at = (a) => V(num(a?.[0], -400, 400), num(a?.[1], -50, 60), num(a?.[2], -400, 400)),
   arr = (v) => [r2(v.x), r2(v.y), r2(v.z)];
-const F = { hunting: 1, siege: 2, stag: 4, call: 8, spit: 16, chg: 32, atk: 64, burn: 128, fire: 256, locked: 512, sus: 1024 };
+const F = { hunting: 1, siege: 2, stag: 4, call: 8, spit: 16, chg: 32, atk: 64, burn: 128, fire: 256, locked: 512, sus: 1024, mark: 2048 };
 const OTHER = {};
 
 /* ---------- poses on the wire ---------- */
@@ -97,34 +98,58 @@ class Mate extends Body {
     this.id = id;
     this.name = cleanName(name);
     this.color = COLORS[id % COLORS.length];
+    this.who = 'hunter';
     this.init(G, 'hero', id * 1.6 - 2.4, 74, 1, 0);
     Object.assign(this, { hp: 100, max: 100, r: 0.32, dead: false, down: false, crouch: 0, torch: false, hid: false, aim: 0, gunK: 'shotgun', blade: 0, line: new Stream() });
-    const c = this.c;
-    c.gripL = c.gripR = 1;
     this.axes = ['L', 'R'].map((x, i) => {
       const h = makeAxe(),
         b = makeAxe();
       h.position.set(i ? -0.005 : 0.005, -0.088, 0);
-      c.b['hand' + x].add(h);
       b.position.set(i ? -0.17 : 0.17, -0.02, -0.1);
       b.rotation.set(1.9, 0, i ? 0.2 : -0.2);
-      c.b.hips.add(b);
       return { h, b };
     });
     this.guns = Object.fromEntries(ARMS.map((k) => [k, makeGun(k)]));
     this.big = makeCleaver();
     this.big.position.set(-0.005, -0.088, 0);
-    c.b.handR.add(this.big);
     this.back = backRig();
-    c.b.chest.add(this.back);
     // a strip of coloured cloth on each arm tells the hunters apart
     const cloth = new THREE.MeshStandardMaterial({ color: this.color, roughness: 0.85 });
-    for (const n of ['armL', 'armR']) {
+    cloth.side = 2;
+    this.bands = ['armL', 'armR'].map(() => {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.071, 0.067, 0.05, 14, 1, true), cloth);
-      cloth.side = 2;
       m.position.y = -0.15;
-      c.b[n].add(m);
-    }
+      return m;
+    });
+    this.gear();
+  }
+  gear() {
+    const { b } = this.c;
+    this.c.gripL = this.c.gripR = 1;
+    this.axes.forEach((a, i) => {
+      b[i ? 'handR' : 'handL'].add(a.h);
+      b.hips.add(a.b);
+    });
+    b.handR.add(this.big);
+    b.chest.add(this.back);
+    b.armL.add(this.bands[0]);
+    b.armR.add(this.bands[1]);
+  }
+  // the same player, as the hunter they picked
+  become(who) {
+    if (this.who === who) return;
+    this.who = who;
+    const scene = this.G.g.scene;
+    scene.remove(this.c.root);
+    this.c = new Character(HUNTERS[who].model, 1, 0);
+    this.c.live = true;
+    scene.add(this.c.root);
+    this.gear();
+    this.sync();
+  }
+  // two people can play the same hunter, so a number comes with the name
+  get label() {
+    return `${this.id + 1} ${this.name}`;
   }
   row() {
     return this.last;
@@ -142,6 +167,8 @@ class Mate extends Body {
     this.blade = f & 16 ? 1 : 0;
     this.rage = Boolean(f & 32);
     this.gunK = ARMS[v[7]] || 'shotgun';
+    this.fury = clamp(v[9], 0, 20);
+    this.become(WHO[v[8]] || 'hunter');
     return true;
   }
   update(dt) {
@@ -203,7 +230,7 @@ class Mate extends Body {
     super.dispose();
   }
 }
-const POSE_AT = 8,
+const POSE_AT = 10,
   ROW = POSE_AT + 12;
 
 /* ---------- an enemy as a guest sees it ---------- */
@@ -229,6 +256,7 @@ class Puppet extends Foe {
     const G = this.G,
       D = this.D;
     this.healthT = 1.65;
+    if (this.callT > 0 && o.type !== 'burn') G.broke(o);
     let m = 1;
     if (D.armor && this.st !== 'stag' && o.dir) {
       const front = Math.abs(angDiff(this.yaw, Math.atan2(-o.dir.x, -o.dir.z))) < 1.2;
@@ -239,7 +267,7 @@ class Puppet extends Foe {
     this.hold = performance.now() + 260;
     G.co.send({
       t: 'hit', id: this.net, d: r2(d),
-      o: { type: o.type, head: o.head ? 1 : 0, big: o.big ? 1 : 0, silent: o.silent ? 1 : 0, poise: r2(o.poise), dir: o.dir ? [r2(o.dir.x), r2(o.dir.z)] : 0 }
+      o: { type: o.type, head: o.head ? 1 : 0, big: o.big ? 1 : 0, silent: o.silent ? 1 : 0, poise: r2(o.poise), a: o.a || 0, mark: o.mark ? 1 : 0, dir: o.dir ? [r2(o.dir.x), r2(o.dir.z)] : 0 }
     });
   }
   // what a hit looks and sounds like
@@ -286,6 +314,7 @@ class Puppet extends Foe {
     if (this.fl > 0 && (this.fl -= dt) <= 0) c.u.uFlash.value.setRGB(0, 0, 0);
     if (performance.now() > this.hold) this.hp = (B[4] / 1000) * this.maxHp;
     this.hunting = Boolean(f & F.hunting);
+    this.markT = f & F.mark ? 1 : 0;
     this.aw = B[7] / 100;
     this.st = f & F.stag ? 'stag' : f & F.siege ? 'siege' : this.hunting ? 'hunt' : f & F.sus ? 'sus' : 'idle';
     this.callT = f & F.call ? 0.8 : 0;
@@ -424,8 +453,8 @@ export class Coop {
   }
   me() {
     const { P, S } = this.G,
-      f = (P.down ? 1 : 0) | (P.dead ? 2 : 0) | (P.torch ? 4 : 0) | (P.hid ? 8 : 0) | (S.cleaver && S.blade === 'cleaver' ? 16 : 0) | (P.rage > 0 ? 32 : 0);
-    return [r2(P.p.x), r2(P.p.y), r2(P.p.z), r2(P.yaw), Math.ceil(P.hp), P.max, f, Math.max(0, ARMS.indexOf(P.gun)), ...pose(P.c)];
+      f = (P.down ? 1 : 0) | (P.dead ? 2 : 0) | (P.torch ? 4 : 0) | (P.hid ? 8 : 0) | (this.G.bigBlade() ? 16 : 0) | (P.rage > 0 ? 32 : 0);
+    return [r2(P.p.x), r2(P.p.y), r2(P.p.z), r2(P.yaw), Math.ceil(P.hp), P.max, f, Math.max(0, ARMS.indexOf(P.gun)), WHO.indexOf(whoIs(S.who)), Math.max(0, r2(P.rage)), ...pose(P.c)];
   }
 
   /* ---------- going down and getting up ---------- */
@@ -433,6 +462,7 @@ export class Coop {
     const G = this.G,
       P = G.P;
     if (P.down) return;
+    G.endFury();
     if (!this.mates.some((m) => !m.down && !m.dead)) {
       // the host decides when it is over, a guest just waits for that
       if (!this.guest) return G.die(why, true);
@@ -466,7 +496,7 @@ export class Coop {
     const G = this.G;
     for (const m of this.mates)
       if (m.down && near(m.p, 1.9)) {
-        pr.push({ k: 'E', t: 'Hold to help ' + m.name + ' up' });
+        pr.push({ k: 'E', t: 'Hold to help ' + m.label + ' up' });
         if (G.held('KeyE', 'mate' + m.id, 2, dt)) {
           this.guest ? this.send({ t: 'rev', id: m.id }) : m.peer.send({ t: 'up' });
           G.a.play('heal');
@@ -492,7 +522,7 @@ export class Coop {
     const f =
       (e.hunting ? F.hunting : 0) | (e.st === 'siege' ? F.siege : 0) | (e.st === 'stag' ? F.stag : 0) | (e.callT > 0 ? F.call : 0) |
       (e.spitT > 0 ? F.spit : 0) | (e.chg && e.chg.t < 0.9 ? F.chg : 0) | (e.atk && !e.atk.h && !e.atk.T.structure ? F.atk : 0) |
-      (e.burn > 0 ? F.burn : 0) | (e.fireT > 0 ? F.fire : 0) | (e.locked ? F.locked : 0) | (e.st === 'sus' ? F.sus : 0);
+      (e.burn > 0 ? F.burn : 0) | (e.fireT > 0 ? F.fire : 0) | (e.locked ? F.locked : 0) | (e.st === 'sus' ? F.sus : 0) | (e.markT > 0 ? F.mark : 0);
     const T = e.atk?.T,
       who = T === this.G.P ? 0 : T instanceof Mate ? T.id : -1;
     return [(e.net ||= 1 + (this.next = ((this.next || 0) + 1) % 60000) + 1000), KINDS.indexOf(e.k), e.c.v % 3, Math.round((e.c.scale / (e.D.scale || 1)) * 100), Math.ceil((1000 * Math.max(0, e.hp)) / e.maxHp), f, who, Math.round(clamp(e.aw) * 100), r2(e.p.x), r2(e.p.y), r2(e.p.z), r2(e.yaw), ...pose(e.c)];
@@ -507,7 +537,7 @@ export class Coop {
     }
     const rows = G.foes.filter((e) => !e.dead && !e.gone).map((e) => [e, this.row(e)]),
       a = G.allies.map((q) => [r2(q.p.x), r2(q.p.y), r2(q.p.z), r2(q.yaw), Math.ceil(q.hp), q.down ? 1 : 0, q.shots || 0, r2(q.gp), r2(q.low), ...pose(q.c)]),
-      base = { t: 'n', T, a, g: Math.ceil(G.W.gen.hp), c: Math.round(G.S.time), q: this.sounds };
+      base = { t: 'n', T, a, g: Math.ceil(G.W.gen.hp), c: Math.round(G.S.time), q: this.sounds, wd: G.wards.map((w) => [w.id, r2(w.x), r2(w.y), r2(w.z), r2(w.t), r2(w.used), w.by]) };
     if (G.siege) base.w = [G.siege.n, G.siege.k];
     const all = [[0, this.me()], ...this.mates.filter((m) => m.last).map((m) => [m.id, m.last])];
     for (const m of this.mates) {
@@ -522,11 +552,11 @@ export class Coop {
     if (this.mates.length && this.marks.length < 20) this.marks.push([o.by ?? 0, [e.net || 0, o.dir ? r2(o.dir.x) : 0, o.dir ? r2(o.dir.z) : 0, o.big ? 1 : 0, plate ? 1 : 0]]);
   }
   killed(e, o) {
-    this.send({ t: 'kill', id: e.net || 0, k: KINDS.indexOf(e.k), by: o.by ?? 0, at: arr(e.p), yaw: r2(e.yaw), o: { type: o.type, head: o.head ? 1 : 0, big: o.big ? 1 : 0, silent: o.silent ? 1 : 0, dir: o.dir ? [r2(o.dir.x), r2(o.dir.z)] : 0 } });
+    this.send({ t: 'kill', id: e.net || 0, k: KINDS.indexOf(e.k), by: o.by ?? 0, ally: o.ally ? 1 : 0, a: o.a || 0, at: arr(e.p), yaw: r2(e.yaw), o: { type: o.type, head: o.head ? 1 : 0, big: o.big ? 1 : 0, silent: o.silent ? 1 : 0, dir: o.dir ? [r2(o.dir.x), r2(o.dir.z)] : 0 } });
   }
   opening(m) {
     const { S, siege } = this.G;
-    return { t: 'start', id: m.id, run: S.run, nights: S.nights, night: S.night ? 1 : 0, time: Math.round(S.time), seed: S.world.seed, siege: siege ? [siege.n, siege.k] : 0, w: this.parts(), who: [[0, this.room.name], ...this.mates.filter((q) => q !== m).map((q) => [q.id, q.name])] };
+    return { t: 'start', id: m.id, run: S.run, lead: whoIs(S.who), nights: S.nights, night: S.night ? 1 : 0, time: Math.round(S.time), seed: S.world.seed, siege: siege ? [siege.n, siege.k] : 0, w: this.parts(), who: [[0, this.room.name], ...this.mates.filter((q) => q !== m).map((q) => [q.id, q.name])] };
   }
   // the host's game was started, loaded or restarted
   restarted() {
@@ -571,7 +601,7 @@ export class Coop {
         const o = m.o || {};
         e.hurt(num(m.d, 0, 20000), {
           type: String(o.type || 'axe'), head: Boolean(o.head), big: Boolean(o.big), silent: Boolean(o.silent), poise: num(o.poise, 0, 2000),
-          dir: Array.isArray(o.dir) ? V(num(o.dir[0], -1, 1), 0, num(o.dir[1], -1, 1)) : undefined, by: M.id
+          dir: Array.isArray(o.dir) ? V(num(o.dir[0], -1, 1), 0, num(o.dir[1], -1, 1)) : undefined, by: M.id, a: num(o.a, 0, 60000), mark: Boolean(o.mark)
         });
         break;
       }
@@ -588,6 +618,16 @@ export class Coop {
           e.yaw = num(m.yaw, -100, 100);
         }
         break;
+      case 'ward': {
+        const q = at(m.at);
+        if (M.who === 'cole' && !M.down && q.distanceTo(M.p) < 6) G.plant(q, M.id);
+        break;
+      }
+      case 'soak': {
+        const w = G.wards.find((x) => x.id === m.id);
+        if (w) w.used += num(m.d, 0, 60);
+        break;
+      }
       case 'noise':
         G.noise(num(m.r, 0, 50), at(m.at));
         break;
@@ -640,7 +680,12 @@ export class Coop {
     if (!M || !k || !Array.isArray(m.d)) return;
     this.G.a.play(k, M.p);
     M.kick = 1;
-    if (k !== 'crossbow' && M.gun) this.G.muzzle(M.gun, at(m.d).normalize());
+    const d = at(m.d).normalize();
+    if (k !== 'crossbow' && M.gun) this.G.muzzle(M.gun, d);
+    if (m.s) {
+      const from = V(M.p.x, M.p.y + 1.45, M.p.z).addScaledVector(d, 0.8);
+      this.G.tracer(from, from.clone().addScaledVector(d, 60 * this.G.W.ray(from, from.clone().addScaledVector(d, 60))));
+    }
   }
 
   /* ---------- guest: what comes in ---------- */
@@ -667,6 +712,7 @@ export class Coop {
           G.ui.say('INES', 'They are on the generator! Get them off it!');
         }
         S.time = num(m.c, 0, 9999);
+        if (Array.isArray(m.wd)) G.readWards(m.wd);
         if (m.w && G.siege) ((G.siege.n = m.w[0]), (G.siege.k = m.w[1]));
         for (const [k, x, y, z] of m.q || []) if (typeof k === 'string') G.a.play(k, x === undefined ? undefined : V(x, y, z));
         for (const [id, x, z, big, plate] of m.h || []) G.foes.find((e) => e.net === id && !e.dead)?.wound?.({ dir: x || z ? V(x, 0, z) : undefined, big, type: 'axe' }, plate);
@@ -683,6 +729,12 @@ export class Coop {
         break;
       case 'up':
         this.up();
+        break;
+      case 'stag':
+        G.reeled({ a: m.a, by: this.id });
+        break;
+      case 'burst':
+        G.burst(at(m.at));
         break;
       case 'left':
         this.remove(this.mate(m.id));
@@ -721,6 +773,7 @@ export class Coop {
       S.pts += Math.min(nights, 12) * 2;
     }
     Object.assign(S, { run: String(m.run).slice(0, 40), nights, night: Boolean(m.night), time: num(m.time, 0, 9999, 150), stash: {}, segs: null, slots: null, partialLoot: S.partialLoot || {} });
+    S.lead = whoIs(m.lead);
     S.world = makeWorld(num(m.seed, 0, 1e9, 1897));
     this.id = num(m.id, 1, 3, 1);
     this.snaps = new Stream();
@@ -829,7 +882,7 @@ export class Coop {
     if (!D) return;
     this.ended.set(m.id, performance.now());
     const q = m.o || {},
-      o = { type: String(q.type || ''), head: Boolean(q.head), big: Boolean(q.big), silent: Boolean(q.silent), dir: Array.isArray(q.dir) ? V(num(q.dir[0], -1, 1), 0, num(q.dir[1], -1, 1)) : undefined, by: m.by },
+      o = { type: String(q.type || ''), head: Boolean(q.head), big: Boolean(q.big), silent: Boolean(q.silent), dir: Array.isArray(q.dir) ? V(num(q.dir[0], -1, 1), 0, num(q.dir[1], -1, 1)) : undefined, by: m.by, ally: m.ally ? 1 : 0, a: m.a },
       e = G.foes.find((f) => f.net === m.id && !f.dead);
     if (m.by === this.id) {
       G.hitT = 0.16;

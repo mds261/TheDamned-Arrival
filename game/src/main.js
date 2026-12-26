@@ -9,6 +9,7 @@ import { DefaultLoadingManager } from 'three';
 import { setupMenu } from './menu.js';
 import { setupLobby } from './lobby.js';
 import { UI } from './ui.js';
+import { useKeys } from './keys.js';
 import { read } from './checkpoints.js';
 import { Controller } from './gamepad.js';
 
@@ -26,6 +27,7 @@ const opt = {
 const audio = new Audio();
 audio.vol = opt.vol;
 const ui = new UI({ opt, a: audio });
+useKeys(opt);
 const menu = setupMenu(opt, audio, ui, launch);
 let game;
 const lobby = setupLobby({ opt, ui, launch, back: () => menu() });
@@ -137,7 +139,7 @@ async function prepare() {
     session.title();
   };
   $('#bag .back').onclick = () => session.key('Tab');
-  $('#journal .back').onclick = () => session.key('KeyJ');
+  $('#journal .back').onclick = () => session.key('KeyM');
   return session;
 }
 

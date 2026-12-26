@@ -66,6 +66,29 @@ const TALK = {
     ['INES', 'Take fire. Take the violet kind. And come back, because I have run out of people to count.']
   ]
 };
+// what changes when someone else crosses the bridge
+const BY = {
+  mara: {
+    hunters: [
+      ['INES', 'Two voices left on the band. One is the Hunter, under your platform. Something down there is singing to him.'],
+      ['MARA', 'He opened the last carriage so we could run. I am not leaving him in it.'],
+      ['INES', 'The other is Cole. He dug graves for the prison. They locked him in the courtyard with the hangman, and the hangman did not stay dead.'],
+      ['INES', 'And there are nests. Red, wet, breathing. Burn three for me and I will make it worth the walk.']
+    ],
+    bitten: [
+      ['INES', 'You read it on my face. Yes. The first night. I count hours now instead of people.'],
+      ['INES', 'If I start to sing, Mara, do not be the one to do it. Ask Cole.']
+    ]
+  },
+  cole: {
+    hunters: [
+      ['INES', 'Two voices left on the band. Mara drove the last train in. Something on that platform sings to her.'],
+      ['INES', 'The other keeps ringing the prison bell. Three times, then a rest.'],
+      ['COLE', 'That is the Hunter. He led the Hangman off so I could cut myself loose. He is in my yard, in my place.'],
+      ['INES', 'And there are nests. Red, wet, breathing. Burn three for me and I will make it worth the walk.']
+    ]
+  }
+};
 const IDLE = [
   'Static, static, a man reading football scores from last spring. Static.',
   'If you find coffee, I will forgive anything.',
@@ -230,6 +253,47 @@ export const story = {
           for (const [w, t] of L) this.ui.say(w, t);
         }
   },
+  // after the first night, the radio brings each lead their own reason to go back
+  voices() {
+    const say = (w, t) => this.ui.say(w, t);
+    if (this.is('mara')) {
+      say('INES', 'You are alive. Good. The metro speakers just came on by themselves. Someone is reading out the stations.');
+      say('MARA', 'That is my platform. The Hunter stayed behind to open the last carriage. He is still alive.');
+      say('INES', 'East, then. And there is a man called Cole in the courtyard, north-west. We need them both.');
+    } else if (this.is('cole')) {
+      say('INES', 'You are alive. Good. Mara is on the radio from the metro, east. And under her, very faint, there is a bell.');
+      this.a.play('bell');
+      say('COLE', 'That is the prison bell. The Hunter drew the Hangman away and took my place. He is still ringing it.');
+      say('INES', 'The courtyard is north-west. Bring them both home.');
+    } else {
+      say('INES', 'You are alive. Good. I have two voices on the radio, Mara and Cole.');
+      say('INES', 'She is in the metro, east. He is in the courtyard, north-west. We need them both.');
+    }
+  },
+  // the Hunter, found in place of whoever is out looking for them. He hands over what the lead does not have.
+  thanks(a) {
+    const S = this.S,
+      say = (t) => this.ui.say('HUNTER', t);
+    if (a.k === 'mara') {
+      say('The carriage doors were stuck. Then she started reading out the stations, and I stopped wanting to leave.');
+      if (!S.shotgun) {
+        S.shotgun = true;
+        this.give('shells', 10);
+        this.P.mag.shotgun = 6;
+        say('Take the pump gun. You will want something for when they get close.');
+        this.ui.hint('<kbd>1</kbd><kbd>2</kbd> switch guns. <kbd>Z</kbd> tells allies to hold or follow.');
+      }
+      say('The tall ones in plate? Bullets slide off. Break their balance, then break them.');
+    } else {
+      say('You were supposed to keep walking, Cole.');
+      if (S.axes === false) {
+        S.axes = true;
+        say('Take my spare axes. They are quicker than that thing you carry.');
+        this.ui.hint('<kbd>4</kbd> changes between the cleaver and the axes. <kbd>Z</kbd> tells allies to hold or follow.');
+      }
+      say('I have been inside that cathedral. There are things growing on the pillars. Violet fire is all that hurts them.');
+    }
+  },
   sealTime() {
     const S = this.S;
     return S.mode === 'story' && S.mara && S.cole && S.nights >= 2 && !S.church;
@@ -276,6 +340,7 @@ export const story = {
   talk() {
     const S = this.S,
       k = this.talkKey();
+    const L = TALK[k] && ((S.mode === 'story' && BY[S.who]?.[k]) || TALK[k]);
     this.ui.clearSubs();
     if (S.nk >= 3 && !S.tonic) {
       S.tonic = 1;
@@ -289,10 +354,11 @@ export const story = {
     }
     if (S.talk === k || !TALK[k]) return this.ui.say('INES', IDLE[(this.idle = ((this.idle ?? -1) + 1) % IDLE.length)]);
     S.talk = k;
-    for (const [w, t] of TALK[k]) this.ui.say(w, t);
+    for (const [w, t] of L) this.ui.say(w, t);
     const gift = { start: { medkit: 1, shells: 4 }, night: { wood: 4, scrap: 3 }, hunters: { bottle: 2, medkit: 1 }, seals: { purge: 1, bottle: 1 }, bitten: { silver: 2 }, end: { purge: 2, medkit: 1 } }[k];
-    for (const q in gift) {
-      const left = this.give(q, gift[q]);
+    for (const g in gift) {
+      const [q, n] = this.ammo(g, gift[g]),
+        left = this.give(q, n);
       if (left) S.stash[q] = (S.stash[q] || 0) + left;
     }
     this.a.play('loot');
@@ -344,7 +410,7 @@ export const story = {
         { dur: 3.4, from: V(117.4, 1.7, -0.7), to: V(116.4, 1.5, -1.2), look: head, fov: 30, fov2: 38, title: [b.D.name, b.D.title], fn: () => { b.c.play('roar', { speed: 0.75 }); setTimeout(() => this.a.play('shriek', b.p), 500); } }
       ],
       () => {
-        this.ui.say('MARA', 'You are real? Then shoot her! She goes to ash when you crowd her, so watch behind you!');
+        this.ui.say(this.allies[0].tag, this.is('mara') ? 'Mara? You came back. Then shoot her! She goes to ash when you crowd her, so watch behind you!' : 'You are real? Then shoot her! She goes to ash when you crowd her, so watch behind you!');
         this.ui.hint('When the Matriarch comes apart she will reappear close by. Move, then punish the lunge.', 11);
       },
       { hold: 1 }
@@ -366,7 +432,7 @@ export const story = {
         { dur: 3.2, from: V(b.p.x + f.x * 3.2 - r.x * 0.8, 1.7, b.p.z + f.z * 3.2 - r.z * 0.8), to: V(b.p.x + f.x * 4.4 - r.x * 1.2, 1.4, b.p.z + f.z * 4.4 - r.z * 1.2), look: chest, fov: 34, title: [b.D.name, b.D.title], fn: () => { b.c.play('roar', { speed: 0.8 }); setTimeout(() => this.a.play('bellow', b.p), 450); this.shake = 0.6; } }
       ],
       () => {
-        this.ui.say('COLE', 'That is the Hangman! He charges in a straight line. Let him meet a wall!');
+        this.ui.say(this.allies[1].tag, this.is('cole') ? 'Cole! Behind you! He charges in a straight line. Let him meet a wall!' : 'That is the Hangman! He charges in a straight line. Let him meet a wall!');
         this.ui.hint('Dodge his charge near a wall and he will stun himself.', 11);
       },
       { hold: 1 }
@@ -382,13 +448,14 @@ export const story = {
     for (let i = 0; i < 3; i++) this.drop(b.p, ['purge', 'medkit', 'shells'][i], [1, 1, 6][i]);
     if (b.k === 'matriarch') {
       S.matron = true;
-      this.ui.say('MARA', 'She used to announce the stations. Every one of them, by heart.');
+      this.ui.say('MARA', this.is('mara') ? 'I worked with her nine years. She announced the stations. Every one of them, by heart.' : 'She used to announce the stations. Every one of them, by heart.');
     }
     if (b.k === 'hangman') {
       S.hangman = true;
       S.cleaverAt = [b.p.x, b.p.z];
       this.place_(this.finds[1], S.cleaverAt);
-      this.ui.say('COLE', 'Third time I have buried him. Take his blade. He will not be needing it, again.');
+      if (this.is('cole')) this.ui.say('COLE', 'Third time I have buried him. I will take the blade. He will not be needing it, again.');
+      else this.ui.say('COLE', 'Third time I have buried him. Take his blade. He will not be needing it, again.');
     }
     setTimeout(() => !this.P.dead && this.S === S && this.checkpoint(), 1500);
   },

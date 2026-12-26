@@ -54,6 +54,11 @@ export class Audio {
       case 'spike': N({ f: 340, f2: 1700, q: .8, t: .22, g: .9, a: .01 }); N({ f: 700, f2: 120, q: .6, t: .5, g: .9, type: 'lowpass', delay: .06 }); T({ f: 66, f2: 30, t: .5, g: .9 }); break;
       case 'stagger': T({ f: 96, f2: 38, t: .5, g: .6, type: 'triangle' }); N({ f: 800, q: 1, t: .3, g: .35 }); break;
       case 'fury': T({ f: 55, f2: 110, t: .9, g: .7, type: 'sawtooth', a: .05, wet: .8 }); T({ f: 82, f2: 165, t: .9, g: .4, type: 'sawtooth', a: .05, wet: .8 }); N({ f: 400, f2: 2600, q: .8, t: .7, g: .6, a: .04, wet: .8 }); break;
+      case 'track': for (const d of [0, .17]) { N({ f: 1900, q: 3, t: .05, g: .7, delay: d }); T({ f: 210, f2: 120, t: .09, g: .45, type: 'triangle', delay: d }); } break;
+      case 'chime': T({ f: 784, t: .5, g: .2, a: .01, wet: .6 }); T({ f: 587, t: .8, g: .2, a: .01, delay: .24, wet: .6 }); break;
+      case 'shovel': N({ f: 2600, f2: 900, q: 2, t: .22, g: .8, a: .004, wet: .4 }); T({ f: 640, f2: 520, t: .3, g: .16, type: 'triangle', wet: .6 }); N({ f: 260, q: .8, t: .35, g: .7, type: 'lowpass', delay: .05 }); break;
+      case 'crack': for (const d of [0, .09, .15]) N({ f: 1500 + d * 6000, q: 2.4, t: .07, g: .6, delay: d }); break;
+      case 'burst': T({ f: 90, f2: 30, t: .8, g: .9, a: .005, wet: .7 }); N({ f: 900, f2: 160, q: .6, t: .7, g: .9, a: .01, wet: .8 }); break;
       case 'furyReady': T({ f: 110, t: .7, g: .25, type: 'sawtooth', a: .02, wet: .7 }); T({ f: 165, t: .8, g: .16, type: 'sawtooth', a: .1, delay: .1, wet: .7 }); break;
       case 'seal': for (const [f, g] of [[73, .5], [110, .3], [155, .2], [233, .14]]) T({ f, t: 3.4, g, type: 'triangle', a: .02, wet: 1 }); N({ f: 260, q: 2, t: 2, g: .4, a: .6, wet: 1 }); break;
       case 'choir': for (const f of [220, 277, 330, 440, 554, 660]) T({ f, t: 9, g: .09, type: 'triangle', a: 2.4, vib: 4.6, wet: 1 }); break;
