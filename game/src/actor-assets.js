@@ -4,8 +4,15 @@ import * as THREE from 'three';
 const raw = new Map(), waiting = new Map();
 globalThis.ACTOR = (name, head, data) => { raw.set(name, { head, data }); waiting.get(name)?.(); };
 export const ACTOR_ROOT = 'game/assets/actors';
+const asked = new Map();
+// One request per file. A failed file is tried once more before giving up.
 function fetchScript(name, root) {
   if (raw.has(name)) return Promise.resolve();
+  if (!asked.has(name)) asked.set(name, request(name, root).catch(() => request(name, root)).catch((e) => { asked.delete(name); throw e; }));
+  return asked.get(name);
+}
+export const fetchSkins = (root = ACTOR_ROOT) => ['human_c', 'human_h', 'vamp_c', 'vamp_h', 'detail'].map((n) => fetchScript('tex_' + n, root));
+function request(name, root) {
   return new Promise((ok, no) => { waiting.set(name, ok); const s = document.createElement('script'); s.src = `${root}/${name}.js`; s.onerror = () => no(new Error('Missing character file ' + name)); s.onload = () => s.remove(); document.head.append(s); });
 }
 const bytes = (b) => { const s = atob(b), o = new Uint8Array(s.length); for (let i = 0; i < o.length; i++) o[i] = s.charCodeAt(i); return o; };
@@ -13,7 +20,7 @@ async function picture(name) { const im = new Image(); im.src = 'data:image/jpeg
 
 export const tex = {};
 export async function loadActorTextures(root = ACTOR_ROOT, size = 2048) {
-  const names = ['human_c', 'human_h', 'vamp_c', 'vamp_h', 'detail']; await Promise.all(names.map((n) => fetchScript('tex_' + n, root)));
+  const names = ['human_c', 'human_h', 'vamp_c', 'vamp_h', 'detail']; await Promise.all(fetchSkins(root));
   for (const n of names) {
     const im = await picture('tex_' + n);
     if (n === 'detail') { const w = im.width, l = im.height / w, c = document.createElement('canvas'); c.width = w; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const s = x.getImageData(0, 0, w, im.height).data, d = new Uint8Array(s.length), str = [5, 3.2, 4.5, 4, 6, 3]; // R albedo, G roughness, BA surface slope

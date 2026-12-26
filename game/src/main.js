@@ -3,8 +3,9 @@ import { World } from './world.js';
 import { Audio } from './audio.js';
 import { Game } from './game.js';
 import { kind, KIND_NAMES, ACTOR_FILES, charUni, detail } from './characters.js';
-import { loadActor, loadActorTextures } from './actor-assets.js';
+import { loadActor, loadActorTextures, fetchSkins } from './actor-assets.js';
 import { applyPhotoSurfaces, loadHdri, loadPhotoModels } from './assets.js';
+import { DefaultLoadingManager } from 'three';
 import { setupMenu } from './menu.js';
 import { UI } from './ui.js';
 import { read } from './checkpoints.js';
@@ -33,34 +34,87 @@ async function progress(value, text) {
   await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 }
 
+// Downloads begin on the title screen, so most of the wait is over before anyone presses start.
+const net = { done: 0, total: 0, moved: 0 };
+function moved() {
+  net.moved = performance.now();
+  if (net.show) ui.load(0.04 + 0.64 * Math.min(1, net.done / Math.max(net.total, 105)), `Loading the district ${Math.min(99, Math.floor((100 * net.done) / Math.max(net.total, 105)))}%`);
+}
+const track = (p) => {
+  net.total++;
+  return p.then((v) => {
+    net.done++;
+    moved();
+    return v;
+  });
+};
+let files;
+function download() {
+  if (files) return files;
+  let seen = 0;
+  DefaultLoadingManager.onProgress = (url, done, total) => {
+    net.done += done - seen;
+    net.total = Math.max(net.total, total + ACTOR_FILES.length + 5);
+    seen = done;
+    moved();
+  };
+  files = {
+    skins: Promise.all(fetchSkins().map(track)),
+    actors: Promise.all(ACTOR_FILES.map((name) => track(loadActor(name)))),
+    surfaces: applyPhotoSurfaces(),
+    models: loadPhotoModels()
+  };
+  for (const p of Object.values(files)) p.catch(() => {});
+  return files;
+}
+// Scenery has stand-ins, so a connection that goes quiet for 20 seconds never holds the game back.
+const optional = (promise, fallback) =>
+  new Promise((resolve) => {
+    const timer = setInterval(() => {
+      if (performance.now() - net.moved > 20000) finish(fallback);
+    }, 1000);
+    const finish = (v) => {
+      clearInterval(timer);
+      resolve(v);
+    };
+    promise.then(finish, () => finish(fallback));
+  });
+
 async function prepare() {
-  await progress(0.06, 'Loading the district');
+  net.show = true;
+  net.moved = performance.now();
+  await progress(0.04, 'Loading the district');
+  moved();
   const gfx = new Gfx($('#view'), opt.q);
-  const models = loadPhotoModels();
+  const get = download();
+  const quiet = setInterval(() => {
+    if (!net.show) return clearInterval(quiet);
+    const stuck = performance.now() - net.moved > 25000;
+    $('#retry').hidden = !stuck;
+    $('#retry').onclick = () => location.reload();
+    if (stuck) $('#load span').textContent = 'The connection has gone quiet. Wait, or reload to try again.';
+  }, 1000);
   const skins = loadActorTextures(undefined, opt.q === 'low' ? 1024 : 2048);
   const lighting = Promise.allSettled(
     ['overcast', 'night', 'dusk'].map((name) => loadHdri(gfx.r, `game/assets/hdri/${name}_1k.hdr`))
   );
-  await applyPhotoSurfaces();
-  await progress(0.24, 'Weathering the streets');
+  await optional(get.surfaces);
+  const props = await optional(get.models, {});
+  await get.actors;
+  await skins;
+  net.show = false;
+  $('#retry').hidden = true;
+  await progress(0.69, 'Weathering the streets');
   buildSurfaces();
   mats();
-  // Characters stream in alongside everything else; each one advances the bar as it lands.
-  let landed = 0;
-  await Promise.all([
-    skins,
-    ...ACTOR_FILES.map((name) =>
-      loadActor(name).then(() => ui.load(0.34 + (++landed * 0.36) / ACTOR_FILES.length, 'Waking the dead'))
-    )
-  ]);
   for (const name of KIND_NAMES) for (let v = 0; v < 3; v++) kind(name, v);
   detail.bias = { low: 0.6, medium: 1, high: 1.6 }[opt.q] || 1;
   detail.shadow = opt.q === 'high' ? 1 : 2;
-  const [dusk, night, dawn] = await lighting;
+  const [dusk, night, dawn] = await optional(lighting, [{}, {}, {}]);
   gfx.hdri = { dusk: dusk.value, night: night.value, dawn: dawn.value };
   await progress(0.73, 'Raising the barricades');
   const world = new World(gfx);
-  world.build(await models);
+  world.build(props);
   await progress(0.89, 'Lighting the fires');
   const session = new Game(gfx, world, audio, opt);
   session.returnToMenu = menu;
@@ -97,7 +151,8 @@ async function launch(mode, resume = false) {
     ui.show('#load', false);
   } catch (error) {
     console.error(error);
-    ui.load(0, 'Unable to start. Check WebGL 2 and your connection.');
+    net.show = false;
+    ui.load(0, /character file/.test(error.message) ? 'The download was interrupted. Check your connection and try again.' : 'Unable to start. This game needs WebGL 2: turn on graphics acceleration in your browser settings.');
     $('#retry').hidden = false;
     $('#retry').onclick = () => location.reload();
   }
@@ -122,3 +177,6 @@ function loop(now) {
   gfx.render();
   gfx.perf(ms);
 }
+
+// Let the title screen draw first.
+setTimeout(download, 600);

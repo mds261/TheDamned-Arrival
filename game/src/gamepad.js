@@ -66,7 +66,7 @@ export class Controller {
     if (this.read()) this.watch();
   }
   read() {
-    const L = [...(navigator.getGamepads?.() || [])].filter((p) => p?.connected && p.buttons.length >= 12);
+    const L = [...(navigator.getGamepads?.() || [])].filter((p) => p?.connected && p.mapping === 'standard');
     // the one being used wins, so an idle second device never gets in the way
     return L.find((p) => p.index === this.index) && !L.some((p) => p.index !== this.index && p.buttons.some((b) => b.pressed))
       ? L.find((p) => p.index === this.index)
