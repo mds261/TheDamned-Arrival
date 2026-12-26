@@ -2,7 +2,8 @@ import { Gfx, buildSurfaces, mats } from './gfx.js';
 import { World } from './world.js';
 import { Audio } from './audio.js';
 import { Game } from './game.js';
-import { kind, KIND_NAMES, charUni } from './characters.js';
+import { kind, KIND_NAMES, ACTOR_FILES, charUni, detail } from './characters.js';
+import { loadActor, loadActorTextures } from './actor-assets.js';
 import { applyPhotoSurfaces, loadHdri, loadPhotoModels } from './assets.js';
 import { setupMenu } from './menu.js';
 import { UI } from './ui.js';
@@ -33,6 +34,7 @@ async function prepare() {
   await progress(0.06, 'Loading the district');
   const gfx = new Gfx($('#view'), opt.q);
   const models = loadPhotoModels();
+  const skins = loadActorTextures(undefined, opt.q === 'low' ? 1024 : 2048);
   const lighting = Promise.allSettled(
     ['overcast', 'night', 'dusk'].map((name) => loadHdri(gfx.r, `game/assets/hdri/${name}_1k.hdr`))
   );
@@ -40,10 +42,17 @@ async function prepare() {
   await progress(0.24, 'Weathering the streets');
   buildSurfaces();
   mats();
-  for (let i = 0; i < KIND_NAMES.length; i++) {
-    await progress(0.34 + (i * 0.36) / KIND_NAMES.length, 'Waking the dead');
-    kind(KIND_NAMES[i]);
-  }
+  // Characters stream in alongside everything else; each one advances the bar as it lands.
+  let landed = 0;
+  await Promise.all([
+    skins,
+    ...ACTOR_FILES.map((name) =>
+      loadActor(name).then(() => ui.load(0.34 + (++landed * 0.36) / ACTOR_FILES.length, 'Waking the dead'))
+    )
+  ]);
+  for (const name of KIND_NAMES) for (let v = 0; v < 3; v++) kind(name, v);
+  detail.bias = { low: 0.6, medium: 1, high: 1.6 }[opt.q] || 1;
+  detail.shadow = opt.q === 'high' ? 1 : 2;
   const [dusk, night, dawn] = await lighting;
   gfx.hdri = { dusk: dusk.value, night: night.value, dawn: dawn.value };
   await progress(0.73, 'Raising the barricades');

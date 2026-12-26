@@ -257,6 +257,7 @@ export class Foe extends Body {
     }
     if (!this.hunting && this.st !== 'siege') this.alert();
     if (this.hp <= 0) return this.die(o);
+    if (o.type !== 'burn') this.c.jolt(o.big ? 1.1 : 0.6, rand(-1, 1));
     if (this.poise <= 0 && this.st !== 'stag' && !this.air) {
       this.poise = D.poise;
       this.st1 = this.st === 'siege' ? 'siege' : 'hunt';
@@ -736,6 +737,7 @@ export class Ally extends Body {
     this.on = false;
     this.met = false;
     this.cd = 1;
+    this.c.gripL = this.c.gripR = 1;
     this.gun = makeGun(k === 'mara' ? 'carbine' : 'shotgun');
     G.g.scene.add(this.gun);
     this.r = 0.34;

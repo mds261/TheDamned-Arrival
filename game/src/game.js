@@ -171,7 +171,7 @@ export class Game {
     this.axes = ['L', 'R'].map((x, i) => {
       const h = makeAxe(),
         b = makeAxe();
-      h.position.set(0, -0.07, 0.0);
+      h.position.set(i ? -0.005 : 0.005, -0.088, 0.0);
       c.b['hand' + x].add(h);
       b.position.set(i ? -0.17 : 0.17, -0.02, -0.1);
       b.rotation.set(1.9, 0, i ? 0.2 : -0.2);
@@ -1163,6 +1163,7 @@ export class Game {
       a.h.visible = !aim;
       a.b.visible = aim;
     });
+    P.c.gripL = P.c.gripR = 1;
     for (const k in this.guns) {
       const g = this.guns[k];
       g.visible = k === 'shotgun' || this.S.carbine;
@@ -2803,6 +2804,7 @@ export class Game {
       const delay = this.g.strike(P.p, this.yaw);
       setTimeout(() => this.a.play('thunder'), delay);
     }
+    this.W.tick(this.t);
     for (const b of this.W.bodies) b.visible = b.position.distanceTo(P.p) < 34;
     for (const l of this.W.loot) l.g.visible = l.g.position.distanceTo(P.p) < 38;
     this.applyLight(1 - Math.exp(-1.6 * rdt));

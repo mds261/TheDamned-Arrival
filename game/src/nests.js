@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { V, rng } from './util.js';
-import { U, flat } from './gfx.js';
+import { U, flat, MAT } from './gfx.js';
+import { sacGeo } from './kit.js';
 
 const SITES = [
   [-38, -34], [34, -32], [92, -3], [-32, 26],
@@ -8,20 +9,21 @@ const SITES = [
 ];
 
 function nestMaterial() {
-  const m = new THREE.MeshStandardMaterial({ color: 0x6b2530, roughness: .3, metalness: .08, emissive: 0x260309 });
+  const m = new THREE.MeshStandardMaterial({ color: 0x5c2f2b, roughness: .42, metalness: 0, emissive: 0, normalMap: MAT.flesh.normalMap, map: MAT.flesh.map });
   m.onBeforeCompile = s => {
     s.uniforms.uT = U.uT;
-    s.uniforms.uUV = U.uUV;
+    s.uniforms.uUV = U.uUV; s.uniforms.uNoise = U.uNoise;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vNestPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvNestPos=position;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vNestPos; uniform float uT,uUV;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vNestPos; uniform float uT,uUV; uniform sampler2D uNoise;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float vein=.5+.5*sin(vNestPos.x*9.+vNestPos.y*7.+vNestPos.z*5.+uT*2.4);
-        totalEmissiveRadiance+=vec3(.8,.025,.055)*(vein*.22+uUV*.75);`);
+        float a=texture2D(uNoise,vNestPos.xy*.55+vNestPos.z*.31).r, b=texture2D(uNoise,vNestPos.zy*.62-vNestPos.x*.27).g;
+        float vein=smoothstep(.05,0.,abs(a-b))*smoothstep(1.9,.5,length(vNestPos.xz)); float beat=.55+.45*pow(.5+.5*sin(uT*2.6-vNestPos.y*1.7),3.);
+        diffuseColor.rgb*=1.; totalEmissiveRadiance+=vec3(1.3,.07,.035)*vein*beat+vec3(.55,.2,1.)*uUV*(.25+vein);`);
   };
-  m.customProgramCacheKey = () => 'damned-nest-v1';
+  m.customProgramCacheKey = () => 'damned-nest-v2';
   return m;
 }
 
@@ -35,18 +37,18 @@ export class NestField {
     this.material = nestMaterial();
     SITES.forEach(([x, z], id) => {
       const R = this.r, group = new THREE.Group();
-      for (let j = 0; j < 7; j++) {
-        const m = new THREE.Mesh(new THREE.IcosahedronGeometry(R.range(.35, .82), 1), this.material);
-        m.position.set(R.range(-1.1, 1.1), R.range(.25, 1.25), R.range(-1.1, 1.1));
-        m.scale.set(R.range(.7, 1.4), R.range(.8, 1.6), R.range(.7, 1.4));
-        m.rotation.set(R() * 3, R() * 3, R() * 3);
-        m.castShadow = m.receiveShadow = true;
-        group.add(m);
+      const add = (g) => { const m = new THREE.Mesh(g, this.material); m.castShadow = m.receiveShadow = true; group.add(m); };
+      // a cluster of egg sacs, the tallest in the middle, on a mat of roots
+      for (let j = 0; j < 8; j++) {
+        const a = j * 2.4, d = j ? .45 + .11 * j : 0, s = j ? R.range(.42, .85) : 1.05, { g } = sacGeo(.62, j * 3 + id, 0);
+        add(g.clone().scale(s, s * R.range(1.15, 1.6), s).rotateZ(Math.cos(a) * -.16 * d).rotateY(R() * 6).translate(Math.sin(a) * d, s * .62, Math.cos(a) * d));
       }
-      for (let j = 0; j < 3; j++) {
-        const a = R() * Math.PI * 2, points = [];
-        for (let k = 0; k < 5; k++) points.push(V(Math.sin(a + k * .35) * k * .28, k * .22, Math.cos(a + k * .35) * k * .28));
-        group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 8, .055, 5, false), this.material));
+      for (let j = 0; j < 13; j++) {
+        const a = j * .483 + R.range(-.2, .2), L = R.range(1.3, 2.9), p = [], up = j % 3 === 0;
+        for (let k = 0; k < 7; k++) { const t = k / 6, q = a + Math.sin(t * 5 + j) * .28; p.push(up ? V(Math.sin(q) * (1.1 - t * .7), t * 2.1, Math.cos(q) * (1.1 - t * .7)) : V(Math.sin(q) * L * t, .16 * (1 - t) + .02, Math.cos(q) * L * t)); }
+        const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 14, .1, 5), P = g.attributes.position; // taper towards the tip
+        for (let i = 0; i < P.count; i++) { const t = Math.floor(i / 6) / 14, c = new THREE.CatmullRomCurve3(p).getPointAt(Math.min(1, t)), f = 1.1 - t; P.setXYZ(i, c.x + (P.getX(i) - c.x) * f, c.y + (P.getY(i) - c.y) * f, c.z + (P.getZ(i) - c.z) * f); }
+        add(g);
       }
       flat(group);
       group.position.set(x, .03, z);

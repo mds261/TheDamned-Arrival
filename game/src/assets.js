@@ -98,6 +98,12 @@ export async function loadPhotoModels(root = 'game/assets/models') {
           if (m.normalMap) m.normalMap.anisotropy = 8;
         }
       });
+      if (name === 'fire_hydrant') { // the file holds a clean and a weathered one side by side: keep the weathered one
+        const old = []; gltf.scene.traverse((o) => { if (o.isMesh && !/_aged/.test(o.name)) old.push(o); });
+        for (const o of old) o.removeFromParent();
+        const c = new THREE.Box3().setFromObject(gltf.scene).getCenter(new THREE.Vector3()), g = new THREE.Group(), s = gltf.scene;
+        s.position.x -= c.x; s.position.z -= c.z; g.add(s); out[name] = g; return;
+      }
       out[name] = gltf.scene;
     })
   );
