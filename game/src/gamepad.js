@@ -36,7 +36,7 @@ export const padKeys = () =>
   ].map(([a, b]) => [a, b.replace(/\b(A|B|X|Y|LB|RB|LT|RT|L3|R3|VIEW|MENU)\b/g, (k) => NAMES[pad.kind][k])]);
 
 const ID = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
-const LAYERS = ['#cine', '#note', '#card', '#pause', '#journal', '#bag', '#menu', '#load'];
+const LAYERS = ['#cine', '#note', '#card', '#coop', '#pause', '#journal', '#bag', '#menu', '#load'];
 const FOCUS = 'button:not([disabled]),select,input,summary,#map';
 const DEAD = 0.16;
 // a setting is as wide as its whole row
@@ -172,7 +172,7 @@ export class Controller {
     }
     G.stick = L.m ? L : null;
     this.feel(G);
-    if (P.dead) return;
+    if (P.dead || P.down) return;
     // sprint: click the left stick once, and it lasts until you slow down or aim
     if (this.hit('L3') && !now.R3) this.sprint = !this.sprint;
     if (L.m < 0.55 || now.LT || P.winded || P.wantC) this.sprint = this.sprint && this.hit('L3') && L.m >= 0.55 && !now.LT;

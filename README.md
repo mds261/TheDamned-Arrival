@@ -92,6 +92,20 @@ Quality can be changed in Settings. Changing quality reloads from the last check
 | Hunter sense, flashlight, ally orders | X, T, Z |
 | Pause and settings | P or Esc |
 
+### Playing online
+
+Choose **Play online** from the title screen to hold the safehouse with up to three friends, each on their own computer.
+
+- **Host:** choose Host a game, then send friends the invite link or the six-character code. Press Start at any time. Friends can also join while you play, and the code is in the pause menu.
+- **Join:** open the link, or choose Play online and enter the code.
+- The stash, fences, generator and defences are shared. Loot, gear and skills belong to each hunter. More hunters bring more enemies.
+- At zero health you go down instead of dying. A friend can hold **E** beside you to help you up. The night is lost when everyone is down or the generator fails.
+- The game keeps running while a menu is open. It ends for everyone when the host leaves. The host can continue later from the last checkpoint, and returning friends keep their gear.
+
+No account is needed. Players' computers connect directly to each other, so each can see the other's internet address: play with people you trust. Public services (Google and Cloudflare STUN, and the EMQX and HiveMQ message brokers) help the computers find each other, and the messages sent through the brokers are encrypted with the invite code. Some mobile, school and work networks block direct connections, and there is no relay server for those.
+
+The story is for one player.
+
 ### Controller
 
 Xbox, PlayStation, Switch Pro and other standard controllers work over USB or Bluetooth. Press any button to start using one: the on-screen hints and menus change to match. Moving the mouse or pressing a key changes them back.

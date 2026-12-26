@@ -6,6 +6,7 @@ const icons = {
   mCont: 'M6 3l14 9L6 21z',
   mNew: 'M4 20 19 5m-2 0 4-2-2 4M5 4l15 16M4 7l3-3 4 2-5 5zM13 6l4-2 3 3-2 4zM3 18l3 3m12 0 3-3',
   mHold: 'M12 2 3.5 5v6c0 5 4.4 9 8.5 11 4.1-2 8.5-6 8.5-11V5zM12 6v11M8 10h8',
+  mCoop: 'M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8.5 0a3 3 0 1 0 0-6M2 20c0-4 2.500-6 6-6s6 2 6 6zm14-6c3.500 0 6 2 6 6h-4',
   mKeys:
     'M2 6h20v13H2zM5 10h.2M8.5 10h.2M12 10h.2M15.5 10h.2M19 10h.2M5 13h.2M8.5 13h.2M12 13h.2M15.5 13h.2M19 13h.2M8 16h8',
   mSet: 'M10 2h4l.7 2.4 2 .9 2.3-1.1 2.6 3.8-1.7 2v3.7l1.7 2.2-2.6 3.8-2.3-1-2 .9L14 22h-4l-.7-2.4-2-.9-2.3 1-2.6-3.8 1.7-2.2V10L2.4 8 5 4.2l2.3 1.1 2-.9zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
@@ -83,6 +84,7 @@ export function setupMenu(opt, audio, ui, launch) {
   const desc = {
     mNew: 'Cross the quarantine bridge and survive the outbreak.',
     mHold: 'Fortify the safehouse against endless waves of vampires.',
+    mCoop: 'Hold the safehouse together with up to three friends.',
     mKeys: 'Review movement, combat and survival controls.',
     mSet: 'Adjust visuals, sound and controls.'
   };
@@ -175,7 +177,7 @@ export function setupMenu(opt, audio, ui, launch) {
   document.addEventListener('fullscreenchange', updateScreen);
   updateScreen();
   document.addEventListener('keydown', (e) => {
-    if (!menu.classList.contains('on')) return;
+    if (!menu.classList.contains('on') || $('#coop').classList.contains('on')) return;
     if ($('#card').classList.contains('on')) {
       if (e.code === 'Escape') ui.show('#card', false);
       return;

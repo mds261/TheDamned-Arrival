@@ -127,7 +127,8 @@ export class UI {
       .filter((a) => a.on)
       .map((a) => `<span>${a.name} <b>${a.down ? 'Down' : Math.ceil(a.hp)}</b></span>`)
       .join('');
-    this.set('#team', team + (S.pts ? `<span class="points">+${S.pts} SP <kbd>Tab</kbd></span>` : ''));
+    const crew = (this.G.co?.mates || []).map((m) => `<span style="color:${m.color}">${m.name} <b>${m.down ? 'Down' : Math.max(0, Math.ceil(m.hp))}</b></span>`).join('');
+    this.set('#team', crew + team + (S.pts ? `<span class="points">+${S.pts} SP <kbd>Tab</kbd></span>` : ''));
   }
   weapon() {
     const G = this.G,
@@ -145,7 +146,8 @@ export class UI {
       <div class="belt">${owned.map((k, i) => `<i class="${k === P.gun ? 'on' : ''}">${Object.keys(GUNS).indexOf(k) + 1}</i>`).join('')}${G.S.cleaver ? `<i class="on">4 ${G.blade().name}</i>` : ''}</div>`
     );
     let action = '';
-    if (P.reT > 0) action = `Reloading <progress max="1" value="${1 - P.reT / P.reloadDuration}"></progress>`;
+    if (P.down) action = 'You are down';
+    else if (P.reT > 0) action = `Reloading <progress max="1" value="${1 - P.reT / P.reloadDuration}"></progress>`;
     else if (P.useT > 0 && P.useF)
       action = `Healing <progress max="1" value="${1 - P.useT / 1.15}"></progress>`;
     else if (P.rage > 0) action = `Fury <progress max="1" value="${P.rage / 9}"></progress>`;
@@ -194,6 +196,10 @@ export class UI {
         top = Math.round((0.5 - _v.y * 0.5) * innerHeight);
       marks += `<div class="mk ${style}" style="left:${left}px;top:${top}px">${label}</div>`;
     };
+    for (const m of this.G.co?.mates || []) {
+      const d = Math.round(distance(m.p));
+      marker(m.p.x, m.p.y + (m.down ? 0.9 : 2.15), m.p.z, m.down ? 'mate warn' : 'mate', `<span style="color:${m.color}">${m.down ? 'Help ' : ''}${m.name}</span>${d > 14 ? ` ${d} m` : ''}`);
+    }
     for (const m of goals) marker(m.x, m.y || 2.2, m.z, 'goal', m.l || '');
     if (S.waypoint) marker(S.waypoint.x, 2, S.waypoint.z, 'goal pin', 'Waypoint');
     for (const e of foes) {

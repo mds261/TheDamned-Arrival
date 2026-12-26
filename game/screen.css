@@ -1411,3 +1411,64 @@ kbd.pad.ps.Y {
 #padcur[hidden] {
   display: none;
 }
+
+#coop .box {
+  max-width: 790px;
+}
+#coop .cols {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 26px;
+}
+#coop section .btn {
+  margin-top: 14px;
+}
+#coop input[type='text'] {
+  background: #0d151a;
+  border: 1px solid var(--line);
+  padding: 7px 12px;
+  width: 11em;
+  cursor: text;
+}
+.join {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.join input,
+#coop section .join .btn {
+  margin-top: 14px;
+}
+#cCode {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+#cShow,
+.invite b {
+  font: 400 44px/1.1 Anton, sans-serif;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+}
+.box .invite {
+  font-size: 18px;
+}
+#cWho p {
+  font-size: 19px;
+  color: var(--bone);
+}
+#cRoom .row {
+  justify-content: flex-start;
+  margin-top: 24px;
+}
+#coop #cMsg {
+  font-size: 18px;
+  color: var(--gold);
+  min-height: 1.4em;
+  margin-top: 20px;
+}
+#coop .fine {
+  margin-top: 26px;
+}
+.mk.mate {
+  font-weight: 700;
+  text-shadow: 0 1px 4px #000;
+}

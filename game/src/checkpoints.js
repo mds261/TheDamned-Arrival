@@ -1,5 +1,6 @@
 // Keep each mode independent and read the original single-slot format in place.
-const slots = { story: 'damnedStory', hold: 'damnedHold' };
+const slots = { story: 'damnedStory', hold: 'damnedHold', coop: 'damnedCoop', guest: 'damnedGuest' };
+const online = (mode) => mode === 'coop' || mode === 'guest';
 const memory = new Map();
 
 export function read(key) {
@@ -24,8 +25,8 @@ export function write(key, value) {
 }
 
 export function checkpoint(mode) {
-  const data = read(slots[mode]) || read('damnedSave');
-  if (!data?.S || (data.S.mode || 'story') !== mode) return null;
+  const data = read(slots[mode]) || (online(mode) ? null : read('damnedSave'));
+  if (!data?.S || (data.S.mode || 'story') !== (online(mode) ? 'hold' : mode)) return null;
   if (!Array.isArray(data.pos) || data.pos.length !== 3 || !data.pos.every(Number.isFinite)) return null;
   if (!Number.isFinite(data.yaw)) return null;
   return data;

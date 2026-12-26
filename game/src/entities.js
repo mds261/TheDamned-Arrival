@@ -5,7 +5,7 @@ import { FOES } from './data.js';
 const _a = V(),
   _b = V(),
   _d = V();
-class Body {
+export class Body {
   init(G, kind, x, z, scale = 1, variant) {
     this.G = G;
     this.p = V(x, 0, z);
@@ -70,7 +70,7 @@ export class Foe extends Body {
     super();
     this.k = k;
     const D = (this.D = FOES[k]);
-    this.init(G, D.model || k, x, z, (D.scale || 1) * (D.boss ? 1 : rand(0.95, 1.05)), o.variant);
+    this.init(G, D.model || k, x, z, (D.scale || 1) * (o.scale || (D.boss ? 1 : rand(0.95, 1.05))), o.variant);
     this.callT = this.healthT = this.fl = 0;
     this.hp = this.maxHp = D.hp * (o.hpx || 1) * (G.foeHp || 1);
     this.poise = D.poise;
@@ -115,7 +115,15 @@ export class Foe extends Body {
   target() {
     const G = this.G;
     let b = G.P,
-      bd = G.P.dead ? 1e9 : dist2(this.p, G.P.p) * 0.8 + Math.abs(G.P.p.y - this.p.y) * 2;
+      bd = G.P.dead || G.P.down ? 1e9 : dist2(this.p, G.P.p) * 0.8 + Math.abs(G.P.p.y - this.p.y) * 2;
+    for (const m of G.co?.mates || [])
+      if (!m.dead && !m.down) {
+        const d = dist2(this.p, m.p) * 0.8 + Math.abs(m.p.y - this.p.y) * 2;
+        if (d < bd) {
+          bd = d;
+          b = m;
+        }
+      }
     for (const a of G.allies)
       if (a.on && !a.down) {
         const d = dist2(this.p, a.p);
@@ -135,7 +143,7 @@ export class Foe extends Body {
       this.G.a.play({ stalker: 'click', knight: 'knight', brute: 'bellow', hangman: 'bellow', spitter: 'gurgle', matriarch: 'shriek' }[this.k] || 'alert', this.p);
       for (const e of this.G.foes)
         if (e !== this && !e.dead && !e.hunting && dist2(e.p, this.p) < 11)
-          ((e.aw = Math.max(e.aw, 0.7)), (e.wp = this.G.P.p.clone()), e.st === 'idle' && (e.st = 'sus'));
+          ((e.aw = Math.max(e.aw, 0.7)), (e.wp = this.G.nearest(this.p).p.clone()), e.st === 'idle' && (e.st = 'sus'));
     }
   }
   hear(p, r) {
@@ -154,7 +162,7 @@ export class Foe extends Body {
   }
   see(dt) {
     const G = this.G,
-      P = G.P,
+      P = G.nearest(this.p),
       d = this.dist;
     this.lt -= dt;
     if (this.lt <= 0) {
@@ -171,7 +179,7 @@ export class Foe extends Body {
     if (P.torch) R *= 1.3;
     if (this.feed) R *= 0.7;
     const an = Math.abs(angDiff(this.yaw, Math.atan2(P.p.x - this.p.x, P.p.z - this.p.z)));
-    const sees = !P.dead && this.los && d < R && (an < 1.05 || (d < 1.4 && P.crouch < 0.5));
+    const sees = !P.dead && !P.down && this.los && d < R && (an < 1.05 || (d < 1.4 && P.crouch < 0.5));
     if (sees) {
       this.aw += dt * ((1 - d / R) * 2.4 + 0.35) * (G.S.sk.ghost ? 0.65 : 1);
       if (this.aw > 0.45 && this.st === 'idle') {
@@ -203,7 +211,7 @@ export class Foe extends Body {
       return;
     }
     const re = D.reach * (n === 'lunge' ? 1.2 : 1) + 0.3;
-    for (const q of [G.P, ...G.allies]) {
+    for (const q of G.party()) {
       if (q.dead || q.down || q.on === false) continue;
       const d = dist2(this.p, q.p);
       if (
@@ -222,7 +230,7 @@ export class Foe extends Body {
     _a.set(this.p.x + Math.sin(this.yaw) * 2.4, 0.1, this.p.z + Math.cos(this.yaw) * 2.4);
     G.g.puff(_a, 60, { c: [0.2, 0.17, 0.14], a: 0.5, sp: 9, s: 0.22, life: 0.9, g: 5, up: 0.3, grow: 0.6 });
     G.g.sparks(_a, 30);
-    for (const q of [G.P, ...G.allies])
+    for (const q of G.party())
       if (
         !q.dead &&
         !q.down &&
@@ -235,6 +243,7 @@ export class Foe extends Body {
   }
   hurt(d, o = {}) {
     if (this.dead) return;
+    if (o.type !== 'burn') this.by = o.by ?? 0;
     const G = this.G,
       D = this.D;
     this.healthT = 1.65;
@@ -256,6 +265,7 @@ export class Foe extends Body {
       }
     }
     d *= m;
+    if (o.type !== 'burn') G.co?.mark(this, o, m < 1);
     this.hp -= d;
     this.c.u.uFlash.value.setRGB(...(D.boss ? [0.035, 0.005, 0.003] : [0.16, 0.02, 0.01]));
     this.fl = 0.12;
@@ -297,6 +307,7 @@ export class Foe extends Body {
   }
   die(o = {}) {
     const G = this.G;
+    o.by ??= this.by;
     this.dead = true;
     this.dt = 0;
     this.atk = this.chg = null;
@@ -312,7 +323,7 @@ export class Foe extends Body {
   }
   update(dt) {
     const G = this.G,
-      P = G.P,
+      P = G.nearest(this.p),
       W = G.W,
       D = this.D,
       c = this.c;
@@ -405,7 +416,7 @@ export class Foe extends Body {
         else {
           G.a.play('step', this.p);
           if (!A.safe)
-            for (const q of [P, ...G.allies])
+            for (const q of G.party())
               if (!q.dead && !q.down && q.on !== false && this.p.distanceTo(q.p) < 1.7) {
                 q.hurt(D.dmg * 1.3, this);
                 break;
@@ -601,7 +612,7 @@ export class Foe extends Body {
     }
     if (this.clear) _d.subVectors(T.p, this.p).setY(0).normalize();
     else {
-      if (!W.dirTo(this.p.x, this.p.z, _d)) _d.subVectors(T.p, this.p).setY(0).normalize();
+      if (!W.dirTo(this.p.x, this.p.z, _d, T.fld)) _d.subVectors(T.p, this.p).setY(0).normalize();
     }
     if (this.hitCol && Math.sin(this.t * 1.3) > 0.2) {
       const x = _d.x;
@@ -624,7 +635,7 @@ export class Foe extends Body {
       dy = Math.abs(T.p.y - this.p.y);
     if (this.k === 'warlord') return this.boss(dt, T, d);
     this.path(T, dt);
-    if (T === G.P && G.P.dead) return 0;
+    if (T.dead || T.down) return 0;
     if (this.k === 'matriarch') return this.matriarch(dt, T, d);
     if (this.k === 'hangman' && this.hangman(dt, T, d)) return 0;
     if (this.k === 'spitter') {
@@ -742,7 +753,7 @@ export class Foe extends Body {
         G.a.play('heavy', this.p);
         G.g.puff(this.p, 6, { c: [0.16, 0.15, 0.14], a: 0.4, sp: 2, s: 0.12, life: 0.7, g: 1, grow: 0.6 });
       }
-      for (const q of [G.P, ...G.allies])
+      for (const q of G.party())
         if (!C.hit && !q.dead && !q.down && q.on !== false && Math.abs(q.p.y - this.p.y) < 1.2 && dist2(q.p, this.p) < this.r + 0.75) {
           const hp = q.hp;
           q.hurt(this.D.dmg * 1.15, this, true);
@@ -1053,7 +1064,7 @@ export class Ally extends Body {
     this.wait = V(x, 0, z);
   }
   hurt(d) {
-    if (this.down) return;
+    if (this.down || this.G.co?.guest) return;
     this.hp -= d * 0.7;
     this.G.g.blood(this.c.world('chest'), null, 8);
     if (this.hp <= 0) {
@@ -1072,6 +1083,7 @@ export class Ally extends Body {
       P = G.P,
       W = G.W,
       c = this.c;
+    if (G.co?.guest) return G.co.ally(this, dt);
     this.t += dt;
     this.cd -= dt;
     const s = {};
@@ -1182,6 +1194,7 @@ export class Ally extends Body {
         const sg = this.k === 'cole';
         this.cd = sg ? rand(1.2, 1.7) : rand(0.45, 0.8);
         if (!sg || bd < 13) {
+          this.shots = (this.shots || 0) + 1;
           G.a.play(sg ? 'shotgun' : 'carbine', this.p);
           const dir = V().subVectors(q, _a).normalize();
           G.muzzle(this.gun, dir);

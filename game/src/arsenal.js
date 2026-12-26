@@ -81,7 +81,7 @@ export const arsenal = {
   // damage with no attacker: acid and flame underfoot
   scald(d) {
     const P = this.P;
-    if (P.dead || P.ex || P.tw || this.god || P.roll > 0 || P.scaldT > this.t) return;
+    if (P.dead || P.down || P.ex || P.tw || this.god || P.roll > 0 || P.scaldT > this.t) return;
     P.scaldT = this.t + 0.42;
     P.hp -= d * (DIFFICULTY[this.opt.diff] || DIFFICULTY.hunter)[1] * (P.rage > 0 ? 0.6 : 1);
     P.hurtT = Math.max(P.hurtT, 0.6);

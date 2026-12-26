@@ -61,6 +61,7 @@
           <button id="mCont" hidden>Continue</button>
           <button id="mNew" class="selected">New game</button>
           <button id="mHold">Hold the line</button>
+          <button id="mCoop">Play online</button>
           <button id="mKeys">Controls</button>
           <button id="mSet">Settings</button>
         </nav>
@@ -146,6 +147,38 @@
           ><button class="btn" id="pQuit">Quit to title</button>
         </div>
         <div id="pBody"></div>
+      </div>
+    </div>
+    <div id="coop" class="lay panel">
+      <div class="box">
+        <header>
+          <h2>Play online</h2>
+          <button class="back">Back <kbd>Esc</kbd></button>
+        </header>
+        <div id="cPick">
+          <label class="set">Your name<input id="cName" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Hunter" /></label>
+          <div class="cols">
+            <section>
+              <h3>Host</h3>
+              <p>Open a game of Hold the Line and invite up to three friends.</p>
+              <button class="btn primary" id="cHost">Host a game</button>
+            </section>
+            <section>
+              <h3>Join</h3>
+              <p>Enter the six-character code from the host.</p>
+              <div class="join"><input id="cCode" type="text" maxlength="6" autocomplete="off" spellcheck="false" aria-label="Invite code" placeholder="CODE" /><button class="btn" id="cJoin">Join</button></div>
+            </section>
+          </div>
+          <p class="fine">Players connect directly to each other, so their computers can see each other's internet address. Play with people you trust.</p>
+        </div>
+        <div id="cRoom" hidden>
+          <h3>Invite code</h3>
+          <div class="join"><b id="cShow"></b><button class="btn" id="cCopy">Copy invite link</button></div>
+          <h3>Hunters</h3>
+          <div id="cWho"></div>
+          <div class="row"><button class="btn primary" id="cGo">Start</button><button class="btn" id="cNew">Start from night 1</button></div>
+        </div>
+        <p id="cMsg" role="status"></p>
       </div>
     </div>
     <div id="card" class="lay">

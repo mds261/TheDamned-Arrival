@@ -39,6 +39,7 @@ export class ThreatDirector {
     const near = G.foes.filter(e => !e.dead && (e.hunting || e.st === 'siege') && e.dist < 30).length;
     const target = clamp((S.night ? .42 : .1) + near * .08 + this.noiseLevel * .3, 0, 1);
     w.threat = damp(w.threat || 0, target, 1.4, dt);
+    if (G.co?.guest) return;
     if (w.event) {
       w.eventT -= dt;
       if (w.eventT <= 0) {

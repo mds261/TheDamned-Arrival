@@ -133,7 +133,7 @@ export function drawMap(game) {
 }
 
 // Fixed north-up view. Reveal enemies only as they approach the wire.
-export function drawPerimeter({ W, P, foes, allies, yaw }, canvas) {
+export function drawPerimeter({ W, P, foes, allies, yaw, co }, canvas) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.save();
@@ -186,6 +186,7 @@ export function drawPerimeter({ W, P, foes, allies, yaw }, canvas) {
   for (const e of foes) {
     if (!e.dead && Math.abs(e.p.x) < 27 && Math.abs(e.p.z - 80) < 24) dot(e.p, 1, '#ff5241');
   }
+  for (const m of co?.mates || []) dot(m.p, 1.4, m.down ? '#ff7162' : m.color);
   for (const a of allies) if (a.on) dot(a.p, 1, a.down ? '#ffb747' : '#52dbd3');
   ctx.fillStyle = '#ffca72';
   ctx.fillRect(W.gen.x - 1.25, W.gen.z - 1.25, 2.5, 2.5);

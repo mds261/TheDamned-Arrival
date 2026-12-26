@@ -117,7 +117,7 @@ const ARMS = ['armL', 'foreL', 'handL', 'armR', 'foreR', 'handR'];
 function stance(a) { const T = a.tr; if (!T.front) return 0; const h = T.hit[0], t = a.t + 0.05; return t < h * 0.62 ? -0.55 * smooth(0, h * 0.55, t) : t < h + 0.05 ? lerp(-0.55, 1, smooth(h * 0.62, h + 0.03, t)) : 1 - smooth(h + (T.dur - h) * 0.3, T.dur, t); }
 export class Character {
   constructor(k, scale = 1, variant) {
-    const K = (this.K = kind(k, variant ?? serial++)); this.kind = this.style = k; this.scale = scale; this.h = K.h * scale;
+    const K = (this.K = kind(k, (this.v = variant ?? serial++))); this.kind = this.style = k; this.scale = scale; this.h = K.h * scale;
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.contact = contactShadow(); this.root.add(this.body, this.contact); this.root.scale.setScalar(scale);
     this.bones = RIG.map(([n], i) => { const b = new THREE.Bone(); b.name = n; b.position.fromArray(K.A.off[i]); return b; }); RIG.forEach(([, p], i) => { if (p) this.bones[BI[p]].add(this.bones[i]); }); this.b = Object.fromEntries(RIG.map(([n], i) => [n, this.bones[i]]));
     this.mat = charMaterial(K.glow || 0, K.A.skin); this.u = this.mat.userData.u; const mesh = (this.mesh = new THREE.SkinnedMesh(K.g, this.mat)); mesh.userData.lod = K.A.lod; mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = depthMat; mesh.frustumCulled = false;
@@ -129,7 +129,7 @@ export class Character {
   jolt(a = 1, x = 0) { this.kick = Math.min(1.4, (this.kick || 0) + a); this.fx = x; }
   set(n, x, y = 0, z = 0) { const i = BI[n] * 3; this.tgt[i] = x; this.tgt[i + 1] = y; this.tgt[i + 2] = z; }
   add(n, x, y = 0, z = 0) { const i = BI[n] * 3; this.tgt[i] += x; this.tgt[i + 1] += y; this.tgt[i + 2] += z; }
-  update(dt, s) { // s: speed, rel (move dir relative to facing), crouch, aim, pitch, cling, down
+  update(dt, s) { this.s = s; // s: speed, rel (move dir relative to facing), crouch, aim, pitch, cling, down
     const c = this, K = c.K, p = K.p, und = K.und; c.t += dt; const sp = (s.speed || 0) / c.scale, jog = (c.jog = damp(c.jog, smooth(2.2, 3.3, sp), 10, dt)), fast = (c.fast = damp(c.fast || 0, smooth(3.9, 5.7, sp), 8, dt)), run = (c.run = jog * lerp(0.62, 1, fast)), go = (c.go = damp(c.go, clamp(sp / 0.9), 12, dt)), cr = (c.cr = damp(c.cr || 0, s.crouch || 0, 11, dt)), aim = s.aim ? 1 : 0; c.aimW = damp(c.aimW, aim, 14, dt); c.lk = damp(c.lk || 0, s.look || 0, 12, dt);
     const W = G.walk, J = G.jog, R = G.sprint, leg = p.ul + p.ll, limp = (K.limp || 0) * (1 - run), act = c.act, env = act ? stance(act) : 0;
     const amp = go * lerp(lerp(0.82, 1, Math.min(1, sp / 2)), lerp(lerp(0.78, 1, smooth(2.2, 4.4, sp)), 1, fast), jog) * (1 - cr * 0.2) * (1 - Math.abs(env) * 0.6);

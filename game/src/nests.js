@@ -117,12 +117,13 @@ export class NestField {
   update(dt, G) {
     for (const n of this.list) {
       if (!n.active || n.dead) continue;
-      const d = Math.hypot(n.x - G.P.p.x, n.z - G.P.p.z), visible = d < 65;
+      const N = G.nearest(n).p, d = Math.hypot(n.x - N.x, n.z - N.z), visible = d < 65;
       n.group.visible = visible;
       n.light.on = visible;
       if (!visible) continue;
       n.group.rotation.y += dt * .025;
       n.group.scale.setScalar(1 + Math.sin(G.t * 2 + n.id) * .025);
+      if (G.co?.guest) continue;
       n.spawnT -= dt;
       if (n.spawnT <= 0 && n.spawned < 5 && d < 48 && G.foes.length < 28) {
         n.spawnT = (G.S.night ? 8 : 14) + this.r() * 7;
@@ -138,11 +139,16 @@ export class NestField {
 
   hurt(n, d, G) {
     if (!n.active || n.dead) return;
+    if (G.co?.guest) { G.co.send({ t: 'nest', i: this.list.indexOf(n), d }); d = 0; }
     n.hp -= d;
     if (n.hp > 0) {
       G.g.puff(V(n.x, 1, n.z), 5, { c: [.35, .015, .03], a: .6, sp: 2, s: .06, life: .5, g: 2 });
       return;
     }
+    this.fall(n, G);
+  }
+
+  fall(n, G) {
     n.dead = true;
     n.active = false;
     n.group.visible = false;

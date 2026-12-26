@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { bakeClips, charMaterial } from './characters.js';
 import { rand, clamp, dist2, V } from './util.js';
+import { HUSK } from './coop.js';
 
 const N = 300,
   F = 12,
@@ -88,6 +89,7 @@ export class Horde {
     e.yaw = a.yaw;
     e.c.ph = a.ph;
     e.wild = a;
+    if (G.co) e.net = HUSK + this.list.indexOf(a);
     e.provoked = provoked;
     e.cd = rand(0.2, 0.9);
     if (provoked && G.inside(G.P.p)) e.st = 'siege';
@@ -114,7 +116,35 @@ export class Horde {
       bt = t;
       best = a;
     }
-    if (best && this.G.W.ray(o, _p.set(best.x, 1.1, best.z)) > 0.97) this.wake(best, 1);
+    if (best && this.G.W.ray(o, _p.set(best.x, 1.1, best.z)) > 0.97) this.G.co?.guest ? this.G.co.husk(this.list.indexOf(best), best) : this.wake(best, 1);
+  }
+  // a guest shot at this one
+  call(i) {
+    const a = this.list[i];
+    if (this.on && a && !a.out && a.gone <= 0) this.wake(a, 1);
+  }
+  // the whole crowd in 1800 bytes: where, which way, how fast, and who has stepped out of it
+  write() {
+    const b = new Int16Array(N * 3);
+    this.list.forEach((a, i) => {
+      b[i * 3] = Math.round(a.x * 100);
+      b[i * 3 + 1] = Math.round(a.z * 100);
+      b[i * 3 + 2] = (Math.round((a.yaw * 256) / (Math.PI * 2)) & 255) | ((a.out ? 1 : a.gone > 0 ? 2 : 0) << 8) | (Math.min(15, Math.round(a.v * 6)) << 10);
+    });
+    return b.buffer;
+  }
+  read(buf) {
+    if (buf.byteLength !== N * 6) return;
+    const b = new Int16Array(buf);
+    this.list.forEach((a, i) => {
+      const q = b[i * 3 + 2];
+      a.tx = b[i * 3] / 100;
+      a.tz = b[i * 3 + 1] / 100;
+      a.ty = ((q & 255) / 256) * Math.PI * 2;
+      a.away = (q >> 8) & 3;
+      a.tv = (q >> 10) / 6;
+      if (Math.hypot(a.tx - a.x, a.tz - a.z) > 4) ((a.x = a.tx), (a.z = a.tz), (a.yaw = a.ty));
+    });
   }
   near(p, r) {
     if (!this.on) return;
@@ -123,11 +153,12 @@ export class Horde {
   update(dt) {
     if (!this.on) return;
     const G = this.G,
-      P = G.P,
-      open = !P.dead && !G.inside(P.p) && !G.movie;
+      guest = G.co?.guest,
+      out = [G.P, ...(G.co?.mates || [])].filter((q) => !q.dead && !q.down && !G.inside(q.p)),
+      open = out.length > 0 && !G.movie;
     // real ones that no longer need to be: back into the crowd
     let siege = 0;
-    for (const e of G.foes) {
+    if (!guest) for (const e of G.foes) {
       if (e.dead) continue;
       if (!e.wild) {
         siege++;
@@ -154,6 +185,17 @@ export class Horde {
     this.k = ((this.k || 0) + 1) % 5;
     for (let i = 0; i < N; i++) {
       const a = this.list[i];
+      if (guest) {
+        if (a.out && (a.out.dead || !G.foes.includes(a.out))) a.out = null;
+        if (a.away || a.out || a.tx === undefined) continue;
+        const e = Math.min(1, dt * 5);
+        a.x += (a.tx - a.x) * e;
+        a.z += (a.tz - a.z) * e;
+        a.tx += Math.sin(a.ty) * a.tv * dt;
+        a.tz += Math.cos(a.ty) * a.tv * dt;
+        a.yaw += Math.atan2(Math.sin(a.ty - a.yaw), Math.cos(a.ty - a.yaw)) * e;
+        a.v = a.tv;
+      } else {
       if (a.out) {
         if (!a.out.dead && G.foes.includes(a.out)) continue;
         a.out = null;
@@ -163,6 +205,8 @@ export class Horde {
         if ((a.gone -= dt) <= 0) this.place(a, 38);
         continue;
       }
+      let P = out[0] || G.P;
+      for (const q of out) if (dist2(q.p, a) < dist2(P.p, a)) P = q;
       const px = P.p.x - a.x,
         pz = P.p.z - a.z,
         pd = Math.hypot(px, pz);
@@ -228,9 +272,10 @@ export class Horde {
         a.x += Math.sin(a.yaw) * a.v * dt;
         a.z += Math.cos(a.yaw) * a.v * dt;
       }
+      }
       a.w += ((a.v > 0.15 ? 1 : 0) - a.w) * Math.min(1, dt * 5);
       a.ph += dt * (a.w > 0.3 ? Math.max(0.2, a.v / 1.25) : 0.27);
-      if (i % 5 === this.k)
+      if (i % 5 === this.k && !guest)
         for (let j = 0; j < N; j++) {
           const b = this.list[j];
           if (b === a || b.out || b.gone > 0) continue;

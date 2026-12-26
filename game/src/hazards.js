@@ -132,6 +132,7 @@ export class Hazards {
     m.layers.set(bolt ? 0 : 1);
     if (bolt) m.lookAt(V().copy(p).add(v));
     this.G.g.scene.add(m);
+    if (kind === 'acid' && this.G.co && !this.G.co.guest) this.G.co.send({ t: 'acid', at: p.toArray(), v: v.toArray(), d: o.dmg, r: o.r });
     this.shots.push({ kind, m, p: p.clone(), v: v.clone(), t: 0, g: 0, ...o });
   }
   burst(s) {
@@ -149,7 +150,8 @@ export class Hazards {
             q.hurt(s.dmg || 14, s.from, true);
           }
     } else if (s.kind === 'bottle') {
-      const big = G.S.up.flask ? 1.35 : 1,
+      const big = s.big ? 1.35 : 1,
+        ours = !G.co?.guest,
         r = 2.5 * big;
       G.a.play('glass', p);
       G.a.play('whoomp', p);
@@ -159,11 +161,11 @@ export class Hazards {
       G.g.puff(p, 16, { c: [1.6, 0.5, 0.12], a: 0.2, sp: 3, up: 1.4, s: 0.32, life: 0.8, g: -2, grow: 0.7 });
       G.g.puff(p, 12, { c: [0.03, 0.03, 0.032], a: 0.6, sp: 2, up: 2, s: 0.4, life: 2.2, g: -1.6, grow: 0.8 });
       this.pool('fire', p.x, p.z, r, 8 * big, G.P);
-      for (const e of G.foes) if (!e.dead && dist2(e.p, p) < r + 0.4 && Math.abs(e.p.y - p.y) < 2.5) {
+      if (ours) for (const e of G.foes) if (!e.dead && dist2(e.p, p) < r + 0.4 && Math.abs(e.p.y - p.y) < 2.5) {
         e.fireT = 4;
-        e.hurt(46, { type: 'fire', dir: V(e.p.x - p.x, 0, e.p.z - p.z).normalize(), poise: 50 });
+        e.hurt(46, { type: 'fire', dir: V(e.p.x - p.x, 0, e.p.z - p.z).normalize(), poise: 50, by: s.by });
       }
-      for (const n of G.nests?.list || [])
+      if (ours) for (const n of G.nests?.list || [])
         if (n.active && !n.dead && Math.hypot(n.x - p.x, n.z - p.z) < r + 0.8) G.nests.hurt(n, 70, G);
       for (const q of G.W.sacs) if (!q.dead && Math.hypot(q.x - p.x, q.z - p.z) < r + 0.6) G.hitSac(q, 34);
     }
@@ -190,7 +192,7 @@ export class Hazards {
         else G.g.puff(n, 2, { c: [3.5, 1.2, 0.2], a: 0, sp: 0.7, s: 0.04, life: 0.35, g: -1 });
       }
       let hit = null;
-      const targets = s.kind === 'acid' ? [G.P, ...G.allies] : G.foes;
+      const targets = s.kind === 'acid' ? G.party() : G.foes;
       const L = n.distanceTo(s.p) || 1e-4,
         q = V().subVectors(n, s.p).divideScalar(L);
       const k = G.W.ray(s.p, n);
@@ -272,7 +274,7 @@ export class Hazards {
         for (const q of [G.P, ...G.allies])
           if (!q.dead && !q.down && q.on !== false && q.p.y < 0.8 && dist2(q.p, p) < p.r * 0.9)
             q === G.P ? G.scald(p.kind === 'fire' ? 5 : T * 1.6) : q.hurt(T * 0.8);
-        if (p.kind === 'fire')
+        if (p.kind === 'fire' && !G.co?.guest)
           for (const e of G.foes)
             if (!e.dead && !e.air && dist2(e.p, p) < p.r + e.r * 0.5 && e.p.y < 1) {
               e.fireT = Math.max(e.fireT || 0, 2.5);

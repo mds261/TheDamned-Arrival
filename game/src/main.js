@@ -7,6 +7,7 @@ import { loadActor, loadActorTextures, fetchSkins } from './actor-assets.js';
 import { applyPhotoSurfaces, loadHdri, loadPhotoModels } from './assets.js';
 import { DefaultLoadingManager } from 'three';
 import { setupMenu } from './menu.js';
+import { setupLobby } from './lobby.js';
 import { UI } from './ui.js';
 import { read } from './checkpoints.js';
 import { Controller } from './gamepad.js';
@@ -27,6 +28,7 @@ audio.vol = opt.vol;
 const ui = new UI({ opt, a: audio });
 const menu = setupMenu(opt, audio, ui, launch);
 let game;
+const lobby = setupLobby({ opt, ui, launch, back: () => menu() });
 window.__pad = new Controller({ game: () => game, opt, audio, ui });
 
 async function progress(value, text) {
@@ -118,6 +120,10 @@ async function prepare() {
   await progress(0.89, 'Lighting the fires');
   const session = new Game(gfx, world, audio, opt);
   session.returnToMenu = menu;
+  session.rejoin = (code, name) => {
+    session.title();
+    lobby.rejoin(code, name);
+  };
   $('#pRes').onclick = () => {
     ui.show('#pause', false);
     session.play();
@@ -135,7 +141,7 @@ async function prepare() {
   return session;
 }
 
-async function launch(mode, resume = false) {
+async function launch(mode, resume = false, room = null) {
   ui.show('#menu', false);
   ui.show('#load');
   audio.start();
@@ -145,33 +151,60 @@ async function launch(mode, resume = false) {
       window.__game = game;
       requestAnimationFrame(loop);
     }
+    if (room) {
+      room.onstate = null;
+      if (room.role === 'guest' && !room.live.length) throw new Error('The host left before the game began.');
+      game.online(room);
+    }
+    if (room?.role === 'guest') {
+      // the host's answer opens the game
+      if (!game.co?.started) {
+        ui.load(1, 'Waiting for the host to begin');
+        $('#retry').textContent = 'Leave';
+        $('#retry').hidden = false;
+        $('#retry').onclick = () => {
+          ui.show('#load', false);
+          game.title();
+        };
+      }
+      return;
+    }
     if (resume) game.load(mode);
     else game.start(mode);
     ui.load(1, 'Entering the district');
     ui.show('#load', false);
   } catch (error) {
     console.error(error);
+    room?.close();
     net.show = false;
-    ui.load(0, /character file/.test(error.message) ? 'The download was interrupted. Check your connection and try again.' : 'Unable to start. This game needs WebGL 2: turn on graphics acceleration in your browser settings.');
+    ui.load(0, /^The host/.test(error.message) ? error.message : /character file/.test(error.message) ? 'The download was interrupted. Check your connection and try again.' : 'Unable to start. This game needs WebGL 2: turn on graphics acceleration in your browser settings.');
     $('#retry').hidden = false;
     $('#retry').onclick = () => location.reload();
   }
 }
 
 let last;
+const running = () => game.mode === 'play' || Boolean(game.co?.live());
 function loop(now) {
   requestAnimationFrame(loop);
-  const ms = last === undefined ? 16 : now - last;
+  frame(now, true);
+}
+// A hidden tab gets no animation frames, but other players may be relying on this one.
+const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' })));
+ticker.onmessage = () => document.hidden && game?.co && frame(performance.now(), false);
+function frame(now, draw) {
+  const ms = last === undefined ? 16 : Math.max(0, now - last);
   last = now;
-  if (game.manual || game.mode !== 'play') return;
+  if (game.manual || !running()) return;
   const gfx = game.g;
   // Subdivide slow frames so input windows and collisions survive frame drops.
   let remaining = Math.min(0.1, ms / 1000);
-  while (remaining > 0 && game.mode === 'play') {
+  while (remaining > 0 && running()) {
     const dt = Math.min(remaining, 1 / 30);
     game.step(dt);
     remaining -= dt;
   }
+  if (!draw) return;
   charUni.uT.value = game.t;
   charUni.uWet.value = gfx.rainU.uAmt.value;
   gfx.render();

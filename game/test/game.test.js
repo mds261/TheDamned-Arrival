@@ -7,6 +7,8 @@ import { World } from '../src/world.js';
 import { V } from '../src/util.js';
 import { RECIPES, FOES } from '../src/data.js';
 import { existsSync, readFileSync } from 'node:fs';
+import { cleanCode, cleanName, makeCode, packet, packets } from '../src/link.js';
+import { Coop, Stream } from '../src/coop.js';
 import { pad, stick, glyphs, label } from '../src/gamepad.js';
 import { CUES, Music } from '../src/music.js';
 import { checkpoint, storeCheckpoint, write } from '../src/checkpoints.js';
@@ -264,4 +266,69 @@ test('an attack pressed during a dodge lands as soon as the dodge ends', () => {
   assert.deepEqual(done, ['light']);
   G.retry(0.05);
   assert.equal(done.length, 1);
+});
+
+// a host and a guest joined by a pretend line that carries everything as text, like the real one.
+// There are no models without a browser, so a plain stand-in takes the other player's place.
+Coop.prototype.add = function (id, name, peer) {
+  const m = { id, name, peer, p: V(), v: V(), hp: 100, down: false, line: new Stream(), read() {}, dispose() {}, update() {} };
+  this.mates.push(m);
+  return m;
+};
+function pair() {
+  const link = {};
+  const end = (role) => {
+    const r = (link[role] = { role, name: role, code: 'ABCDEF', close() {} }),
+      far = () => link[role === 'host' ? 'guest' : 'host'],
+      go = (m) => far()?.fn?.(far().peers[0], JSON.parse(JSON.stringify(m)));
+    Object.assign(r, { listen: (fn) => (r.fn = fn), send: go, fast: go, peers: [{ playing: 0, send: go, fast: go, close() {} }] });
+    const g = session(),
+      quiet = () => {};
+    Object.assign(g, { foes: [], mode: 'play', t: 0, xp: quiet });
+    Object.assign(g.ui, { news: quiet, hint: quiet, say: quiet });
+    Object.assign(g.P, { hp: 100, max: 100, c: {}, down: false, dead: false });
+    Object.assign(g.S, { stash: { wood: 20 }, night: false, lvl: 1 });
+    g.W = { segs: [{ n: 'gate', x: 0, z: 0, hp: 100, max: 100, lvl: 0, col: { on: true } }], slots: [], gen: { hp: 100, max: 100 }, restamp: quiet };
+    g.boards = quiet;
+    g.co = new Coop(g, r);
+    return g;
+  };
+  const H = end('host'),
+    G = end('guest');
+  for (const g of [H, G]) g.co.started = true;
+  G.co.id = 1;
+  G.co.add(0, 'host');
+  G.co.known = { ...G.S.stash };
+  return { H, G };
+}
+
+test('online: a guest shares the stash with the host and can brace the fence', () => {
+  const { H, G } = pair();
+  assert.equal(H.co.mates.length, 1);
+  H.S.stash.wood = 30; // the host gathered ten more that the guest has not heard about yet
+  G.S.stash.wood -= 5;
+  G.co.stash();
+  assert.equal(H.S.stash.wood, 25);
+  G.co.stash();
+  assert.equal(H.S.stash.wood, 25, 'the same change must not be sent twice');
+  G.co.send({ t: 'seg', i: 0 });
+  assert.equal(H.W.segs[0].lvl, 1);
+});
+
+test('online: a fallen hunter is down, not dead, until a friend helps', () => {
+  const { G } = pair();
+  G.die('test');
+  assert.equal(G.P.down, true);
+  assert.equal(G.P.dead, false);
+  assert.equal(G.busy(), true);
+  G.co.up();
+  assert.equal(G.P.down, false);
+  assert.ok(G.P.hp > 0 && G.P.inv > 0);
+});
+
+test('online: bad messages from another player change nothing', () => {
+  const { H } = pair(),
+    before = JSON.stringify([H.S, H.W.segs]);
+  for (const m of [{ t: 'stash', d: { constructor: 5, gold: 9, wood: 'x' } }, { t: 'seg', i: 99 }, { t: 'hit', id: 1, d: null }, { t: 's', T: 1, v: [1, 2] }, { t: 'nope' }]) H.co.room.fn(H.co.room.peers[0], m);
+  assert.equal(JSON.stringify([H.S, H.W.segs]), before);
 });
