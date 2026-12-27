@@ -282,7 +282,7 @@ export const story = {
         this.give('shells', 10);
         this.P.mag.shotgun = 6;
         say('Take the pump gun. You will want something for when they get close.');
-        this.ui.hint('<kbd>1</kbd><kbd>2</kbd> switch guns. <kbd>Z</kbd> tells allies to hold or follow.');
+        this.ui.hint('<kbd>1</kbd><kbd>2</kbd> switch guns. <kbd>Z</kbd> gives your allies orders.');
       }
       say('The tall ones in plate? Bullets slide off. Break their balance, then break them.');
     } else {
@@ -290,7 +290,7 @@ export const story = {
       if (S.axes === false) {
         S.axes = true;
         say('Take my spare axes. They are quicker than that thing you carry.');
-        this.ui.hint('<kbd>4</kbd> changes between the cleaver and the axes. <kbd>Z</kbd> tells allies to hold or follow.');
+        this.ui.hint('<kbd>4</kbd> changes between the cleaver and the axes. <kbd>Z</kbd> gives your allies orders.');
       }
       say('I have been inside that cathedral. There are things growing on the pillars. Violet fire is all that hurts them.');
     }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { V, clamp, damp, turnTo, angDiff, rand, pick, dist2, smooth } from './util.js';
 import { Character, makeGun, TRACKS } from './characters.js';
+import { errands } from './orders.js';
 import { FOES } from './data.js';
 import { HUNTERS } from './hunters.js';
 import { wander, search, loseTrail } from './roam.js';
@@ -1112,7 +1113,10 @@ export class Ally extends Body {
     if (threat) return this.face(threat.p, dt, 3);
     if (!this.on && far < 9) return this.face(P.p, dt, 3);
     s.look = sweep * (sp ? 0.25 : 0.65);
-    if (this.on && this.still > 2.5) this.turn(G.yaw + side * (1.1 + Math.sin(this.t * 0.17) * 0.5), 1.6, dt);
+    const O = this.order;
+    if (O?.k === 'guard' && !sp) this.turn(O.yaw + sweep * 0.5, 2, dt);
+    else if (O?.k === 'patrol' || this.rest > 5) !sp && (this.yaw += Math.sin(this.t * 0.31 + side) * 0.35 * dt);
+    else if (this.on && this.still > 2.5) this.turn(G.yaw + side * (1.1 + Math.sin(this.t * 0.17) * 0.5), 1.6, dt);
   }
   // two survivors do not stand inside each other
   apart(dt) {
@@ -1179,9 +1183,15 @@ export class Ally extends Body {
     }
     let sp = 0;
     _d.set(0, 0, 0);
-    const hold = !this.on || this.holdP || (G.S.night && G.inside(P.p));
+    const L = this.lead(),
+      job = this.on && !this.holdP && (this.order || !G.S.night || !G.inside(P.p)) ? this.errand(dt, T, L) : null;
+    const hold = !this.on || this.holdP || (!this.order && G.S.night && G.inside(P.p));
     const goal = !this.on ? this.wait : this.holdP || (hold ? this.post : null);
-    if (goal) {
+    if (job) {
+      sp = this.toward(job, _d);
+      // far out of everyone's sight there is no need to watch them walk
+      if (far > 62 && dist2(this.p, job) > 40) this.p.set(job.x, W.floor(job.x, job.z, 0.5), job.z);
+    } else if (goal) {
       const d = dist2(this.p, goal);
       if (d > 1) {
         _d.subVectors(goal, this.p).setY(0).normalize();
@@ -1194,34 +1204,36 @@ export class Ally extends Body {
         if (d > 40 && this.on) this.p.copy(goal);
       }
     } else {
-      const d = dist2(this.p, P.p),
+      const ly = L === P ? G.yaw : L.yaw,
+        d = dist2(this.p, L.p),
         side = this.k === 'mara' ? 1 : -1;
-      if (d > 26 || (Math.abs(P.p.y - this.p.y) > 3 && d > 12)) {
-        const b = V(P.p.x - Math.sin(G.yaw) * 5 + side, 0, P.p.z - Math.cos(G.yaw) * 5);
+      if (d > 26 || (Math.abs(L.p.y - this.p.y) > 3 && d > 12)) {
+        const b = V(L.p.x - Math.sin(ly) * 5 + side, 0, L.p.z - Math.cos(ly) * 5);
         if (!W.blk[Math.floor(b.x - W.nx0) + Math.floor(b.z - W.nz0) * W.nw]) {
           this.p.copy(b);
-          this.p.y = W.floor(b.x, b.z, P.p.y);
+          this.p.y = W.floor(b.x, b.z, L.p.y);
         }
       }
-      if (d > 3.6 || (d > 2.6 && P.sp > 2)) {
+      if (d > 3.6 || (d > 2.6 && L.sp > 2)) {
         _a.copy(this.p);
         _a.y += 0.8;
-        _b.copy(P.p);
+        _b.copy(L.p);
         _b.y += 0.8;
         if (W.ray(_a, _b, true) >= 1)
           _d.set(
-            P.p.x - this.p.x + Math.cos(G.yaw) * side * 1.4,
+            L.p.x - this.p.x + Math.cos(ly) * side * 1.4,
             0,
-            P.p.z - this.p.z - Math.sin(G.yaw) * side * 1.4
+            L.p.z - this.p.z - Math.sin(ly) * side * 1.4
           ).normalize();
-        else W.dirTo(this.p.x, this.p.z, _d);
-        sp = d > 7 ? 5.6 : P.crouch > 0.5 ? 1.9 : Math.max(2.6, P.sp);
+        else if (L === P) W.dirTo(this.p.x, this.p.z, _d);
+        else this.toward(L.p, _d);
+        sp = d > 7 ? 5.6 : L.crouch > 0.5 ? 1.9 : Math.max(2.6, L.sp);
       } else if (d < 1.1) {
-        _d.subVectors(this.p, P.p).setY(0).normalize();
+        _d.subVectors(this.p, L.p).setY(0).normalize();
         sp = 1.5;
       }
     }
-    s.crouch = !G.S.night && P.crouch > 0.5 && !T ? 1 : 0;
+    s.crouch = !job && !G.S.night && L.crouch > 0.5 && !T ? 1 : 0;
     if (T) {
       sp *= 0.6;
       const mel = this.p.distanceTo(T.p) < (T.D.heavy ? 5 : 1.9);
@@ -1274,6 +1286,7 @@ export class Ally extends Body {
     G.holdGun(this, this.gp, this.low < 0.01 ? 0 : this.low);
   }
 }
+Object.assign(Ally.prototype, errands);
 
 // Someone who stands in the safehouse and talks.
 export class Npc extends Body {

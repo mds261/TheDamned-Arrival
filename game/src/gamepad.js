@@ -35,7 +35,7 @@ export const padKeys = () =>
     ['Use, loot, revive, or reload', 'X'], ['Finish, silent kill, leap, or next gun', 'Y'],
     ['Fury, when the bar is full', 'L3 + R3'], ['Hunter sense', 'R3'],
     ['Use dressing', 'D-pad ↑'], ['Throw', 'D-pad →'], ['Purge charge or fire bottle', 'Hold D-pad →'],
-    ['Flashlight', 'D-pad ←'], ['Allies follow or hold', 'Hold D-pad ←'],
+    ['Flashlight', 'D-pad ←'], ['Orders for your allies', 'Hold D-pad ←'],
     ['Build or repair, or change blade', 'D-pad ↓'], ['Satchel, craft, skills', 'VIEW'], ['Map and journal', 'Hold VIEW'], ['Pause', 'MENU']
   ].map(([a, b]) => [a, b.replace(/\b(A|B|X|Y|LB|RB|LT|RT|L3|R3|VIEW|MENU)\b/g, (k) => NAMES[pad.kind][k])]);
 
@@ -205,6 +205,12 @@ export class Controller {
       G.letGo();
     }
     this.aim(G, dt);
+    if (G.ord) {
+      // the orders menu borrows the pad's buttons, not the sticks or triggers
+      for (const [b, k] of [['UP', 'OrdUp'], ['DOWN', 'OrdDown'], ['LEFT', 'OrdWho'], ['RIGHT', 'OrdWho'], ['A', 'OrdOk'], ['B', 'OrdBack']]) if (this.hit(b)) G.orderKey(k);
+      G.keys.KeyE = G.keys.KeyB = 0;
+      return;
+    }
     if (this.hit('A')) G.key('Space');
     if (this.hit('B')) G.key('KeyC');
     if (this.hit('LB')) G.key('KeyQ');

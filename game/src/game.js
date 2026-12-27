@@ -9,6 +9,7 @@ import { ITEMS, UPGRADES, LOOT, FORCED, BUILD, SPAWNS, GUNS, DIFFICULTY, nightWa
 import { backRig, sling } from './rig.js';
 import { Horde } from './horde.js';
 import { powers } from './powers.js';
+import { orders } from './orders.js';
 import { makePickup } from './pickups.js';
 import { Hazards } from './hazards.js';
 import { Coop } from './coop.js';
@@ -389,6 +390,7 @@ export class Game {
       return;
     }
     if (this.mode !== 'play' || P.dead) return;
+    if (this.orderKey(k)) return;
     if (k === 'KeyM') {
       this.mode = 'journal';
       this.free();
@@ -431,16 +433,7 @@ export class Game {
     if (k === 'KeyV') this.swing('heavy');
     if (k === 'KeyF' && this.fin) this.fin();
     if (k === 'KeyE' && this.use) this.use();
-    if (k === 'KeyZ' && this.co?.guest) this.ui.toast('Your allies follow the host');
-    else if (k === 'KeyZ') {
-      const on = this.allies.filter((a) => a.on);
-      if (on.length) {
-        const h = !on[0].holdP;
-        on.forEach((a) => (a.holdP = h ? a.p.clone() : null));
-        this.ui.toast(h ? 'Allies: hold here' : 'Allies: follow');
-        this.a.play('ui');
-      }
-    }
+    if (k === 'KeyZ') this.openOrders();
   }
   free() {
     this.clearInput();
@@ -2348,7 +2341,7 @@ export class Game {
       this.P.mag.carbine = 20;
       this.ui.say('MARA', 'Three days with that train for company. Take my spare carbine. You will want it.');
       this.ui.say('MARA', 'The tall ones in plate? Bullets slide off. Break their balance, then break them.');
-      this.ui.hint('<kbd>1</kbd><kbd>2</kbd> switch guns. <kbd>Z</kbd> tells allies to hold or follow.');
+      this.ui.hint('<kbd>1</kbd><kbd>2</kbd> switch guns. <kbd>Z</kbd> gives your allies orders.');
     } else {
       this.ui.say('COLE', 'They kept us in the yard like cattle. I stopped being polite about it.');
       this.ui.say(
@@ -2559,6 +2552,7 @@ export class Game {
       this.allies.forEach((a, i) => {
         if (a.on) {
           a.p.set(i ? 2.5 : -2.5, 0, -119);
+          a.order = null;
           a.down = false;
           a.hp = a.max;
         }
@@ -3002,6 +2996,8 @@ export class Game {
       a.down = false;
       a.hp = a.max;
       a.holdP = null;
+      a.order = a.point = a.to = null;
+      a.rest = a.pause = 0;
       a.show = true;
       a.v.set(0, 0, 0);
       if (a.on) a.p.set(pos[0] + (i ? 2 : -2), pos[1], pos[2] + 0.5);
@@ -3057,7 +3053,7 @@ export class Game {
       this.save(this.P.p);
       this.co?.restarted();
       this.ui.hint(
-        'Hold <kbd>B</kbd> at fences and red outlines to build. Ring the bell when you are ready.',
+        'Hold <kbd>B</kbd> at fences and red outlines to build. <kbd>Z</kbd> gives your two hunters orders. Ring the bell when you are ready.',
         12
       );
       return;
@@ -3272,6 +3268,7 @@ export class Game {
     if (S.night) this.siegeTick(dt);
     this.horde.update(dt);
     if (!this.movie) this.powersTick(dt);
+    this.ordersTick(dt);
     if (!this.movie) this.story(dt);
     for (const b of this.bombs) {
       b.t += dt;
@@ -3374,4 +3371,4 @@ export class Game {
     this.g.tick(dt, this.t, this.movie ? _a.copy(this.g.cam.position).setY(0) : P.p, rdt);
   }
 }
-Object.assign(Game.prototype, powers, arsenal, film, story, hunters, keyboard);
+Object.assign(Game.prototype, orders, powers, arsenal, film, story, hunters, keyboard);

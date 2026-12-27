@@ -6,6 +6,7 @@ import { Body, Foe } from './entities.js';
 import { Character, TRACKS, makeAxe, makeGun, makeCleaver } from './characters.js';
 import { backRig, sling } from './rig.js';
 import { FOES, GUNS, POWERS } from './data.js';
+import { KINDS as ORDERS } from './orders.js';
 import { HUNTERS, WHO, whoIs } from './hunters.js';
 import { EVENT_INFO, logEvent, makeWorld } from './state.js';
 import { cleanName } from './link.js';
@@ -519,6 +520,7 @@ export class Coop {
       nests: nests.list.map((n) => [n.active ? 1 : 0, n.dead ? 1 : 0]),
       stash: Object.fromEntries(Object.entries(S.stash).filter(([, n]) => n > 0)),
       props: this.G.props.state(),
+      orders: this.G.allies.map((a) => (a.order ? [ORDERS.indexOf(a.order.k), a.order.n, r2(a.order.x), r2(a.order.z)] : 0)),
       event: [director.eventKind() || 0, director.blackoutT > 0 ? 1 : 0]
     };
   }
@@ -676,6 +678,9 @@ export class Coop {
         G.chat.show(M.id, M.name, s);
         break;
       }
+      case 'order':
+        if (!M.dead && ORDERS.includes(m.k) && [m.x, m.z, m.yaw].every(Number.isFinite)) G.command(num(m.who, -1, 1), { k: m.k, n: num(m.n, -1, 9), x: num(m.x, -180, 135), z: num(m.z, -150, 150), yaw: m.yaw }, M.id);
+        break;
       case 'take': {
         const q = G.gifts.find((g) => g.id === m.id);
         if (q && !M.down && !M.dead && Math.hypot(q.b[0] - M.p.x, q.b[1] - M.p.z) < 5) G.givePower(q.id, M.id);
@@ -879,6 +884,15 @@ export class Coop {
       this.known = { ...S.stash };
       if (G.mode === 'bag') G.ui.bag();
     }
+    if (Array.isArray(w.orders))
+      w.orders.forEach((o, i) => {
+        const a = G.allies[i];
+        if (!a) return;
+        const was = String(a.sent);
+        a.sent = o;
+        a.order = Array.isArray(o) && ORDERS[o[0]] ? { k: ORDERS[o[0]], n: o[1], x: o[2], z: o[3] } : null;
+        if (!quiet && was !== String(o)) a.showT = 4;
+      });
     if (Array.isArray(w.event)) {
       const [k, dark] = w.event,
         d = EVENT_INFO[k];

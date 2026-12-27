@@ -3,6 +3,7 @@ import { drawMap, drawPerimeter } from './district-map.js';
 import { write } from './checkpoints.js';
 import { clamp, angDiff, V } from './util.js';
 import { ITEMS, RECIPES, UPGRADES, SKILLS, GUNS, POWERS, DIFFICULTY } from './data.js';
+import { orderText } from './orders.js';
 import { SEALS } from './story.js';
 import { HUNTERS, whoIs } from './hunters.js';
 import { pad, glyphs, label as btn, padKeys } from './gamepad.js';
@@ -128,7 +129,7 @@ export class UI {
     );
     const team = allies
       .filter((a) => a.on)
-      .map((a) => `<span>${a.name} <b>${a.down ? 'Down' : Math.ceil(a.hp)}</b></span>`)
+      .map((a) => `<span>${a.name} <b>${a.down ? 'Down' : Math.ceil(a.hp)}</b>${orderText(a) ? ` <small>${orderText(a)}</small>` : ''}</span>`)
       .join('');
     const crew = (this.G.co?.mates || []).map((m) => `<span style="color:${m.color}">${m.label} <small>${HUNTERS[m.who].name}</small> <b>${m.down ? 'Down' : Math.max(0, Math.ceil(m.hp))}</b>${m.fury > 0 ? ` <small>${HUNTERS[m.who].fury} ${Math.ceil(m.fury)}s</small>` : ''}</span>`).join('');
     this.set('#team', crew + team + (S.pts ? `<span class="points">+${S.pts} SP <kbd>Tab</kbd></span>` : ''));
@@ -164,6 +165,15 @@ export class UI {
     else if (P.aim > 0.5 && !mag) action = ammo ? '<kbd>R</kbd> Reload' : 'Out of ammo';
     else if (G.senseT > 0) action = 'Hunter sense';
     this.set('#action', action);
+    const ord = G.ord;
+    this.set(
+      '#orders',
+      ord
+        ? `<b>${ord.who < 0 ? (G.crew().length > 1 ? 'Everyone' : G.crew()[0]?.name) : G.allies[ord.who].name}</b>${G.orderList()
+            .map((o, i) => `<div class="${pad.on && i === ord.i ? 'on' : ''}">${pad.on ? '' : `<kbd>${i + 1}</kbd> `}${o.t}</div>`)
+            .join('')}<small>${pad.on ? 'D-pad to choose, left or right for one at a time' : `<kbd>Z</kbd> ${G.crew().length > 1 ? 'one at a time, then close' : 'close'}`}</small>`
+        : ''
+    );
     this.set(
       '#powers',
       Object.keys(POWERS)

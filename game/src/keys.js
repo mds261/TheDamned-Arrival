@@ -9,7 +9,7 @@ const COMMON = [
   ['Digit4', 'Axes or cleaver'], ['Digit5', 'Purge charge or fire bottle'], ['KeyY', 'Fury, when the bar is full'],
   ['KeyF', 'Finish, silent kill, leap'], ['KeyE', 'Use, loot, revive'], ['KeyB', 'Build or repair, hold'],
   ['KeyG', 'Throw'], ['KeyH', 'Use dressing'], ['KeyX', 'Hunter sense'], ['KeyT', 'Flashlight'],
-  ['Tab', 'Satchel, craft, skills'], ['KeyZ', 'Allies follow or hold'], ['KeyM', 'Map and journal'], ['Chat', 'Chat in online games'], ['KeyP', 'Pause']
+  ['Tab', 'Satchel, craft, skills'], ['KeyZ', 'Orders for your allies'], ['KeyM', 'Map and journal'], ['Chat', 'Chat in online games'], ['KeyP', 'Pause']
 ];
 // second keys for the same action, given up when the action or the key is changed
 const SPARE = { ShiftRight: 'ShiftLeft', KeyI: 'Tab', KeyJ: 'KeyM' },
@@ -62,7 +62,7 @@ function table() {
   return (made = { of, by });
 }
 export const keyFor = (id) => table().of[id] || '';
-export const translate = (code) => (code === 'Escape' ? code : table().by[code] || '');
+export const translate = (code) => (code === 'Escape' ? code : table().by[code] || (/^Digit[67]$/.test(code) ? code : ''));
 
 export function keyName(code) {
   if (!code) return 'Not set';
