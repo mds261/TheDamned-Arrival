@@ -1,4 +1,5 @@
 // Set dressing: the layer of objects that tells you people lived here until very recently.
+import { heraldry, reliquaries } from './relics.js';
 import * as THREE from 'three';
 import { V, lerp, noise2 } from './util.js';
 import { MAT, U } from './gfx.js';
@@ -9,15 +10,15 @@ const PI = Math.PI, glow = (r, g, b) => new THREE.Color(r, g, b);
 const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
 
 /* ---------- cloth banners that move in the wind ---------- */
-function bannerTex(bg, fg, seed) {
+function bannerTex(bg, fg, seed, emblem) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 768; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, 256, 768); x.strokeStyle = x.fillStyle = fg; x.lineWidth = 6; x.strokeRect(16, -10, 224, 720);
   x.save(); x.translate(128, 250); x.lineWidth = 12; x.beginPath(); x.moveTo(-78, -70); x.lineTo(78, -70); x.lineTo(0, 92); x.closePath(); x.stroke(); for (const s of [-1, 1]) { x.beginPath(); x.moveTo(s * 46, -56); x.lineTo(s * 14, -56); x.lineTo(s * 26, 26); x.closePath(); x.fill(); } x.beginPath(); x.arc(0, -128, 26, 0, 7); x.stroke(); x.fillRect(-4, 96, 8, 190); x.fillRect(-44, 150, 88, 8); x.restore();
   for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(8,4,3,${Math.random() * 0.25})`; x.fillRect(Math.random() * 256, Math.random() * 768, Math.random() * 5, Math.random() * 90); } x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.moveTo(0, 768); for (let i = 0; i <= 26; i++) x.lineTo((i / 26) * 256, 700 + noise2(i * 0.9 + seed, 3) * 90 - (i % 5 === 0 ? 70 : 0)); x.lineTo(256, 768); x.fill(); for (let i = 0; i < 5; i++) { x.beginPath(); x.ellipse(40 + Math.random() * 180, 420 + Math.random() * 240, 4 + Math.random() * 9, 10 + Math.random() * 34, 0, 0, 7); x.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = 'srgb'; t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = 'srgb'; t.anisotropy = 4; if (emblem) heraldry(t, emblem); return t;
 }
 const banners = {};
 export function banner(W, x, y, z, ry, w, h, kind = 'red') {
-  const m = (banners[kind] ||= (() => { const m = new THREE.MeshStandardMaterial({ map: bannerTex(...(kind === 'red' ? ['#5a0d0a', '#c9a45c', 1] : ['#1c1430', '#a58cff', 9])), alphaTest: 0.5, side: 2, roughness: 0.9 }); m.onBeforeCompile = (s) => { s.uniforms.uT = U.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat hang=1.-uv.y; vec3 wp=(modelMatrix*vec4(position,1.)).xyz; float a=uT*1.7+wp.x+wp.z; transformed.z+=(sin(a+hang*5.)*.13+sin(a*2.3+uv.x*4.+hang*3.)*.05)*hang*1.4; transformed.x+=sin(a*.8+hang*3.)*.05*hang;'); }; return m; })());
+  const m = (banners[kind] ||= (() => { const m = new THREE.MeshStandardMaterial({ map: bannerTex(...(kind === 'violet' ? ['#1c1430', '#a58cff', 9] : ['#640f15', '#d9aa64', 1, kind === 'red' ? 'vampire' : kind])), alphaTest: 0.5, side: 2, roughness: 0.9 }); m.onBeforeCompile = (s) => { s.uniforms.uT = U.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat hang=1.-uv.y; vec3 wp=(modelMatrix*vec4(position,1.)).xyz; float a=uT*1.7+wp.x+wp.z; transformed.z+=(sin(a+hang*5.)*.13+sin(a*2.3+uv.x*4.+hang*3.)*.05)*hang*1.4; transformed.x+=sin(a*.8+hang*3.)*.05*hang;'); }; return m; })());
   const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 6, 16), m); q.position.set(x, y - h / 2, z); q.rotation.y = ry; q.castShadow = true; W.scene.add(q); W.B.geo('metal', cyl(0.035, 0.035, w + 0.4), x, y, z, { rz: PI / 2, ry, c: 0x2a2624 });
 }
 
@@ -33,7 +34,7 @@ function brazier(W, x, z, s = 1) { W.B.geo('metal', new THREE.LatheGeometry([[0.
 
 /* ---------- districts ---------- */
 export function dress(W) {
-  streets(W); plaza(W); courtyard(W); garden(W); camp(W); safehouse(W); metro(W); bridge(W); nave(W);
+  streets(W); plaza(W); courtyard(W); garden(W); camp(W); safehouse(W); metro(W); bridge(W); nave(W); reliquaries(W);
 }
 function streets(W) {
   const B = W.B, R = W.R, kerb = (x0, z0, x1, z1) => { const al = Math.abs(x1 - x0) > 1, L = al ? x1 - x0 : z1 - z0, n = Math.round(L / 2.4); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; B.box('stone', al ? x0 + L * t : x0, 0, al ? z0 : z0 + L * t, al ? L / n - 0.02 : 0.26, 0.15, al ? 0.26 : L / n - 0.02, new THREE.Color(0x8d8a82).multiplyScalar(R.range(0.75, 1))); } };
@@ -84,6 +85,15 @@ function metro(W) {
 }
 export function cocoon(W, x, y, z, s, L) { const { g } = (W.cocG ||= K.sacGeo(0.55, 7, 0)); put(W, 'flesh', g, K.mat4(x, y - s * 0.7, z, W.R() * 7, 0, 0, [s, s * 1.75, s]), new THREE.Color(0xb8a08c).multiplyScalar(W.R.range(0.5, 0.95))); W.B.geo('flesh', cyl(0.03, 0.1, L + s * 0.4, 5), x, y + L / 2, z, { c: 0x8a6a5c }); }
 function bridge(W) {
+  // The outer bridge is marked by the pale host, the inner span by the lord.
+  for (const x of [-118,-66]) for (const side of [-1,1]) {
+    const z = side*5.6;
+    banner(W,x-.82,13.86,z,-PI/2,3.05,8.6,x===-118?'wraith':'red');
+    for (const dx of [-1.35,1.35]) {
+      W.B.box('metal',x-.4,13.76,z+dx,.94,.14,.14,0x926442);
+      W.B.geo('lit',new THREE.OctahedronGeometry(.15),x-.93,13.83,z+dx,{c:glow(4,.26,.06)});
+    }
+  }
   sandbags(W, -160, 3.6, 1.4, 6); sandbags(W, -158.6, -3.2, 1.7, 5); sandbags(W, -131, 5, 1.6, 6); for (const [x, z] of [[-165.5, 5.6], [-119, -6.4]]) for (let i = 0; i < 3; i++) W.B.box('wood', x + i * 0.7, 0, z, 0.6, 0.5, 0.9, 0x5c6246, 0.1 * i);
   // a troop helicopter that did not clear the cables
   const M = K.mat4(-97, 1.05, 4.7, 2.75, 0.06, 0.24), c = new THREE.Color(0x14170f), add = (m, g, k) => put(W, m, g, M, k), ring = (z, w, h, y) => { const r = []; for (let i = 0; i < 14; i++) { const a = (i / 14) * PI * 2; r.push([Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), 0.75) * w, y + Math.sign(Math.sin(a)) * Math.pow(Math.abs(Math.sin(a)), 0.75) * h, z]); } return r.reverse(); };
@@ -96,6 +106,9 @@ function nave(W) {
   // coloured light thrown from the windows across the floor
   const beams = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: 2, uniforms: { uM: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; uniform sampler2D uM; void main(){ vec3 c=vec3(0.); for(int i=-1;i<2;i++) for(int j=-1;j<2;j++) c+=texture2D(uM,u+vec2(float(i),float(j))*.012,2.).rgb; float e=smoothstep(0.,.12,u.x)*smoothstep(1.,.88,u.x)*smoothstep(0.,.08,u.y)*smoothstep(1.,.8,u.y); gl_FragColor=vec4(c/9.*e*.55,1.); }' });
   for (let z = -100.5, i = 0; z > -150; z -= 9, i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 7.2).rotateX(-PI / 2).rotateY(-PI / 2), beams.clone()); m.material.uniforms.uM.value = W.wins[i % 3].map; m.position.set(6.8, 0.03, z - 1.4); m.renderOrder = 2; W.scene.add(m); W.g.light(V(11.5, 5, z), [0x5a86d8, 0xd87a4a, 0x7ab89a][i % 3], 14, 11, 0); }
+  for (const s of [-1,1]) {
+    for(const z of [-96,-114,-132]) banner(W,s*8.4,10,z+1.14,0,2.3,6.5,z===-114?'wraith':'red');
+  }
   // the throne that replaced the altar
   B.box('stone', 0, 0, -146.6, 9, 0.24, 5.4, 0xa8a294); B.box('stone', 0, 0.24, -147, 7, 0.24, 4, 0xa8a294); W.col(0, -147, 7, 4, 0.48); W.col(0, -146.6, 9, 5.4, 0.24); for (const s of [-1, 1]) { put(W, 'stone', K.box(0.5, 5.4, 0.5), K.mat4(s * 1.6, 3.2, -149.3), 0x5a554c); put(W, 'stone', K.finial(2.2, 0.36), K.mat4(s * 1.6, 5.8, -149.3), 0x5a554c); for (let i = 0; i < 5; i++) put(W, 'stone', K.finial(1.6 + i * 0.35, 0.2), K.mat4(s * (1.2 - i * 0.24), 4.4, -149.3), 0x4a453e); statue(W, 'guard', s * 5.4, 0.24, -147.6, 0, { s: 1.35, plinth: 0.7 }); W.col(s * 5.4, -147.6, 1.4, 1.4, 3); brazier(W, s * 3.7, -145, 0.9); candles(W, s * 2.3, 0.5, -145.6, 12, 0.7); banner(W, s * 4.6, 12.8, -150.6, 0, 1.9, 8.4); } put(W, 'stone', K.box(3, 4.2, 0.4), K.mat4(0, 2.6, -149.4), 0x3a362f);
   for (let i = 0; i < 26; i++) { const x = R.range(-13.5, 13.5), z = R.range(-149, -98), y = Math.abs(x) > 8 ? 13 : 20, L = R.range(2, Math.abs(x) > 8 ? 6 : 12); if (Math.abs(Math.abs(x) - 8.4) < 1.2) continue; cocoon(W, x, y - L, z, R.range(0.6, 1.15), L); }

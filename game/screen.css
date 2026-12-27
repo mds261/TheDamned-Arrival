@@ -121,13 +121,40 @@ kbd {
   overflow: hidden;
 }
 .art {
-  background: url(../assets_hero_survivor_00001_.png) center top/cover;
-  left: calc(71% - max(75vw, 101vh));
-  width: max(150vw, 202vh);
-  height: max(84.22vw, 113.4vh);
+  --focus: 73%;
+  --sky: 31%;
+  --disc: min(11.5vw, 19vh);
+  --span: min(64vw, 102vh);
   z-index: -3;
+  background:
+    linear-gradient(90deg, #070a0e 0 25%, transparent 51%),
+    linear-gradient(0deg, #080a0f99, transparent 40%),
+    radial-gradient(circle at var(--focus) var(--sky), #f45a33c4, #8b161976 22%, transparent 46%),
+    url(../assets_title_key_art_00001_.png) left 26vw bottom / auto 100% no-repeat, #080c10;
   animation: approach 32s ease-in-out infinite alternate;
-  transform-origin: 50% 30%;
+  transform-origin: var(--focus) var(--sky);
+}
+.art:before, .art:after {
+  content: '';
+  position: absolute;
+  top: var(--sky);
+  left: var(--focus);
+  transform: translate(-50%, -50%);
+}
+.art:before {
+  width: calc(2 * var(--disc));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 38%, #ffbf7d22 25%, #e4290b80 71%, #ffb572);
+  box-shadow: inset 0 0 2px 1px #ffbe8b, inset 0 0 3vw #fc4312, 0 0 5vw #ff471bad;
+  mask-image: var(--grit);
+}
+.art:after {
+  width: var(--span);
+  aspect-ratio: 4/3;
+  background: url(assets/meshy/vampire.webp) center/contain no-repeat;
+  transform: translate(-51%, -35%);
+  filter: drop-shadow(0 1.4vh 1.1vh #060209a6);
 }
 #menu:before,
 #menu:after {
@@ -335,6 +362,8 @@ footer button:hover,
   align-items: end;
   background:
     linear-gradient(0deg, #030506 1%, #06090da6 35%, #0002),
+    url(assets/meshy/wraith.webp) 80% 32% / auto min(78vh, 85vw) no-repeat,
+    radial-gradient(circle at 71% 41%, #dd311960, transparent 39%),
     url(../assets_env_bridge_skyline_00001_.png) center/cover;
 }
 #load div {
@@ -1325,9 +1354,17 @@ select {
     margin-bottom: 12vh;
   }
   .art {
-    left: calc(57% - 78vh);
-    width: 156vh;
-    height: 88vh;
+    --focus: 50%;
+    --sky: 17%;
+    --span: min(110vw, 71vh);
+    --disc: min(21vw, 13vh);
+    background-position: center, center, center, center;
+    background-size: auto, auto, auto, cover;
+    background-image:
+      linear-gradient(0deg, #06090b 16%, transparent 73%),
+      radial-gradient(circle at var(--focus) var(--sky), #fa482e9e, transparent 46%),
+      linear-gradient(#09050a44, #06090955),
+      url(../assets_title_key_art_00001_.png);
   }
   #menu:before {
     background:

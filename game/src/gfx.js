@@ -244,11 +244,24 @@ export class Gfx {
   perf(ms) { this.avg = lerp(this.avg || 16, Math.min(ms, 100), .04); this.pw = (this.pw || 0) + 1; if (this.pw < 90) return; if (this.avg > 21 && this.dyn > .6) { this.dyn = Math.max(.6,this.dyn - .1); this.pw = 0; this.resize(); } else if (this.avg < 17.5 && this.dyn < 1) { this.dyn = Math.min(1, this.dyn + .08); this.pw = -400; this.resize(); } }
   env() { const s = new THREE.Scene(), pm = new THREE.PMREMGenerator(this.r); const m = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), new THREE.ShaderMaterial({ side: 1, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;void main(){vec3 d=normalize(p);float h=d.y;vec3 c=mix(vec3(.22,.27,.3),vec3(.04,.055,.07),smoothstep(0.,.6,h));c+=vec3(.55,.52,.46)*exp(-pow((h-.08)*9.,2.))*.55;c=mix(c,vec3(.02),smoothstep(.02,-.2,h));c+=vec3(2.2,.38,.1)*pow(max(0.,dot(d,normalize(vec3(-.8,.05,-.5)))),60.);c+=vec3(1.7,.12,.06)*pow(max(0.,dot(d,normalize(vec3(.9,.02,.4)))),40.);gl_FragColor=vec4(c,1.);}' })); s.add(m); this.scene.environment = pm.fromScene(s, .03).texture; this.scene.environmentIntensity = .85; this.pmrem = pm; }
   sky() {
-    this.skyU = { ...U, uTop: { value: new THREE.Color(0x0b0f14) }, uHor: { value: new THREE.Color(0x39454b) }, uGlow: { value: new THREE.Color(0xc9b98c) }, uFire: { value: .6 }, uGl: { value: .5 } };
+    this.skyU = { ...U, uMoon: { value: 0 }, uTop: { value: new THREE.Color(0x0b0f14) }, uHor: { value: new THREE.Color(0x39454b) }, uGlow: { value: new THREE.Color(0xc9b98c) }, uFire: { value: .6 }, uGl: { value: .5 } };
     const m = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 28), new THREE.ShaderMaterial({ side: 1, depthWrite: false, fog: false, uniforms: this.skyU, vertexShader: 'varying vec3 p;void main(){p=position;vec4 q=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=q.xyww;}', fragmentShader: `
-      varying vec3 p; uniform sampler2D uNoise; uniform float uT,uFlash,uFire,uGl; uniform vec3 uTop,uHor,uGlow,uFogC; void main(){ vec3 d=normalize(p); float h=max(d.y,0.); vec2 q=d.xz/(h+.16); float a=texture2D(uNoise,q*.035+uT*.0012).r,b=texture2D(uNoise,q*.11+a*.25-uT*.002).g,c2=texture2D(uNoise,q*.28-uT*.003).b; float c=smoothstep(.28,.78,a*.55+b*.4+c2*.18); vec3 col=mix(uHor*.62,uTop,smoothstep(0.,.55,h)); col=mix(col*.48,col*1.85,c); float az=atan(d.x,-d.z);
-        float band=exp(-pow((h-.075)*14.,2.)); col+=uGlow*band*uGl*(.35+.65*smoothstep(-1.,.9,cos(az+.9)))*(.55+.6*b); col+=vec3(1.15,.34,.08)*uFire*exp(-h*8.4)*(pow(max(0.,cos(az-.35)),10.)+.9*pow(max(0.,cos(az+1.2)),18.)+.62*pow(max(0.,cos(az-1.9)),16.)+.48*pow(max(0.,cos(az+2.4)),14.))*(.7+.6*a); col*=.78+.22*c;
-        float cath=smoothstep(.11,.0,abs(az+0.08))*smoothstep(.0,.22,h)*smoothstep(.42,.18,h); float spire=smoothstep(.018,.0,abs(az+.08))*smoothstep(.18,.46,h); col=mix(col,col*.18,cath*.85+spire);
+      varying vec3 p; uniform sampler2D uNoise; uniform float uT,uFlash,uFire,uGl,uMoon; uniform vec3 uTop,uHor,uGlow,uFogC; void main(){ vec3 d=normalize(p); float h=max(d.y,0.); vec2 q=d.xz/(h+.16); float a=texture2D(uNoise,q*.035+uT*.0012).r,b=texture2D(uNoise,q*.11+a*.25-uT*.002).g,c2=texture2D(uNoise,q*.28-uT*.003).b; float c=smoothstep(.28,.78,a*.55+b*.4+c2*.18); vec3 col=mix(uHor*.62,uTop,smoothstep(0.,.55,h)); col=mix(col*.48,col*1.85,c); float az=atan(d.x,-d.z);
+        float band=exp(-196.*(h-.075)*(h-.075)); col+=uGlow*band*uGl*(.35+.65*smoothstep(-1.,.9,cos(az+.9)))*(.55+.6*b); col+=vec3(1.15,.34,.08)*uFire*exp(-h*8.4)*(pow(max(0.,cos(az-.35)),10.)+.9*pow(max(0.,cos(az+1.2)),18.)+.62*pow(max(0.,cos(az-1.9)),16.)+.48*pow(max(0.,cos(az+2.4)),14.))*(.7+.6*a); col*=.78+.22*c;
+        // Angular distance keeps the eclipsed moon round even near the horizon.
+        vec3 moon = normalize(vec3(1.,.345,-.44));
+        float r = length(d-moon);
+        float cloud = smoothstep(.28,.77,.37*a+.45*b+.18*c2);
+        float veil = uMoon*(1.-.82*cloud);
+        col += vec3(1.,.15,.045)*veil*(.54*exp(-r*6.)+.91*exp(-abs(r-.079)*61.));
+        if(r<.083){
+          vec2 uv = (d.zy-moon.zy)*5.7+.5;
+          float crater = texture2D(uNoise,uv).r*.75 + texture2D(uNoise,uv*2.9).g*.25;
+          float limb = smoothstep(.043,.08,r);
+          vec3 disk = mix(vec3(.49,.041,.021),vec3(3.4,.78,.23),limb*limb);
+          disk *= .37+1.08*crater;
+          col=mix(col,disk,veil*(1.-smoothstep(.078,.081,r)));
+        }
         col=mix(uFogC,col,smoothstep(.0,.12,h)); col+=vec3(.55,.65,.8)*uFlash*c*(.4+a); gl_FragColor=vec4(col,1.); }` })); m.frustumCulled = false; m.renderOrder = -10; this.skyM = m; this.scene.add(m);
   }
   rain() {

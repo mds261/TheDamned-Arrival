@@ -93,17 +93,17 @@ const S_notes = (G) => G.S.notes || [];
 const TRAIL = { steel: new THREE.Color(0.3, 0.35, 0.4), rage: new THREE.Color(2.2, 0.3, 0.06), violet: new THREE.Color(0.55, 0.2, 1.5) };
 const LIGHT = {
   dusk: {
-    fog: 0x586870,
-    den: 0.0168,
+    fog: 0x526672,
+    den: 0.0147,
     top: 0x172630,
-    hor: 0x6c7b82,
+    hor: 0x936658,
     gl: 1.14,
     fire: 1.83,
     hemi: 1.52,
     hc: 0x9bb6c6,
     gc: 0x45352c,
     sun: 2.5,
-    sc: 0xffdda9,
+    sc: 0xffc798,
     exp: 1.19,
     env: 0.93
   },
@@ -123,17 +123,17 @@ const LIGHT = {
     env: 0.68
   },
   night: {
-    fog: 0x263842,
+    fog: 0x243349,
     den: 0.019,
     top: 0x05080b,
     hor: 0x142028,
     gl: 0.2,
     fire: 1.55,
     hemi: 1.12,
-    hc: 0x749bb9,
+    hc: 0x83abcb,
     gc: 0x121014,
     sun: 0.68,
-    sc: 0x7492b0,
+    sc: 0x99bddd,
     exp: 1.38,
     env: 0.42
   },
@@ -153,7 +153,7 @@ const LIGHT = {
     env: 1.25
   },
   metro: { fog: 0x1a1e1a, den: 0.018, hemi: 0.55, hc: 0xa0a490, gc: 0x2c2a24, sun: 0, exp: 1.38, env: 0.26 },
-  church: { fog: 0x3e4038, den: 0.014, hemi: 1.02, hc: 0xb8b098, gc: 0x322c26, sun: 0, exp: 1.34, env: 0.46 },
+  church: { fog: 0x412836, den: 0.014, hemi: 1.02, hc: 0xb5acbd, gc: 0x322c26, sun: 0, exp: 1.34, env: 0.46 },
   shop: { fog: 0x323c44, den: 0.013, hemi: 0.82, hc: 0xa0a8a0, gc: 0x2c2a26, sun: 0.0, exp: 1.34, env: 0.38 }
 };
 export class Game {
@@ -3121,6 +3121,8 @@ export class Game {
     g.skyU.uHor.value.copy(c.hor);
     g.skyU.uGl.value = c.gl;
     g.skyU.uFire.value = c.fire;
+    const eclipse = S.done || this.endT > 0 ? 0 : S.night ? 1 : .69;
+    g.skyU.uMoon.value = lerp(g.skyU.uMoon.value, eclipse, k);
     g.hemi.intensity = c.hemi;
     g.hemi.color.copy(c.hc);
     g.hemi.groundColor.copy(c.gc);

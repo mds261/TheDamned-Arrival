@@ -1,6 +1,7 @@
 // Sculpted, skinned characters: material, rig, procedural gait, secondary motion and layered attack poses.
 import * as THREE from 'three';
 import { V, clamp, lerp, damp, smooth } from './util.js';
+import { adorn } from './bloodline.js';
 import { actor, tex } from './actor-assets.js';
 import { TRACKS } from './tracks.js';
 export { TRACKS };
@@ -32,7 +33,7 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       vec3 slope; vec2 det3(vec3 p,vec3 w,float l){ vec4 a=texture(uDet,vec3(p.zy,l)),b=texture(uDet,vec3(p.xz,l)),c=texture(uDet,vec3(p.xy,l)); slope=vec3(0.,a.a-.502,a.b-.502)*w.x+vec3(b.b-.502,0.,b.a-.502)*w.y+vec3(c.b-.502,c.a-.502,0.)*w.z; return a.rg*w.x+b.rg*w.y+c.rg*w.z; }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       float lay=floor(vLay+.5); vec3 tw=pow(abs(normalize(vBN)),vec3(5.)); tw/=tw.x+tw.y+tw.z; float isSkin=vCol.a; float isEye=step(4.5,lay)*step(lay,5.5);
-      float dl=lay<4.5?lay:5.; float ds=0.; vec2 dt=det3(vB*(lay==1.?4.2:lay==4.?3.4:2.7),tw,dl); vec3 slp=slope;
+      float dl=lay==6.?4.:lay<4.5?lay:5.; float ds=0.; vec2 dt=det3(vB*(lay==1.?4.2:lay==4.?3.4:2.7),tw,dl); vec3 slp=slope;
       if(uDis>0.){ ds=det3(vB*1.3,tw,0.).r*.6+det3(vB*3.1,tw,2.).g*.55; if(ds<uDis*1.05) discard; }
       vec3 skc=vec3(0.),skh=vec3(.5); vec2 gsx=dFdx(vSk),gsy=dFdy(vSk); if(isSkin>.5){ skc=texture2D(uSkC,vSk).rgb; skh=texture2D(uSkH,vSk).rgb; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -48,6 +49,12 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float near=clamp(1.7-length(vViewPosition)*.1,0.,1.); if(near>0.&&isEye<.5){ vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp),r1=cross(sy,normal),r2=cross(normal,sx); float dd=dot(sx,r1); vec2 dh; if(isSkin>.5) dh=vec2(texture2D(uSkH,vSk+gsx).r-skh.r,texture2D(uSkH,vSk+gsy).r-skh.r)*.0062; else dh=-vec2(dot(slp,dFdx(vB)),dot(slp,dFdy(vB)))*(lay==1.?1.1:1.5); vec3 gr=sign(dd)*(dh.x*r1+dh.y*r2); normal=normalize(abs(dd)*normal-gr*near); } }`)
       .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=uFlash*(.1+1.5*pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),2.2))+eyeE;
+      if(lay==6. && uStone<.5){
+        float grain = abs(dt.r-.47);
+        float veins = 1.-smoothstep(.0,.045,grain);
+        float pulse = .22+.12*dt.r+.06*sin(2.4*uT+vB.y*6.);
+        totalEmissiveRadiance+=vc*pulse*(1.-.58*veins);
+      }
       if(uGlow>0.&&lay==2.) totalEmissiveRadiance+=vec3(1.,.2,.03)*smoothstep(.4,.24,dt.r)*uGlow*(.75+.35*sin(uT*2.+vB.y*4.));
       if(uDis>0.) totalEmissiveRadiance+=vec3(3.,.7,.12)*smoothstep(.12,0.,ds-uDis*1.05);`)
       .replace('#include <opaque_fragment>', `{ vec3 vd=normalize(vViewPosition); float fr=pow(1.-saturate(dot(normal,vd)),3.); outgoingLight+=reflectedLight.indirectDiffuse*fr*(isSkin>.5?.6:.3); if(isSkin>.5) outgoingLight+=vec3(.2,.05,.03)*reflectedLight.directDiffuse*.5*(1.-fr); }
@@ -73,6 +80,7 @@ const made = {};
 export function kind(k, i = 0) {
   const C = CAST[k], f = C.v ? C.v[i % C.v.length] : k; if (made[k + f]) return made[k + f];
   const A = actor(f), len = (n) => Math.hypot(...A.off[BI[n]]); const p = { ul: len('shinL'), ll: len('footL'), ua: len('foreL'), fa: len('handL'), ankle: A.bind[BI.footL][10] };
+  if (C.und && k !== 'husk' && !A.adorned) { adorn(A, k, BI); A.adorned = true; }
   return (made[k + f] = { ...C, A, p, h: A.h, g: A.g });
 }
 
