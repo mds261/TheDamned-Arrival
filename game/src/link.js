@@ -140,6 +140,23 @@ class Board {
   }
 }
 
+// what a set of candidate lines says about the network they came from: 'shut' when nothing outside could see it,
+// 'strict' when every server saw it at a different port (a stranger cannot be told where to knock), otherwise 'fine'
+export function outlook(lines) {
+  const ports = new Map();
+  let out = 0;
+  for (const l of lines) {
+    const f = String(l).trim().split(/\s+/);
+    if (f[7] === 'relay') return 'fine';
+    if (f[7] !== 'srflx') continue;
+    out++;
+    if (!f[4].includes(':')) ports.set(f[4], (ports.get(f[4]) || new Set()).add(f[5]));
+  }
+  if (!out) return 'shut';
+  return [...ports.values()].some((p) => p.size > 1) ? 'strict' : 'fine';
+}
+const lines = (sdp) => String(sdp).split(/\r?\n/).filter((l) => l.startsWith('a=candidate:'));
+
 /* ---------- one connection ---------- */
 class Peer {
   constructor(id, on) {
@@ -147,7 +164,16 @@ class Peer {
     this.on = on;
     this.heard = performance.now();
     const pc = (this.pc = new RTCPeerConnection({ iceServers: ICE }));
+    this.mine = [];
+    this.theirs = [];
+    this.wait = [];
     pc.ondatachannel = (e) => this.channel(e.channel);
+    pc.onicecandidate = (e) => {
+      if (!e.candidate?.candidate) return;
+      this.mine.push(e.candidate.candidate);
+      // found after the description had already been sent
+      if (this.told) this.on.ice?.(e.candidate.toJSON());
+    };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === 'failed' || pc.connectionState === 'closed') this.close();
     };
@@ -176,7 +202,18 @@ class Peer {
       if (m && typeof m === 'object') this.on.data(this, m);
     };
   }
-  // the whole description goes in one message, so wait for the addresses to be found
+  // the other side's late addresses, kept until its description is here
+  async add(c) {
+    if (!this.pc.remoteDescription) return this.wait.length < 40 && this.wait.push(c);
+    this.theirs.push(c.candidate);
+    await this.pc.addIceCandidate(c).catch(() => {});
+  }
+  async remote(d) {
+    await this.pc.setRemoteDescription(d);
+    this.theirs.push(...lines(d.sdp));
+    for (const c of this.wait.splice(0)) await this.add(c);
+  }
+  // most addresses go in one message with the description; slow ones follow by themselves
   gathered() {
     return new Promise((done) => {
       const t = setTimeout(done, 2500);
@@ -193,12 +230,14 @@ class Peer {
     this.channel(this.pc.createDataChannel('quick', { ordered: false, maxRetransmits: 0 }));
     await this.pc.setLocalDescription();
     await this.gathered();
+    this.told = true;
     return this.pc.localDescription.sdp;
   }
   async answer(sdp) {
-    await this.pc.setRemoteDescription({ type: 'offer', sdp });
+    await this.remote({ type: 'offer', sdp });
     await this.pc.setLocalDescription();
     await this.gathered();
+    this.told = true;
     return this.pc.localDescription.sdp;
   }
   // counts the updates of a running game, because loading can keep a page silent for a while
@@ -221,14 +260,17 @@ class Peer {
 /* ---------- a room ---------- */
 export class Room {
   constructor(role, code, name) {
-    Object.assign(this, { role, code, name: cleanName(name), peers: [], early: [], handler: null, onstate: null, closed: false });
+    Object.assign(this, { role, code, name: cleanName(name), peers: [], early: [], loose: [], again: 0, handler: null, onstate: null, closed: false });
     this.board = new Board(code, (m) => this.found(m).catch((e) => console.warn('Connection attempt failed', e)), () => this.state());
     if (role === 'guest') {
       this.asked = performance.now();
       const ask = () => {
-        if (this.closed || this.peers.length) return;
+        if (this.closed) return;
+        // an answer that got lost on the way would end the attempt, so say it until the line is open
+        const p = this.peers[0];
+        if (p) return p.reply && !p.live && this.board.send(p.reply);
         if (performance.now() - this.asked > 25000) return this.fail(this.board.up ? (this.tried ? 'blocked' : 'nobody') : 'offline');
-        this.board.send({ t: 'join', v: PROTOCOL, name: this.name });
+        this.board.send({ t: 'join', v: PROTOCOL, name: this.name, again: this.again });
       };
       this.asking = setInterval(ask, 2500);
       this.board.ready.then(() => setTimeout(ask, 900));
@@ -251,7 +293,20 @@ export class Room {
   state(why) {
     this.onstate?.(why);
   }
+  // which of the two networks is in the way, as far as this page can tell
+  blame() {
+    const p = this.last;
+    if (!p) return 'blocked';
+    const mine = outlook(p.mine),
+      theirs = outlook(p.theirs);
+    if (mine === 'shut') return 'here';
+    if (theirs === 'shut') return 'there';
+    if (mine === 'strict' && theirs !== 'strict') return 'here';
+    if (theirs === 'strict' && mine !== 'strict') return 'there';
+    return 'blocked';
+  }
   fail(why) {
+    if (why === 'blocked') why = this.blame();
     this.failed = why;
     clearInterval(this.asking);
     this.state(why);
@@ -261,6 +316,7 @@ export class Room {
   }
   peer(id) {
     const p = new Peer(id, {
+      ice: (c) => this.board.send({ t: 'ice', to: id, c }),
       open: () => {
         if (this.role === 'guest') {
           clearInterval(this.asking);
@@ -275,6 +331,13 @@ export class Room {
       },
       close: () => {
         this.peers = this.peers.filter((q) => q !== p);
+        if (this.role === 'guest' && !p.live && !this.closed && !this.failed) {
+          this.last = p;
+          // one more try from the start, in case it was only bad luck
+          if (this.again) return this.fail('blocked');
+          this.again = 1;
+          this.asked = performance.now();
+        }
         this.ondrop?.(p);
         this.state('closed');
       }
@@ -289,21 +352,30 @@ export class Room {
   }
   async found(m) {
     if (this.closed) return;
+    if (m.t === 'ice') {
+      if (m.to !== this.board.me || !m.c || typeof m.c.candidate !== 'string') return;
+      const p = this.peers.find((q) => q.id === m.from);
+      if (p) await p.add(m.c);
+      else if (this.loose.length < 40) this.loose.push(m);
+      return;
+    }
     if (this.role === 'host') {
       if (m.t === 'join') {
         const old = this.peers.find((p) => p.id === m.from);
-        if (old) return old.sdp && !old.live && this.board.send({ t: 'offer', to: m.from, sdp: old.sdp });
+        if (old && old.again !== (m.again || 0)) old.close();
+        else if (old) return old.sdp && !old.live && this.board.send({ t: 'offer', to: m.from, sdp: old.sdp });
         if (m.v !== PROTOCOL) return this.board.send({ t: 'no', to: m.from, why: 'version' });
         if (this.peers.length >= MAX_PLAYERS - 1) return this.board.send({ t: 'no', to: m.from, why: 'full' });
         const p = this.peer(m.from);
         p.name = cleanName(m.name);
+        p.again = m.again || 0;
         setTimeout(() => !p.live && p.close(), 30000);
         p.sdp = await p.offer();
         this.board.send({ t: 'offer', to: m.from, sdp: p.sdp });
       }
       if (m.t === 'answer' && m.to === this.board.me) {
         const p = this.peers.find((q) => q.id === m.from);
-        if (p && p.pc.signalingState === 'have-local-offer') await p.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
+        if (p && p.pc.signalingState === 'have-local-offer') await p.remote({ type: 'answer', sdp: m.sdp });
       }
     } else if (m.to === this.board.me) {
       if (m.t === 'no') return this.fail(m.why === 'full' ? 'full' : 'version');
@@ -311,7 +383,10 @@ export class Room {
         this.tried = true;
         const p = this.peer(m.from);
         setTimeout(() => !p.live && p.close(), 20000);
-        this.board.send({ t: 'answer', to: m.from, sdp: await p.answer(m.sdp) });
+        for (const q of this.loose.splice(0)) if (q.from === m.from) p.add(q.c);
+        this.state('found');
+        p.reply = { t: 'answer', to: m.from, sdp: await p.answer(m.sdp) };
+        this.board.send(p.reply);
       }
     }
   }

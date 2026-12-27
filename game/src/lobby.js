@@ -8,7 +8,9 @@ const $ = (s) => document.querySelector(s);
 const SITE = 'https://mds261.github.io/TheDamned-Arrival/';
 const WHY = {
   nobody: 'No game was found with that code. Check the code, and that the host still has the game open.',
-  blocked: 'The game was found, but your two networks would not connect to each other. Try another network, such as home internet instead of a phone or school connection.',
+  blocked: 'The game was found, but your two networks would not connect to each other. Turn off any VPN on both computers, or try another network, such as home internet instead of a phone or school connection.',
+  here: 'The game was found, but the network this computer is on is blocking the connection. Turn off any VPN, or try another network, such as home internet instead of a phone or school connection.',
+  there: 'The game was found, but the network the host is on is blocking the connection. Ask the host to turn off any VPN, or to try another network. You can also try hosting instead.',
   offline: 'The matching service could not be reached. Check your connection and try again.',
   full: `That game is full. It holds ${MAX_PLAYERS} hunters.`,
   version: 'You and the host have different versions. Both of you should refresh the page.'
@@ -109,7 +111,7 @@ export function setupLobby({ opt, ui, launch, back }) {
         r.onstate = null;
         ui.show('#coop', false);
         launch('guest', false, r);
-      } else if (room.tried) say('Found it. Connecting…');
+      } else if (room.tried) say(room.again ? 'That did not work. Trying once more…' : 'Found it. Connecting…');
     };
   }
   $('#cJoin').onclick = () => join($('#cCode').value);
