@@ -2,7 +2,7 @@
 // Vertices on texture seams are kept, so the original texture maps still fit.
 import fs from 'node:fs';
 import { reduce } from './actors/lib.mjs';
-const D = new URL('../assets/models/', import.meta.url), TARGET = { concrete_road_barrier: 0.045, fire_hydrant: 0.12, wooden_military_crate: 0.35, metal_trash_can: 0.4, trashbag: 0.4, wooden_crate_01: 0.5 };
+const D = new URL('../assets/models/', import.meta.url), TARGET = { concrete_road_barrier: 0.045, fire_hydrant: 0.12, wooden_military_crate: 0.35, metal_trash_can: 0.4, trashbag: 0.4, wooden_crate_01: 0.5, covered_car: 0.4, dead_tree_trunk: 0.03 };
 for (const [n, k] of Object.entries(TARGET)) {
   const f = new URL(`${n}/${n}_1k.gltf`, D), g = JSON.parse(fs.readFileSync(f)), bin = fs.readFileSync(new URL(`${n}/${g.buffers[0].uri}`, D)); if (g.asset.extras?.slim) { console.log(n, 'already thinned'); continue; }
   const W = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }, T = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array }, read = (i) => { const a = g.accessors[i], v = g.bufferViews[a.bufferView], w = W[a.type], A = T[a.componentType], o = (v.byteOffset || 0) + (a.byteOffset || 0); if (v.byteStride && v.byteStride !== w * A.BYTES_PER_ELEMENT) throw Error('interleaved'); return { w, d: new A(bin.buffer.slice(bin.byteOffset + o, bin.byteOffset + o + a.count * w * A.BYTES_PER_ELEMENT)) }; };

@@ -83,7 +83,7 @@ function tent(W, x, z, ry, c = 0x4f5340) {
   e.translate(0, 0, -2.1);
   const uv = e.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.25, uv.getY(i) * 0.25);
-  W.B.geo('sheet', e, x, 0, z, { ry, c });
+  W.B.geo('canvas', e, x, 0, z, { ry, c });
   const f = frame(W, x, z, ry);
   f.box('dark', 0, 0, 2.12, 1.1, 1.7, 0.02, 0x0b0c0b);
   for (const s of [-1, 1]) for (const v of [-1.9, 1.9]) f.box('dark', s * 2.25, 0, v, 0.03, 1.4, 0.03, 0x2a2822, 0, s * 0.5);
@@ -101,14 +101,23 @@ function rocks(W, x, z, n, r) {
       d = Math.sqrt(W.R()) * r,
       s = W.R.range(0.25, 0.8),
       g = new THREE.IcosahedronGeometry(s, 1);
-    g.scale(1, 0.6, W.R.range(0.7, 1.2));
-    W.B.geo('stone', g, x + Math.cos(a) * d, s * 0.2, z + Math.sin(a) * d, { ry: a, c: 0x74726a });
+    // knock the ball out of shape and give it hard edges, so it reads as broken rock
+    const p = g.attributes.position;
+    for (let k = 0; k < p.count; k++) {
+      const u = (v) => Math.round((v / s) * 40),
+        m = 0.88 + 0.2 * Math.sin(u(p.getX(k)) * 1.7 + u(p.getY(k)) * 3.1 + u(p.getZ(k)) * 5.3 + i * 2);
+      p.setXYZ(k, p.getX(k) * m, p.getY(k) * m, p.getZ(k) * m);
+    }
+    g.computeVertexNormals();
+    g.scale(1, 0.75, W.R.range(0.7, 1.2));
+    W.B.geo('concrete', g, x + Math.cos(a) * d, s * 0.2, z + Math.sin(a) * d, { ry: a, c: 0x8a867c });
     if (s > 0.55) W.col(x + Math.cos(a) * d, z + Math.sin(a) * d, s * 1.3, s * 1.3, s * 0.75);
   }
 }
 function log(W, x, z, ry, L = 4) {
   const f = frame(W, x, z, ry);
-  f.geo('wood', cyl(0.26, 0.32, L, 9).rotateZ(PI / 2), 0, 0.27, 0, { c: 0x55473a });
+  // the scanned trunk is 3 m long and thin, so it is scaled to the log it replaces
+  if (!W.placeModel('dead_tree_trunk', x, z, ry, L / 3.05)) f.geo('wood', cyl(0.26, 0.32, L, 9).rotateZ(PI / 2), 0, 0.27, 0, { c: 0x55473a });
   f.col(0, 0, L, 0.6, 0.55);
 }
 function workLight(W, x, z, ry) {
@@ -153,8 +162,8 @@ function burial(W) {
       // the mound, or the hole where something climbed out
       if (R() < 0.3) {
         f.box('dark', 0, 0.02, 1.4, 0.9, 0.02, 1.9, 0x040404);
-        for (let k = 0; k < 7; k++) f.geo('concrete', new THREE.IcosahedronGeometry(R.range(0.12, 0.3), 0), R.range(-0.95, 0.95), 0.05, 1.4 + R.range(-1.2, 1.2), { c: 0x3a3027 });
-      } else f.geo('plaster', new THREE.SphereGeometry(1, 9, 5, 0, 7, 0, 1.4).scale(0.5, 0.2, 1), 0, 0, 1.4, { c: 0x1d1712 });
+        for (let k = 0; k < 7; k++) f.geo('ground', new THREE.IcosahedronGeometry(R.range(0.12, 0.3), 0), R.range(-0.95, 0.95), 0.05, 1.4 + R.range(-1.2, 1.2), { c: 0xb0a090 });
+      } else f.geo('ground', new THREE.SphereGeometry(1, 9, 5, 0, 7, 0, 1.4).scale(0.5, 0.2, 1), 0, 0, 1.4, { c: 0xb0a090 });
     }
   // a chapel that lost its roof long before any of this
   const c = 0x8c8980;
@@ -197,7 +206,7 @@ function burial(W) {
 function camp(W) {
   const B = W.B,
     R = W.R;
-  for (const [x, z, r] of [[-100, 112, 0.1], [-93, 111, -0.1], [-86, 113, 0.15], [-100, 122, PI], [-92, 123, PI + 0.1], [-101, 133, PI / 2], [-83, 137, -0.4], [-74, 113, 0.2]]) tent(W, x, z, r, R.pick([0x4f5340, 0x5d5a4a, 0x44505a, 0x6a5846]));
+  for (const [x, z, r] of [[-100, 112, 0.1], [-93, 111, -0.1], [-86, 113, 0.15], [-100, 122, PI], [-92, 123, PI + 0.1], [-101, 133, PI / 2], [-83, 137, -0.4], [-74, 113, 0.2]]) tent(W, x, z, r, R.pick([0x7a7f64, 0x8d8872, 0x6b7a86, 0x98836a]));
   for (const [x, z] of [[-92, 117.4], [-80, 124]]) {
     for (let i = 0; i < 9; i++) B.geo('stone', new THREE.IcosahedronGeometry(0.16, 0), x + Math.cos(i * 0.7) * 0.6, 0.08, z + Math.sin(i * 0.7) * 0.6, { c: 0x5a5852 });
     W.fire(x, 0.1, z, 0.75);
@@ -249,12 +258,12 @@ function camp(W) {
 function boxcar(W, x, z, ry, c, open) {
   const f = frame(W, x, z, ry);
   f.box('dark', 0, 0.75, 0, 2.3, 0.35, 10.6, 0x15171a);
-  f.box('metal', 0, 1.1, 0, 2.7, 2.7, 10.8, c);
+  f.box('rust', 0, 1.1, 0, 2.7, 2.7, 10.8, c);
   f.geo('metal', K.extrude([[-1.4, 0], [1.4, 0], [0.8, 0.35], [-0.8, 0.35]], 10.9).translate(0, 0, -5.45), 0, 3.8, 0, { c: 0x34363a });
   for (const s of [-1, 1]) {
-    for (let v = -5; v <= 5; v += 1.25) f.box('metal', s * 1.38, 1.1, v, 0.06, 2.65, 0.09, c);
-    f.box(open ? 'dark' : 'metal', s * 1.4, 1.2, 0, 0.05, 2.4, 2.3, open ? 0x050505 : 0x565046);
-    if (open) f.box('metal', s * 1.46, 1.2, 2.3, 0.07, 2.4, 2.2, 0x565046);
+    for (let v = -5; v <= 5; v += 1.25) f.box('rust', s * 1.38, 1.1, v, 0.06, 2.65, 0.09, c);
+    f.box(open ? 'dark' : 'rust', s * 1.4, 1.2, 0, 0.05, 2.4, 2.3, open ? 0x050505 : 0xa8a296);
+    if (open) f.box('rust', s * 1.46, 1.2, 2.3, 0.07, 2.4, 2.2, 0xa8a296);
     for (const v of [-4, -2.9, 2.9, 4]) f.geo('metal', cyl(0.42, 0.42, 0.14, 14).rotateZ(PI / 2), s * 0.75, 0.55, v, { c: 0x2c2d2f });
   }
   f.col(0, 0, 2.8, 10.9, 4);
@@ -272,18 +281,18 @@ export function tankWagon(W, x, z, ry) {
 function railyard(W) {
   const B = W.B,
     R = W.R;
-  W.ground('concrete', 64, 51, 105, 100, { y: 0.02, tint: 0x5d5a55, wet: 1 });
+  W.ground('ballast', 64, 51, 105, 100, { y: 0.02, wet: 0.7 });
   for (const x of [68, 77, 86, 96]) {
     for (const s of [-0.72, 0.72]) B.box('metal', x + s, 0.1, 75, 0.08, 0.13, 48, 0x6f6a64);
     for (let z = 51.5; z < 99; z += 1.1) B.box('wood', x, 0.02, z, 2.3, 0.1, 0.24, 0x3a3027, R.range(-0.03, 0.03));
   }
-  boxcar(W, 68, 60, 0, 0x6a3426);
-  boxcar(W, 68, 86, 0, 0x4c5a50, 1);
-  boxcar(W, 86, 58, 0, 0x4c5a50);
-  boxcar(W, 86, 70, 0, 0x6a3426, 1);
-  boxcar(W, 96, 92, 0, 0x54504a);
+  boxcar(W, 68, 60, 0, 0xd8b0a0);
+  boxcar(W, 68, 86, 0, 0x9fb0a4, 1);
+  boxcar(W, 86, 58, 0, 0x9fb0a4);
+  boxcar(W, 86, 70, 0, 0xd8b0a0, 1);
+  boxcar(W, 96, 92, 0, 0xb4aca0);
   // one came off the rails
-  boxcar(W, 80.5, 79, 0.5, 0x6a3426, 1);
+  boxcar(W, 80.5, 79, 0.5, 0xd8b0a0, 1);
   tankWagon(W, 77, 57, 0);
   tankWagon(W, 96, 66, 0);
   for (const x of [68, 77, 86, 96]) {
@@ -361,8 +370,8 @@ function substation(W) {
     B.box('metal', 104 - 6 + Math.cos(s) * 2.6, 0, 101 + 3.6 + Math.sin(s) * 2.6, 0.26, 11, 0.26, 0x5d4a40);
     W.col(98 + Math.cos(s) * 2.6, 104.6 + Math.sin(s) * 2.6, 0.4, 0.4, 10);
   }
-  B.geo('metal', cyl(3.4, 3.4, 4.4, 20), 98, 13.2, 104.6, { c: 0x6a4e40 });
-  B.geo('metal', new THREE.ConeGeometry(3.7, 1.6, 20), 98, 16.2, 104.6, { c: 0x4a3a34 });
+  B.geo('rust', cyl(3.4, 3.4, 4.4, 20), 98, 13.2, 104.6, { c: 0xcfc4bc });
+  B.geo('rust', new THREE.ConeGeometry(3.7, 1.6, 20), 98, 16.2, 104.6, { c: 0x9a8f88 });
   for (const y of [11.1, 13.2, 15.3]) B.geo('metal', new THREE.TorusGeometry(3.42, 0.06, 5, 28).rotateX(PI / 2), 98, y, 104.6, { c: 0x3c302a });
   B.geo('metal', cyl(0.2, 0.2, 11, 8), 98, 5.5, 104.6, { c: 0x5d4a40 });
   W.crate(71, 121, 0.9, 0.4);
@@ -498,6 +507,9 @@ function wilds(W) {
   W.car(18, 105.6, 1.5, 0x283a3e, {});
   W.truck(-40, 106, 1.45, 0x505442);
   for (const [x, z, r] of [[-24, 46, 0.1], [23, 49.4, 0.2], [-57, 72, 1.5], [57.4, 78, 1.6], [-10, 104.4, 0], [6, 107.6, 0.2]]) W.barrier(x, z, r, R() < 0.5);
+  // cars somebody meant to come back for
+  for (const [x, z, r] of [[-66, 106.4, 1.5], [52.4, 105.4, 1.65], [-62, 92, 0.12], [5.4, 33.5, 0.04], [-5.4, -41, 3.2]])
+    if (W.placeModel('covered_car', x, z, r)) W.col(x, z, 1.8, 4.3, 1.4, { rot: r });
   W.flare(-30, 47.4);
   W.flare(57.6, 70);
   W.flare(-6, 105.6);

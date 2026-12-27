@@ -47,13 +47,15 @@ export function buildSurfaces() {
 }
 export const MAT = {};
 export function mats() {
-  const tint = {brick:0xbd9e90, stone:0xb7b4ac, concrete:0xb0b4b4, plaster:0xc1beb2, wood:0xae957c, metal:0xc2c2c2};
-  for (const k in TX) { const { meters, ...t } = TX[k]; MAT[k] = new THREE.MeshStandardMaterial({ ...t, color: t.aoMap ? tint[k] ?? 0xffffff : 0xffffff, vertexColors: true, roughness: 1, metalness: k === 'metal' ? 1 : 0, envMapIntensity: 1.05 }); MAT[k].userData.m = meters; }
+  const tint = {brick:0xbd9e90, stone:0xb7b4ac, concrete:0xb0b4b4, plaster:0xc1beb2, wood:0xae957c, metal:0xc2c2c2, slate:0xaab0b8};
+  for (const k in TX) { const { meters, ...t } = TX[k]; MAT[k] = new THREE.MeshStandardMaterial({ ...t, color: t.aoMap ? tint[k] ?? 0xffffff : 0xffffff, vertexColors: true, roughness: 1, metalness: k === 'metal' || k === 'rust' ? 1 : 0, envMapIntensity: 1.05 }); MAT[k].userData.m = meters; }
   MAT.paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .42, roughnessMap: TX.metal.roughnessMap, normalMap: TX.metal.normalMap, envMapIntensity: 1.2 }); MAT.paint.userData.m = 3;
   MAT.glass = new THREE.MeshStandardMaterial({ color: 0x0b1014, roughness: .08, metalness: .82, vertexColors: true, envMapIntensity: 1.9 }); MAT.dark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
-  for (const k of ['brick', 'stone', 'plaster', 'concrete', 'wood', 'slate', 'metal', 'paint']) weather(MAT[k], k);
+  for (const k of ['brick', 'stone', 'plaster', 'concrete', 'wood', 'slate', 'metal', 'paint', 'bark', 'rust', 'canvas']) if (MAT[k]) weather(MAT[k], k);
   MAT.iron = new THREE.MeshStandardMaterial({ map: ironTex(), alphaTest: .4, side: 2, vertexColors: true, roughness: .5, metalness: .6 });
   MAT.lit = new THREE.MeshBasicMaterial({ vertexColors: true }); MAT.sheet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: 2, normalMap: TX.concrete.normalMap }); MAT.sheet.userData.m = 4;
+  // if a scan did not load, the plain surface stands in for it
+  MAT.bark ||= MAT.wood; MAT.rust ||= MAT.metal; if (MAT.canvas) { MAT.canvas.side = 2; MAT.canvas.color.setScalar(2.1); } else MAT.canvas = MAT.sheet;
   return MAT;
 }
 // Rain streaks, soot near the pavement, moss on ledges and slow tonal drift break up the tiling.
@@ -63,9 +65,9 @@ function weather(m, k) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp,vWn; uniform sampler2D uNoise; uniform float uWet; float gUp,gSt;')
       .replace('#include <color_fragment>', `#include <color_fragment>
       { float a=texture2D(uNoise,vWp.xz*.021+vWp.y*.017).r,b=texture2D(uNoise,vec2((vWp.x+vWp.z)*.31,vWp.y*.02)).g,c=texture2D(uNoise,vec2((vWp.x-vWp.z)*.12,vWp.y*.13)).b; gUp=smoothstep(.45,.9,vWn.y); gSt=smoothstep(.42,.72,b)*(1.-gUp);
-      diffuseColor.rgb*=${k === 'paint' ? '.82+.3*a' : '.62+.68*a'}; diffuseColor.rgb*=1.-.4*gSt*(.5+.5*c); float low=smoothstep(2.4,0.,vWp.y+c*1.6-.5); diffuseColor.rgb*=mix(vec3(1.),vec3(.5,.47,.43),low*${k === 'paint' ? '.3' : '.8'}); ${k === 'metal' || k === 'paint' || k === 'wood' ? '' : 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.045,.018)*(.6+c),smoothstep(.5,.75,a*.6+c*.5)*(gUp*.75+low*.35));'} }`)
+      diffuseColor.rgb*=${k === 'paint' ? '.82+.3*a' : '.62+.68*a'}; diffuseColor.rgb*=1.-.4*gSt*(.5+.5*c); float low=smoothstep(2.4,0.,vWp.y+c*1.6-.5); diffuseColor.rgb*=mix(vec3(1.),vec3(.5,.47,.43),low*${k === 'paint' ? '.3' : '.8'}); ${k === 'metal' || k === 'paint' || k === 'wood' || k === 'rust' || k === 'canvas' ? '' : 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.045,.018)*(.6+c),smoothstep(.5,.75,a*.6+c*.5)*(gUp*.75+low*.35));'} }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor*=1.-uWet*(gUp*.42+gSt*.3);');
-  }; m.customProgramCacheKey = () => 'weather' + (k === 'paint' ? 1 : k === 'metal' || k === 'wood' ? 2 : 0);
+  }; m.customProgramCacheKey = () => 'weather' + (k === 'paint' ? 1 : k === 'metal' || k === 'wood' || k === 'rust' || k === 'canvas' ? 2 : 0);
 }
 function ironTex() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.strokeStyle = x.fillStyle = '#fff'; x.lineCap = 'round'; const L = (a, b, d, e, w) => { x.lineWidth = w; x.beginPath(); x.moveTo(a, b); x.lineTo(d, e); x.stroke(); };
@@ -74,9 +76,9 @@ function ironTex() {
   const t = new THREE.CanvasTexture(c); t.wrapS = 1000; t.anisotropy = 8; return t;
 }
 /* Wet ground: puddles, rain ripples and a planar reflection of the world */
-const GROUND_TINT = { asphalt: 0x83868b, flag: 0x848079, cobble: 0x7b7870, concrete: 0x848684, ground: 0x71685a };
+const GROUND_TINT = { asphalt: 0x83868b, flag: 0x848079, cobble: 0x7b7870, concrete: 0x848684, ground: 0xf4e6d4, ballast: 0x9a968f };
 export function groundMat(name, { line = 0, wet = 1, tint } = {}) {
-  const { meters, ...t } = TX[name], m = new THREE.MeshStandardMaterial({ ...t, color: tint ?? GROUND_TINT[name] ?? 0xffffff, roughness: 1, metalness: 0, envMapIntensity: .28 }); m.userData.m = meters; m.normalScale = new THREE.Vector2(1, 1).multiplyScalar(name === 'ground' ? .55 : 1);
+  const { meters, ...t } = TX[name] || TX.concrete, m = new THREE.MeshStandardMaterial({ ...t, color: tint ?? GROUND_TINT[name] ?? 0xffffff, roughness: 1, metalness: 0, envMapIntensity: .28 }); m.userData.m = meters; m.normalScale = new THREE.Vector2(1, 1).multiplyScalar(name === 'ground' ? .55 : 1);
   m.onBeforeCompile = s => { Object.assign(s.uniforms, U, { uLine: { value: line }, uWet: { value: wet } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -106,7 +108,7 @@ export function groundMat(name, { line = 0, wet = 1, tint } = {}) {
 /* ---------- static geometry batching ---------- */
 // Small dressing: skipped in reflections, and beyond the distance where the haze hides it.
 const HDR = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat };
-const DETAIL = new Set(['metal', 'dark', 'iron', 'print', 'sheet', 'wood', 'glass']);
+const DETAIL = new Set(['metal', 'dark', 'iron', 'print', 'sheet', 'wood', 'glass', 'bark', 'rust', 'canvas']);
 export class Batch {
   constructor(scene, cell = 44) { this.s = scene; this.c = cell; this.m = {}; }
   add(mat, g, color = 0xffffff, layer = 0) { // expects world-space geometry

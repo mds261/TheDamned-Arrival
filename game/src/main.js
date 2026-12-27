@@ -42,7 +42,7 @@ async function progress(value, text) {
 const net = { done: 0, total: 0, moved: 0 };
 function moved() {
   net.moved = performance.now();
-  if (net.show) ui.load(0.04 + 0.64 * Math.min(1, net.done / Math.max(net.total, 105)), `Loading the district ${Math.min(99, Math.floor((100 * net.done) / Math.max(net.total, 105)))}%`);
+  if (net.show) ui.load(0.04 + 0.64 * Math.min(1, net.done / Math.max(net.total, 131)), `Loading the district ${Math.min(99, Math.floor((100 * net.done) / Math.max(net.total, 131)))}%`);
 }
 const track = (p) => {
   net.total++;

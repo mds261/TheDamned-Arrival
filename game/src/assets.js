@@ -12,7 +12,13 @@ const PHOTO = {
   cobble: 'cobble',
   flag: 'flag',
   wood: 'wood',
-  metal: 'metal'
+  metal: 'metal',
+  ground: 'mud',
+  ballast: 'ballast',
+  slate: 'slate',
+  bark: 'bark',
+  canvas: 'canvas',
+  rust: 'rust'
 };
 
 const METERS = {
@@ -24,7 +30,13 @@ const METERS = {
   cobble: 2.6,
   flag: 3.2,
   wood: 1.8,
-  metal: 2.4
+  metal: 2.4,
+  ground: 3.4,
+  ballast: 2.6,
+  slate: 3,
+  bark: 1.6,
+  canvas: 1.2,
+  rust: 2.6
 };
 
 function tex(loader, url, srgb) {
@@ -77,7 +89,9 @@ const MODELS = [
   'fire_hydrant',
   'trashbag',
   'wooden_military_crate',
-  'ammo_box'
+  'ammo_box',
+  'covered_car',
+  'dead_tree_trunk'
 ];
 
 export async function loadPhotoModels(root = 'game/assets/models') {
