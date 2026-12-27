@@ -503,7 +503,8 @@ export class Game {
     return ((st - (h % st)) % st) + fr * st;
   }
   give(k, n, q) {
-    const r = Math.min(n, this.room(k));
+    // an over-full satchel takes nothing, and must not make the case hold more than it did
+    const r = Math.max(0, Math.min(n, this.room(k)));
     if (r > 0) {
       this.S.inv[k] = this.count(k) + r;
       if (!q) this.ui.toast(`+${r} ${ITEMS[k][0]}`);
@@ -1624,9 +1625,10 @@ export class Game {
     if (mine && !o.ally && (o.type === 'gun' || o.type === 'bolt')) this.award(5, this.atks?.get(o.a));
     if (e.k === 'spitter') this.haz.pool('acid', e.p.x, e.p.z, 1.7, 5, e);
     if (e === this.boss) return e.k === 'warlord' ? this.win() : this.bossDown(e);
-    if (Math.random() < (S.night ? 0.2 : 0.26) * (S.sk.forage ? 2 : 1) + (e.D.armor || e.D.heavy ? 1 : 0)) {
+    const heavy = e.D.armor || e.D.heavy;
+    if (Math.random() < (S.night ? 0.2 : 0.26) * (S.sk.forage ? 2 : 1) + (heavy ? 1 : e.D.xp >= 40 ? 0.2 : 0)) {
       const k = pick(['shells', ...(S.carbine ? ['rounds'] : ['shells']), ...(S.crossbow && !S.night ? ['bolts'] : [])]);
-      this.drop(e.p, k, { shells: 2, rounds: 6, bolts: 3 }[k]);
+      this.drop(e.p, k, (heavy ? { shells: 5, rounds: 16, bolts: 5 } : { shells: 2, rounds: 6, bolts: 3 })[k]);
     }
     if (e.k === 'knight') this.drop(e.p, 'purge', 1);
     if (e.k === 'brute') this.drop(e.p, 'bottle', 1);
@@ -2260,13 +2262,14 @@ export class Game {
       this.shut(l, i);
       return;
     }
-    const got = {};
+    // a war store holds exactly what it was stocked with
+    const got = { ...l.stock };
     const zi = this.W.loot.filter((q, j) => q.zone === l.zone && j < i).length,
       F = FORCED[l.zone];
     if (F && zi < F.length && !S.restock) Object.assign(got, F[zi]);
-    const T = LOOT[l.zone],
+    const T = LOOT[l.zone] || {},
       pool = Object.entries(T).flatMap(([k, v]) => Array(v[2]).fill(k));
-    const n = l.type === 'locker' || l.type === 'ammo' ? 3 : 2;
+    const n = l.stock ? 0 : l.type === 'locker' || l.type === 'ammo' ? 3 : 2;
     for (let q = 0; q < n; q++) {
       const k = pick(pool),
         r = T[k];
@@ -2283,7 +2286,7 @@ export class Game {
       got.rounds = (got.rounds || 0) + got.shells * 3;
       delete got.shells;
     }
-    if (S.crossbow && (l.type === 'crate' || l.type === 'ammo') && Math.random() < 0.45) got.bolts = 3;
+    if (S.crossbow && (l.stock || ((l.type === 'crate' || l.type === 'ammo') && Math.random() < 0.45))) got.bolts = l.stock ? 6 : 3;
     if (l.type === 'shelf' && Math.random() < 0.3) got.bottle = 1;
     this.a.play('loot', this.P.p);
     this.P.c.play('use', { speed: 1.8 });
@@ -2295,6 +2298,8 @@ export class Game {
   }
   shut(l, i) {
     l.open = true;
+    l.mark.visible = false;
+    for (const t of l.trim) t.visible = false;
     if (!this.S.opened.includes(i)) this.S.opened.push(i);
     if (l.type === 'locker') {
       l.lid.position.set(-0.28, 0.85, 0.42);
@@ -2308,6 +2313,8 @@ export class Game {
   unshut(l) {
     l.open = false;
     l.left = null;
+    l.mark.visible = true;
+    for (const t of l.trim) t.visible = true;
     if (l.type === 'locker') {
       l.lid.position.set(0, 0.85, 0.22);
       l.lid.rotation.y = 0;
@@ -2634,7 +2641,7 @@ export class Game {
           'Fuel yard is north-east. The army camp, north-west, has parts. Take what you can carry.'
         );
         ui.hint(
-          '<kbd>E</kbd> at the stash stores materials. <kbd>Tab</kbd> opens your satchel, crafting and skills. <kbd>X</kbd> shows nearby loot.',
+          '<kbd>E</kbd> at the stash stores materials. <kbd>Tab</kbd> opens your satchel, crafting and skills. Supplies are in teal cases with an amber badge.',
           14
         );
         this.checkpoint();
@@ -3285,7 +3292,10 @@ export class Game {
     }
     this.W.tick(this.t);
     for (const b of this.W.bodies) b.visible = b.position.distanceTo(P.p) < 34;
-    for (const l of this.W.loot) l.g.visible = l.g.position.distanceTo(P.p) < 38;
+    for (const l of this.W.loot) {
+      l.g.visible = l.g.position.distanceTo(P.p) < 38;
+      if (l.g.visible) l.mark.position.y = l.my + Math.sin(this.t * 2.2 + l.x) * 0.04;
+    }
     this.applyLight(1 - Math.exp(-1.6 * rdt));
     this.camera(rdt);
     const auto = this.md && this.aimClick && this.rd && GUNS[P.gun].auto;

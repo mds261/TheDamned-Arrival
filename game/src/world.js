@@ -9,6 +9,49 @@ import { dress, flameMesh } from './dressing.js';
 import { sacGeo } from './kit.js';
 
 const PI = Math.PI;
+// [x, z, turn, what is inside]
+export const CACHES = [
+  [74.6, 5.7, 3.14, { rounds: 24, shells: 8, medkit: 1 }], // the way into the metro
+  [116, 5.7, 3.14, { rounds: 30, shells: 8, medkit: 1, bottle: 1 }], // before the Matriarch
+  [-32.6, -22.5, 0, { shells: 10, rounds: 16, medkit: 1, bottle: 1 }], // the courtyard gate
+  [3.6, -85.5, 0, { rounds: 30, shells: 10, medkit: 2, bottle: 1 }], // the cathedral steps
+  [-9.5, -107.5, 1.57, { rounds: 24, shells: 8, medkit: 1 }], // inside the nave
+  [34.5, -22.5, 0, { shells: 6, rounds: 18, medkit: 1 }], // the garden seal
+  [-33, 40.3, 3.14, { shells: 6, rounds: 18, medkit: 1 }], // the camp seal
+  [-101, -5.4, 0, { shells: 6, rounds: 18, medkit: 1 }] // the bridge seal
+];
+// the badge over a case: what is mostly inside it
+let lootLook;
+function markLoot(g, type, zone, T) {
+  lootLook ||= { band: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.3, 1.3, .22) }), strap: new THREE.MeshStandardMaterial({ color: 0x14201f, roughness: .6, metalness: .5 }), badge: {} };
+  const kind = zone === 'med' ? 'med' : zone === 'fuel' ? 'fuel' : type === 'ammo' ? 'ammo' : 'box';
+  const badge = (lootLook.badge[kind] ||= badgeMaterial(kind)), trim = [];
+  const add = (m, w, h, d, x, y, z) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); g.add(q); return q; };
+  const [w, h, d] = T;
+  if (type === 'locker') for (const y of [.5, 1.3]) trim.push(add(lootLook.band, w + .07, .045, .47, 0, y, 0));
+  else {
+    trim.push(add(lootLook.band, w + .07, .032, d + .07, 0, h * .72, 0));
+    for (const s of [-.3, .3]) add(lootLook.strap, .05, h * .76, d + .045, s * w, h * .38, 0);
+  }
+  const mark = new THREE.Sprite(badge), my = type === 'locker' ? 2.05 : h + .42;
+  mark.scale.setScalar(.34);
+  mark.position.y = my;
+  g.add(mark);
+  return { mark, my, trim };
+}
+function badgeMaterial(kind) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  x.beginPath(); x.moveTo(64, 4); x.lineTo(124, 64); x.lineTo(64, 124); x.lineTo(4, 64); x.closePath();
+  x.fillStyle = 'rgba(8,24,24,.9)'; x.fill(); x.lineWidth = 7; x.strokeStyle = '#ffb83a'; x.stroke();
+  x.fillStyle = '#ffd98a';
+  if (kind === 'med') { x.fillRect(54, 34, 20, 60); x.fillRect(34, 54, 60, 20); }
+  else if (kind === 'ammo') for (const u of [42, 64, 86]) { x.fillRect(u - 8, 56, 16, 36); x.beginPath(); x.moveTo(u - 8, 56); x.quadraticCurveTo(u - 7, 36, u, 32); x.quadraticCurveTo(u + 7, 36, u + 8, 56); x.fill(); }
+  else if (kind === 'fuel') { x.beginPath(); x.moveTo(64, 30); x.bezierCurveTo(98, 72, 90, 96, 64, 96); x.bezierCurveTo(38, 96, 30, 72, 64, 30); x.fill(); }
+  else { x.fillRect(38, 56, 52, 34); x.fillRect(34, 42, 60, 10); x.fillStyle = '#0c2020'; x.fillRect(58, 56, 12, 12); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = 'srgb';
+  return new THREE.SpriteMaterial({ map: t, depthWrite: false, toneMapped: false, fog: false });
+}
 function veinTex() {
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const x = c.getContext('2d');
@@ -97,7 +140,7 @@ export class World {
       const a = R()*7, d = Math.sqrt(R())*r, s = R.range(.06,.34)*(1.18-d/r*.6);
       const g = new THREE.IcosahedronGeometry(1,0);
       g.scale(s*R.range(.65,1.18),s*.46,s*R.range(.5,.87));
-      const c = new THREE.Color(i%6 === 0 ? 0x99634f : 0x858681).multiplyScalar(R.range(.36,.95));
+      const c = new THREE.Color(i%6 === 0 ? 0x6e4636 : 0x5e5f5a).multiplyScalar(R.range(.36,.95));
       g.rotateY(R()*7).rotateX(R.range(-.36,.36)).rotateZ(R.range(-.31,.31));
       g.translate(x+Math.cos(a)*d,s*.16,z+Math.sin(a)*d);
       this.B.add(mat,g,c);
@@ -109,7 +152,7 @@ export class World {
   wire(L, y, r) { const pts = []; const n = L * 9 | 0; for (let i = 0; i <= n; i++) { const a = i * .9; pts.push(V(-L / 2 + L * i / n, y + Math.sin(a) * r, .25 + Math.cos(a) * r)); } const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 2, .011, 3), this.pMat ||= new THREE.MeshStandardMaterial({ color: 0x6f767a, roughness: .4, metalness: .85 })); return m; }
   sign(text, x, y, z, w, h, ry, bg = '#1d3a2c', fg = '#d8d8c8', glow = 0) { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 512, c.height); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(8, 8, 496, c.height - 16); g.fillStyle = fg; const L = text.split('\n'); g.textAlign = 'center'; g.textBaseline = 'middle'; const fs = Math.min(c.height / L.length * .62, 900 / Math.max(...L.map(l => l.length))); g.font = `700 ${fs}px Condensed,"Arial Narrow",Impact,sans-serif`; L.forEach((l, i) => g.fillText(l, 256, c.height * (i + .5) / L.length)); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(20,14,10,${Math.random() * .3})`; g.fillRect(Math.random() * 512, Math.random() * c.height, Math.random() * 14, Math.random() * 22); } const t = new THREE.CanvasTexture(c); t.colorSpace = 'srgb'; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow ? new THREE.MeshBasicMaterial({ map: t, side: 2, color: new THREE.Color(glow, glow, glow) }) : new THREE.MeshStandardMaterial({ map: t, roughness: .5, side: 2 })); m.position.set(x, y, z); m.rotation.y = ry; this.scene.add(m); return m; }
   ground(name, x0, z0, x1, z1, o = {}) { const w = x1 - x0, d = z1 - z0, g = new THREE.PlaneGeometry(w, d, 1, 1).rotateX(-PI / 2), m = groundMat(name, o), uv = g.attributes.uv, p = g.attributes.position; g.translate((x0 + x1) / 2, o.y || 0, (z0 + z1) / 2); for (let i = 0; i < 4; i++) uv.setXY(i, p.getX(i) / m.userData.m, -p.getZ(i) / m.userData.m); const q = new THREE.Mesh(g, m); q.receiveShadow = true; q.layers.set(1); this.scene.add(q); }
-  addLoot(x, z, zone, type = 'crate', ry = 0, y = 0) { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; const B = (m, w, h, d, px, py, pz, c) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), (this.lm ||= {})[m + c] ||= new THREE.MeshStandardMaterial({ map: MAT[m]?.map, normalMap: MAT[m]?.normalMap, color: c, roughness: .7, metalness: m === 'metal' ? .5 : 0 })); q.position.set(px, py, pz); q.castShadow = q.receiveShadow = true; g.add(q); return q; }; let lid; const T = { crate: [.8, .5, .5], locker: [.6, 1.7, .45], ammo: [.7, .36, .4], bag: [.6, .4, .4], shelf: [.7, .5, .4] }[type]; if (type === 'locker') { B('metal', .6, 1.7, .4, 0, .85, 0, 0x6a7a70); lid = B('metal', .56, 1.6, .04, 0, .85, .22, 0x7c8c80); } else { const c = { crate: 0xb0a084, ammo: 0x5c6246, bag: 0x5a5038, shelf: 0xc0b8a8 }[type], m = type === 'crate' || type === 'shelf' ? 'wood' : 'metal'; B(m, T[0], T[1] * .78, T[2], 0, T[1] * .39, 0, c); lid = B(m, T[0] + .04, T[1] * .24, T[2] + .04, 0, T[1] * .88, 0, c); } this.scene.add(g); const L = { x, y, z, g, lid, type, zone, open: false, ry }; if (type !== 'shelf') this.col(x, z, T[0], T[2], y + T[1], { rot: ry, y0: y }); this.loot.push(L); return L; }
+  addLoot(x, z, zone, type = 'crate', ry = 0, y = 0) { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; const B = (m, w, h, d, px, py, pz, c) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), (this.lm ||= {})[m + c] ||= new THREE.MeshStandardMaterial({ map: MAT[m]?.map, normalMap: MAT[m]?.normalMap, color: c, roughness: .7, metalness: m === 'metal' ? .5 : 0 })); q.position.set(px, py, pz); q.castShadow = q.receiveShadow = true; g.add(q); return q; }; let lid; const T = { crate: [.8, .5, .5], locker: [.6, 1.7, .45], ammo: [.7, .36, .4], bag: [.6, .4, .4], shelf: [.7, .5, .4] }[type]; if (type === 'locker') { B('metal', .6, 1.7, .4, 0, .85, 0, 0x1d6664); lid = B('metal', .56, 1.6, .04, 0, .85, .22, 0x2a807c); } else { const c = 0x22807a, m = type === 'crate' || type === 'shelf' ? 'wood' : 'metal'; B(m, T[0], T[1] * .78, T[2], 0, T[1] * .39, 0, c); lid = B(m, T[0] + .04, T[1] * .24, T[2] + .04, 0, T[1] * .88, 0, c); } this.scene.add(g); const L = { x, y, z, g, lid, type, zone, open: false, ry, ...markLoot(g, type, zone, T) }; if (type !== 'shelf') this.col(x, z, T[0], T[2], y + T[1], { rot: ry, y0: y }); this.loot.push(L); return L; }
   ladder(x, z, ry, y0, y1, tx, tz) { const B = this.B, dx = Math.cos(ry) * .24, dz = -Math.sin(ry) * .24; for (const q of [1, -1]) B.box('metal', x + dx * q, y0, z + dz * q, .05, y1 - y0 + .9, .05, 0x8a7a3a, ry); for (let y = y0 + .3; y < y1; y += .32) B.box('metal', x, y, z, .5, .035, .035, 0x8a7a3a, ry); this.climbs.push({ x, z, y0, y1, tx, tz, ry }); }
 
   /* ---------- layout ---------- */
@@ -151,7 +194,7 @@ export class World {
     for (const [x, z] of [[27, -32], [44, -28], [30, -54], [46, -56], [38, -42], [22, -46]]) this.tree(x, z, R.range(6, 9)); for (const [x, z] of [[-24, 60], [32, 58], [-34, 84], [36, 96], [-28, 112], [26, 118], [52, 70], [-56, 64], [-50, 104], [60, 110]]) this.tree(x, z, R.range(6, 10)); for (let i = 0; i < 7; i++) { B.box('metal', 34 + i * 1.6, 0, -52, .07, 2.6, .07, 0x9aa49a); B.box('metal', 34 + i * 1.6, 0, -47, .07, 2.6, .07, 0x9aa49a); B.box('metal', 34 + i * 1.6, 2.6, -49.5, .07, .07, 5, 0x9aa49a); } this.col(39, -52, 10, .2, 2.6, { thin: 1 }); this.col(39, -47, 10, .2, 2.6, { thin: 1 }); for (let i = 0; i < 9; i++) { const x = R.range(24, 47), z = R.range(-58, -22); B.box('stone', x, -.1, z, .7, R.range(.7, 1.2), .2, 0x8a8a84, R.range(-.3, .3), R.range(-.15, .15)); this.col(x, z, .7, .25, 1); }
     const G = (x0, z0, x1, z1, n, s = 1) => { for (let i = 0; i < n; i++) this.grass.push([R.range(x0, x1), R.range(z0, z1), s * R.range(.6, 1.2)]); }; this.tall = [[22, -40, 34, -22], [36, -38, 49, -20], [22, -60, 33, -48], [-46, 46, -24, 58], [24, 46, 44, 60], [-58, 12, -44, 24], [-45, -56, -36, -48]]; for (const a of this.tall) G(...a, Math.round((a[2] - a[0]) * (a[3] - a[1]) * 7), 1.25); G(-70, 44, -8, 130, 5200, .55); G(8, 44, 70, 130, 5200, .55); G(20, -62, 50, -18, 1800, .5); G(-60, 11, -20, 41, 700, .45);
     this.compound(); this.metro(); this.cathedral(); this.bridge(); this.skyline(); this.corpses(); this.lootSpots();
-    this.quarantineDressing(); dress(this); outskirts(this);
+    this.quarantineDressing(); dress(this); outskirts(this); this.warStores();
     this.grassMesh(); this.tris = B.build(); this.g.detail = B.detail || []; city.glowMeshes(this); flameMesh(this); this.photoProps(); this.buildProps(); this.g.bakeContact(this.cols); this.fxM = g.fires(this.fx.concat(...[[0, 90], [-30, 70], [30, 70], [-20, -76], [20, -76], [0, 20], [0, -30], [-30, 4], [35, -40], [-34, -44], [-90, 0], [-130, 0], [0, 50], [-40, 26], [40, 20]].map(([x, z]) => [{ p: V(x, .7, z), kind: 'mist', s: 9 }]))); this.nav();
   }
   quarantineDressing() {
@@ -287,6 +330,11 @@ export class World {
   grassMesh() {
     const g = new THREE.BufferGeometry(), pos = [], uv = [], idx = []; for (let b = 0; b < 7; b++) { const a = b * 2.4 + .3, dx = Math.cos(a), dz = Math.sin(a), ox = Math.cos(a * 2.3) * .12, oz = Math.sin(a * 2.3) * .12, w = .017, h = .62 + .38 * Math.sin(b * 7), ln = .18 + .16 * Math.cos(b * 5), i = pos.length / 3; pos.push(ox - dx * w, 0, oz - dz * w, ox + dx * w, 0, oz + dz * w, ox + dz * ln * .4 - dx * w * .7, h * .6, oz - dx * ln * .4 - dz * w * .7, ox + dz * ln * .4 + dx * w * .7, h * .6, oz - dx * ln * .4 + dz * w * .7, ox + dz * ln, h, oz - dx * ln); uv.push(0, 0, 1, 0, 0, .6, 1, .6, .5, 1); idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2, i + 2, i + 3, i + 4); } g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * .3, 1, n.getZ(i) * .3);
     const mt = new THREE.MeshStandardMaterial({ side: 2, roughness: .7, color: 0xffffff }); mt.onBeforeCompile = s => { s.uniforms.uT = U.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT; varying float gy;').replace('#include <begin_vertex>', '#include <begin_vertex>\ngy=position.y; vec4 gw=instanceMatrix*vec4(position,1.); transformed.x+=sin(uT*1.9+gw.x*.35+gw.z*.2)*.16*gy*gy; transformed.z+=cos(uT*1.4+gw.z*.4)*.09*gy*gy;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float gy;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=mix(.16,1.25,clamp(gy*1.1,0.,1.));'); }; const DRY = new THREE.Color(.105, .078, .036), by = {}; for (const q of this.grass) { if (Math.abs(q[0]) < 21 && q[1] > 60 && q[1] < 101) continue; (by[Math.floor(q[0] / 30) + '|' + Math.floor(q[1] / 30)] ||= []).push(q); } const c = new THREE.Color(); for (const k in by) { const L = by[k], m = new THREE.InstancedMesh(g, mt, L.length); L.forEach(([x, z, s], i) => { m.setMatrixAt(i, new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), i * 2.4), V(s, s, s))); m.setColorAt(i, c.setRGB(.062, .06, .028).lerp(DRY, noise2(x * .13 + 90, z * .13 + 20) * .9).multiplyScalar(.45 + .75 * noise2(x * .2 + 60, z * .2 + 200))); }); m.receiveShadow = true; m.computeBoundingSphere(); m.layers.set(1); this.scene.add(m); }
+  }
+  // Ammunition and medicine laid in just before the places that need them. Always added
+  // last: saves remember searched boxes by their place in the list.
+  warStores() {
+    for (const [x, z, ry, stock] of CACHES) this.addLoot(x, z, 'cache', 'ammo', ry).stock = stock;
   }
   lootSpots() {
     const A = (z, t, L) => L.forEach(([x, y, r]) => this.addLoot(x, y, z, t, r || 0)); A('army', 'ammo', [[-147, 6.4, .2], [-133, -6.3, 0], [-101, 6.6, 1], [-86, -6.6, .3], [-41, 28, .4], [-26, 38, 0], [-57, 26, 1.5], [-31, 24, .6], [-49, 38, .2]]); A('street', 'bag', [[-8.6, 32, .3], [9, 44, 1], [-9, -14, 0], [8.8, -30, .4], [-8.8, -66, 1], [15, -47, 0], [-30, 6.2, .4], [26, -6.6, 0], [54, 6, .7], [-20, -80, .2], [22, -86, .5]]); A('street', 'crate', [[8.9, 21.8, 1.57], [-17, -47.8 + 4, 0], [-26, 12.8 + 2, .2], [44, -6.4, .1], [28, 32, 0]]); A('med', 'shelf', [[13.4, 13.9, 0], [18, 17.3, 0], [15, 21.3, 0], [20, 23.1, 0], [22.6, 11.6, 0]]); A('med', 'locker', [[21, 25.5, PI]]); A('fuel', 'crate', [[34, 32.6, 0], [46, 32.4, .2], [52, 21, 1.5], [30, 13, .3]]); A('garden', 'crate', [[24, -26, .3], [47, -34, 1], [39, -49.6, 0], [26, -57, .6], [46, -60, 0]]); A('yard', 'crate', [[-45, -30, .3], [-26, -60.5, 0], [-46.4, -55, 1.5], [-22, -25, .2]]); this.addLoot(-43, -60.6, 'army', 'ammo', 0, 4.6); this.addLoot(-30, -61, 'med', 'bag', .4, 4.6); A('metro', 'locker', [[78, -6.6, 0], [94, -6.6, 0], [113, -6.6, 0]]); A('metro', 'ammo', [[127, -5.4, .3], [98.6, .2, 0]]); A('church', 'crate', [[-13, -95, .2], [13, -98, .4], [13, -124, 0], [-13, -146, .3]]); for (const l of this.loot) if (l.y > 1) { const c = this.cols.at(-1); } 
