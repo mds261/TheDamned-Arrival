@@ -49,12 +49,18 @@ const paint = (g, c) => {
 };
 const SHAPE = {
   barrel: () => [
-    'paint',
+    'worn',
     [
-      paint(cyl(0.3, 0.3, 0.9).translate(0, 0.45, 0), 0x9c1a10),
-      paint(cyl(0.303, 0.303, 0.2).translate(0, 0.46, 0), 0xd8a51c),
-      ...[0.03, 0.31, 0.61, 0.88].map((y) => paint(new THREE.TorusGeometry(0.3, 0.02, 3, 14).rotateX(Math.PI / 2).translate(0, y, 0), 0x5a120c)),
-      paint(cyl(0.045, 0.045, 0.05, 8).translate(0.15, 0.92, 0), 0x2a2a2a)
+      paint(cyl(0.3, 0.3, 0.9, 20).translate(0, 0.45, 0), 0xb0200f),
+      paint(cyl(0.304, 0.304, 0.2, 20).translate(0, 0.46, 0), 0xe0a818),
+      ...[0.03, 0.31, 0.61, 0.88].map((y) => paint(new THREE.TorusGeometry(0.3, 0.022, 5, 20).rotateX(Math.PI / 2).translate(0, y, 0), 0x6a1a10)),
+      // stencilled hazard diamonds, one on each side
+      ...[0, 1, 2, 3].flatMap((i) => {
+        const a = (i * Math.PI) / 2,
+          mark = (w, h, out, c, roll = 0) => paint(new THREE.BoxGeometry(w, h, 0.004).rotateZ(roll).translate(0, 0.46, out).rotateY(a), c);
+        return [mark(0.13, 0.13, 0.306, 0x14100c, Math.PI / 4), mark(0.022, 0.07, 0.309, 0xe0a818), mark(0.022, 0.022, 0.309, 0xe0a818).translate(0, -0.052, 0)];
+      }),
+      ...[[0.15, 0, 0.045], [-0.1, 0.09, 0.028]].map(([x, z, r]) => paint(cyl(r, r, 0.05, 10).translate(x, 0.92, z), 0x2a2a2a))
     ]
   ],
   crate: () => [

@@ -59,8 +59,30 @@ function ruin(W, mat, x0, z0, x1, z1, h, c, { t = 0.45, gaps = [], low = 0.35 } 
     const y = h * Math.max(low, Math.min(1, 0.72 + 0.38 * Math.sin(seed + i * 0.8) + W.R.range(-0.12, 0.12))),
       x = x0 + (x1 - x0) * k,
       z = z0 + (z1 - z0) * k;
-    W.B.box(mat, x, -0.1, z, L / n + 0.02, y + 0.1, t, new THREE.Color(c).multiplyScalar(W.R.range(0.82, 1.05)), ry);
+    const tone = new THREE.Color(c).multiplyScalar(W.R.range(0.82, 1.05));
+    W.B.box(mat, x, -0.1, z, L / n + 0.02, y + 0.1, t, tone, ry);
     W.col(x, z, L / n, t, y, { rot: ry });
+    if (mat !== 'wood') crumble(W, mat, x, z, y, L / n, t, ry, tone, seed * 31 + i * 7);
+  }
+}
+// its own dice, so that adding these pieces moves nothing else on the map
+function crumble(W, mat, x, z, y, w, t, ry, tone, seed) {
+  const r = (k) => {
+      const v = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453;
+      return v - Math.floor(v);
+    },
+    ux = Math.cos(ry),
+    uz = -Math.sin(ry);
+  for (let j = 0; j < 3; j++) {
+    const u = (r(j) - 0.5) * w * 0.7,
+      h = 0.1 + r(j + 3) * 0.3;
+    W.B.box(mat, x + ux * u, y - 0.02, z + uz * u, 0.18 + r(j + 6) * 0.22, h, t * 0.92, tone, ry, 0, (r(j + 9) - 0.5) * 0.12);
+  }
+  for (let j = 0; j < 4; j++) {
+    const u = (r(j + 12) - 0.5) * w,
+      out = (j % 2 ? 1 : -1) * (t / 2 + 0.1 + r(j + 16) * 0.55),
+      s = 0.12 + r(j + 20) * 0.2;
+    W.B.box(mat, x + ux * u - uz * out, -0.03, z + uz * u + ux * out, s * 1.6, s * 0.7, s, tone, r(j + 24) * 3, (r(j + 28) - 0.5) * 0.5, (r(j + 32) - 0.5) * 0.5);
   }
 }
 function postRail(W, x0, z0, x1, z1, { gap = [], c = 0x5c4a38 } = {}) {
@@ -83,8 +105,20 @@ function tent(W, x, z, ry, c = 0x4f5340) {
   e.translate(0, 0, -2.1);
   const uv = e.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.25, uv.getY(i) * 0.25);
-  W.B.geo('canvas', e, x, 0, z, { ry, c });
+  const cloth = new THREE.Color(c).multiplyScalar(0.62);
+  W.B.geo('canvas', e, x, 0, z, { ry, c: cloth });
   const f = frame(W, x, z, ry);
+  // ridge and hem seams, sewn-on patches, a rolled door flap
+  f.box('dark', 0, 2.29, 0, 0.09, 0.05, 4.3, 0x23221c);
+  for (const s of [-1, 1]) {
+    f.box('dark', s * 1.71, 1.27, 0, 0.05, 0.06, 4.26, 0x2a281f);
+    for (let k = 0; k < 2; k++) {
+      const h = Math.abs(Math.sin(x * 3.1 + z * 1.7 + s * 2 + k * 5)),
+        u = 0.45 + h * 0.8;
+      f.box('sheet', s * u, 2.3 - u * 0.588 - 0.005, -1.5 + h * 2.2 + k * 0.9, 0.55, 0.025, 0.4 + h * 0.3, k ? 0x4a4636 : 0x3c4038, 0, -s * 0.533);
+    }
+  }
+  f.geo('sheet', cyl(0.09, 0.09, 1.2, 8).rotateZ(PI / 2), 0, 1.76, 2.15, { c: cloth });
   f.box('dark', 0, 0, 2.12, 1.1, 1.7, 0.02, 0x0b0c0b);
   for (const s of [-1, 1]) for (const v of [-1.9, 1.9]) f.box('dark', s * 2.25, 0, v, 0.03, 1.4, 0.03, 0x2a2822, 0, s * 0.5);
   f.col(0, 0, 3.7, 4.2, 2.1);
@@ -100,7 +134,7 @@ function rocks(W, x, z, n, r) {
     const a = W.R() * 7,
       d = Math.sqrt(W.R()) * r,
       s = W.R.range(0.25, 0.8),
-      g = new THREE.IcosahedronGeometry(s, 1);
+      g = new THREE.IcosahedronGeometry(s, 2);
     // knock the ball out of shape and give it hard edges, so it reads as broken rock
     const p = g.attributes.position;
     for (let k = 0; k < p.count; k++) {
@@ -110,7 +144,7 @@ function rocks(W, x, z, n, r) {
     }
     g.computeVertexNormals();
     g.scale(1, 0.75, W.R.range(0.7, 1.2));
-    W.B.geo('concrete', g, x + Math.cos(a) * d, s * 0.2, z + Math.sin(a) * d, { ry: a, c: 0x8a867c });
+    W.B.geo('stone', g, x + Math.cos(a) * d, s * 0.14, z + Math.sin(a) * d, { ry: a, c: 0x55514a });
     if (s > 0.55) W.col(x + Math.cos(a) * d, z + Math.sin(a) * d, s * 1.3, s * 1.3, s * 0.75);
   }
 }
@@ -203,6 +237,25 @@ function burial(W) {
 }
 
 /* ---------- south-west: where people waited for a bus that did not come ---------- */
+// a shirt or a sheet: folded, narrower or wider as it falls, with a ragged hem
+function washing(W, x, z, w, c, ry, lean, i, top) {
+  const shirt = i % 2 === 1,
+    h = shirt ? 0.78 : 1.05,
+    g = new THREE.PlaneGeometry(w, h, 12, 8),
+    p = g.attributes.position;
+  for (let k = 0; k < p.count; k++) {
+    let u = p.getX(k),
+      v = p.getY(k) - h / 2; // 0 at the line, -h at the hem
+    const d = -v / h,
+      fold = Math.sin((u / w) * 17 + i * 2.1) * 0.055 * (0.35 + d) + Math.sin((u / w) * 7 + i) * 0.03 * d;
+    if (shirt) u *= d < 0.3 ? 1.25 : 0.72;
+    else v += d * d * Math.sin((u / w) * 23 + i * 3) * 0.05;
+    if (shirt && d < 0.3 && Math.abs(u) > w * 0.42) v -= 0.12;
+    p.setXYZ(k, u, v - Math.abs(u / w) * 0.05, fold);
+  }
+  g.computeVertexNormals();
+  W.B.geo('sheet', g, x, top - 0.02, z, { ry, rz: lean * 0.5, c });
+}
 function camp(W) {
   const B = W.B,
     R = W.R;
@@ -223,7 +276,7 @@ function camp(W) {
     }
     for (let i = 1; i < 6; i++) {
       const p = a.clone().lerp(b, i / 6 + R.range(-0.04, 0.04));
-      B.box('sheet', p.x, 0.9, p.z, R.range(0.45, 0.9), 1, 0.02, R.pick([0x8a8478, 0x59616b, 0x6e3f38, 0x9a9a90]), Math.atan2(-(b.z - a.z), b.x - a.x), R.range(-0.08, 0.08));
+      washing(W, p.x, p.z, R.range(0.45, 0.9), R.pick([0x6a655a, 0x444b54, 0x55302b, 0x74746c]), Math.atan2(-(b.z - a.z), b.x - a.x), R.range(-0.08, 0.08), i, 2.1 - (i / 6) * (1 - i / 6));
     }
   }
   for (let i = 0; i < 4; i++) {
@@ -271,9 +324,16 @@ function boxcar(W, x, z, ry, c, open) {
 export function tankWagon(W, x, z, ry) {
   const f = frame(W, x, z, ry);
   f.box('dark', 0, 0.75, 0, 2.1, 0.3, 9.4, 0x15171a);
-  f.geo('paint', cyl(1.3, 1.3, 8.4, 20).rotateX(PI / 2), 0, 2.3, 0, { c: 0x7b1d14 });
-  for (const v of [-4.2, 4.2]) f.geo('paint', new THREE.SphereGeometry(1.3, 18, 9).scale(1, 1, 0.35), 0, 2.3, v, { c: 0x7b1d14 });
-  f.geo('paint', cyl(1.32, 1.32, 0.9, 20).rotateX(PI / 2), 0, 2.3, 0, { c: 0xc9a227 });
+  f.geo('worn', cyl(1.3, 1.3, 8.4, 24).rotateX(PI / 2), 0, 2.3, 0, { c: 0x8a2416 });
+  // welded seams, saddles and the ladder up to the hatch
+  for (const v of [-2.7, -1.35, 1.35, 2.7]) f.geo('metal', cyl(1.325, 1.325, 0.07, 24).rotateX(PI / 2), 0, 2.3, v, { c: 0x2a2624 });
+  for (const v of [-3.2, 3.2]) f.box('metal', 0, 0.9, v, 2.2, 0.5, 0.35, 0x222426);
+  for (const s of [-1, 1]) {
+    for (const v of [0.62, 0.98]) f.box('metal', s * 1.36, 0.9, v, 0.05, 2.5, 0.05, 0x55585a);
+    for (let y = 1.15; y < 3.3; y += 0.32) f.box('metal', s * 1.36, y, 0.8, 0.04, 0.04, 0.36, 0x55585a);
+  }
+  for (const v of [-4.2, 4.2]) f.geo('worn', new THREE.SphereGeometry(1.3, 24, 12).scale(1, 1, 0.35), 0, 2.3, v, { c: 0x8a2416 });
+  f.geo('worn', cyl(1.32, 1.32, 0.9, 24).rotateX(PI / 2), 0, 2.3, 0, { c: 0xc9a227 });
   f.geo('metal', cyl(0.4, 0.45, 0.5, 12), 0, 3.75, 0, { c: 0x3a3c3e });
   for (const s of [-1, 1]) for (const v of [-3.4, -2.4, 2.4, 3.4]) f.geo('metal', cyl(0.42, 0.42, 0.14, 14).rotateZ(PI / 2), s * 0.75, 0.55, v, { c: 0x2c2d2f });
   f.col(0, 0, 2.6, 9.3, 3.5);
@@ -301,11 +361,12 @@ function railyard(W) {
   }
   // the gantry crane; what hangs from it is in breakables.js
   for (const x of [71.6, 91]) {
-    for (const s of [-1, 1]) B.box('paint', x, 0, 90 + s * 1.1, 0.35, 7.4, 0.35, 0x9a7420, 0, s * -0.09);
-    B.box('paint', x, 2.4, 90, 0.25, 0.25, 2.2, 0x9a7420);
+    for (const s of [-1, 1]) B.box('worn', x, 0, 90 + s * 1.1, 0.35, 7.4, 0.35, 0xb08824, 0, s * -0.09);
+    B.box('worn', x, 2.4, 90, 0.25, 0.25, 2.2, 0xb08824);
+    for (const [y, s] of [[3.45, 1], [5.05, -1]]) B.box('worn', x, y, 90, 0.11, 0.11, 2.2, 0xb08824, 0, s * 0.64);
     W.col(x, 90, 0.6, 2.8, 7);
   }
-  for (const s of [-0.45, 0.45]) B.box('paint', 81.3, 7.3, 90 + s, 20.4, 0.55, 0.18, 0x9a7420);
+  for (const s of [-0.45, 0.45]) B.box('worn', 81.3, 7.3, 90 + s, 20.4, 0.55, 0.18, 0xb08824);
   B.box('dark', 82, 7.7, 90, 1.5, 0.7, 1.5, 0x26282a);
   W.building(99, 73, 105, 81, 5, { faces: 'w', st: 'brick' });
   W.lamp(73, 66, PI / 2, 1);

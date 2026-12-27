@@ -9,6 +9,46 @@ import { dress, flameMesh } from './dressing.js';
 import { sacGeo } from './kit.js';
 
 const PI = Math.PI;
+function veinTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const x = c.getContext('2d');
+  let s = 17; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = '#1c1c1c'; x.fillRect(0, 0, 512, 512); x.lineCap = 'round';
+  const grow = (X, Y, a, w) => {
+    for (let k = 0; k < 9 && w > .7; k++) {
+      const nx = X + Math.cos(a) * 17, ny = Y + Math.sin(a) * 17;
+      x.strokeStyle = `rgba(255,255,255,${.25 + w / 14})`; x.lineWidth = w;
+      for (const ox of [-512, 0, 512]) { x.beginPath(); x.moveTo(X + ox, Y); x.lineTo(nx + ox, ny); x.stroke(); }
+      X = nx; Y = ny; a += (r() - .5) * 1.1; w *= .86;
+      if (r() < .2) grow(X, Y, a + (r() < .5 ? -1 : 1), w * .7);
+    }
+  };
+  for (let i = 0; i < 26; i++) grow(r() * 512, r() * 512, r() * 7, 4 + r() * 5);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); return t;
+}
+// What is left on a pharmacy shelf: a few bottles, a pair of jars, or a carton with its label.
+function stock(B, x, y, z, w, h, c, ry) {
+  const kind = (Math.round(w * 100) + Math.round(h * 100)) % 3;
+  if (kind === 0)
+    for (let j = 0; j < 3; j++) {
+      const u = x + (j - 1) * .11, v = z + (j % 2 ? .07 : -.03), t = h * (j % 2 ? .62 : .78);
+      B.geo('paint', new THREE.CylinderGeometry(.042, .046, t, 8), u, y + t / 2, v, { c });
+      B.geo('paint', new THREE.CylinderGeometry(.018, .03, .05, 6), u, y + t + .025, v, { c });
+      B.geo('dark', new THREE.CylinderGeometry(.021, .021, .025, 6), u, y + t + .06, v, { c: 0xb0aa9a });
+    }
+  else if (kind === 1)
+    for (const j of [-1, 1]) {
+      const t = h * .6;
+      B.geo('glass', new THREE.CylinderGeometry(.07, .07, t, 10), x + j * .085, y + t / 2, z, { c: 0xffffff });
+      B.geo('sheet', new THREE.CylinderGeometry(.072, .072, t * .45, 10, 1, true), x + j * .085, y + t * .45, z, { c });
+      B.geo('metal', new THREE.CylinderGeometry(.075, .075, .03, 10), x + j * .085, y + t + .015, z, { c: 0x8a867a });
+    }
+  else {
+    B.box('sheet', x, y, z, w, h * .85, .17, 0x7c6e54, ry);
+    B.box('sheet', x, y + h * .28, z, w + .006, h * .3, .176, c, ry);
+    B.box('sheet', x, y + h * .38, z, w * .55, h * .1, .182, 0xb4ae9e, ry);
+  }
+}
 export class World {
   constructor(gfx) { this.g = gfx; this.scene = gfx.scene; this.cols = []; this.hash = new Map(); this.B = new Batch(gfx.scene); this.R = rng(1897); this.fx = []; this.loot = []; this.grass = []; this.climbs = []; this.sacs = []; this.roofs = []; this.bodies = []; this.dyn = []; this.props = {}; this.notes = []; this.cones = []; this.halos = []; this.flames = []; this.sirens = []; this.roofLine = []; }
   tick(t) { for (const [l, k] of this.sirens) l.i = 90 * Math.pow(Math.max(0, Math.sin(t * 7 + k * PI)), 6); }
@@ -102,7 +142,7 @@ export class World {
     this.truck(-34, 20, .5); this.truck(-54, 30, 2.8, 0x505442); for (const [x, z, r] of [[-28, 34, 0], [-45, 34, .1]]) { const s = new THREE.Shape([[-2.6, 0], [2.6, 0], [2.4, 1.7], [0, 2.9], [-2.4, 1.7]].map(a => new THREE.Vector2(...a))); const e = new THREE.ExtrudeGeometry(s, { depth: 6, bevelEnabled: false }); e.translate(0, 0, -3); const uv = e.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .25, uv.getY(i) * .25); this.B.geo('sheet', e, x, 0, z, { ry: r, c: 0x4a4e3a }); this.col(x, z, 5, 6, 2.6, { rot: r }); }
     for (const [x, z, s] of [[-40, 26, 1], [-39, 27, .8], [-24, 27, 1], [-48, 14, .9], [-22, 40, .9]]) this.crate(x, z, s, R() * 3); this.barrel(-36, 28, 0x4a4e3a, 1); for (const [x, z, r] of [[-24, 11.4, 0], [-27, 11.5, .1], [-54, 11.4, 0], [-57, 11.6, .1], [-30, 41, 0], [-34, 41.2, .1], [-50, 41, 0], [-54, 41, .1]]) this.barrier(x, z, r, R() < .4);
     // pharmacy
-    const px = (x, z, w, d, h = 4.2, y = 0) => { B.box('plaster', x, y, z, w, h - y, d, 0x9fa89a); this.col(x, z, w, d, h, { y0: y }); }; px(10.15, 13, .3, 6); px(10.15, 24.2, .3, 4); px(10.15, 19.1, .3, 6.2, 4.2, 2.7); px(17, 10.15, 14, .3); px(17, 26, 14, .3); px(23.85, 14, .3, 8); px(23.85, 24.2, .3, 4); px(23.85, 20.1, .3, 4.2, 4.2, 2.5); B.box('concrete', 17, 4.2, 18, 14.6, .5, 16.6, 0x8a8a86); this.col(17, 18, 14.6, 16.6, 4.7, { y0: 4.2 }); B.box('sheet', 9.4, 2.75, 19, 1.8, .06, 7, 0x24584c, 0, 0, .2); this.sign('PHARMACY', 9.92, 3.6, 19, 5, .8, -PI / 2, '#0f3a32', '#cfe8d8', .8); for (const z of [13, 16.4, 22.2]) { const w = 7.4; B.box('metal', 16.5, 0, z, w, .1, .55, 0x7a7c78); for (let k = 0; k < 4; k++) { B.box('metal', 16.5, .1 + k * .55, z, w, .04, .5, 0x8a8c88); for (let i = 0; i < 15; i++) if (R() < .55) B.box('dark', 13.1 + i * .48, .14 + k * .55, z + R.range(-.1, .1), R.range(.14, .32), R.range(.14, .34), .2, R.pick([0xa83226, 0xb8b4a4, 0x2a5a74, 0x8a7a3a, 0x3a6a54]), R.range(-.3, .3)); } for (const q of [-1, 1]) B.box('metal', 16.5 + q * w / 2, 0, z, .06, 2.2, .5, 0x6a6c68); this.col(16.5, z, w, .55, 2.2); } B.box('lit', 16, 4.05, 18.5, 2, .06, .2, new THREE.Color(3, 3.2, 2.6)); this.g.light(V(16, 3.6, 18.5), 0xdfe8c8, 16, 11, .25); this.roofs.push([10, 10, 24, 26]);
+    const px = (x, z, w, d, h = 4.2, y = 0) => { B.box('plaster', x, y, z, w, h - y, d, 0x9fa89a); this.col(x, z, w, d, h, { y0: y }); }; px(10.15, 13, .3, 6); px(10.15, 24.2, .3, 4); px(10.15, 19.1, .3, 6.2, 4.2, 2.7); px(17, 10.15, 14, .3); px(17, 26, 14, .3); px(23.85, 14, .3, 8); px(23.85, 24.2, .3, 4); px(23.85, 20.1, .3, 4.2, 4.2, 2.5); B.box('concrete', 17, 4.2, 18, 14.6, .5, 16.6, 0x8a8a86); this.col(17, 18, 14.6, 16.6, 4.7, { y0: 4.2 }); B.box('sheet', 9.4, 2.75, 19, 1.8, .06, 7, 0x24584c, 0, 0, .2); this.sign('PHARMACY', 9.92, 3.6, 19, 5, .8, -PI / 2, '#0f3a32', '#cfe8d8', .8); for (const z of [13, 16.4, 22.2]) { const w = 7.4; B.box('metal', 16.5, 0, z, w, .1, .55, 0x7a7c78); for (let k = 0; k < 4; k++) { B.box('metal', 16.5, .1 + k * .55, z, w, .04, .5, 0x8a8c88); for (let i = 0; i < 15; i++) if (R() < .55) stock(B, 13.1 + i * .48, .14 + k * .55, z + R.range(-.1, .1), R.range(.14, .32), R.range(.14, .34), R.pick([0x5a3312, 0x24402e, 0x8c887c, 0x26404f, 0x6a2a22]), R.range(-.3, .3)); } for (const q of [-1, 1]) B.box('metal', 16.5 + q * w / 2, 0, z, .06, 2.2, .5, 0x6a6c68); this.col(16.5, z, w, .55, 2.2); } B.box('lit', 16, 4.05, 18.5, 2, .06, .2, new THREE.Color(3, 3.2, 2.6)); this.g.light(V(16, 3.6, 18.5), 0xdfe8c8, 16, 11, .25); this.roofs.push([10, 10, 24, 26]);
     // fuel yard
     B.box('metal', 38, 4.3, 26, 12, .5, 8, 0xb0a898); for (const [x, z] of [[33, 23], [43, 23], [33, 29], [43, 29]]) { B.box('metal', x, 0, z, .35, 4.3, .35, 0x8a8a86); this.col(x, z, .4, .4, 4.3); } for (const x of [36, 40]) { B.box('paint', x, 0, 26, .8, 1.7, .5, 0x7a1e16); B.box('glass', x, 1.1, 26.27, .5, .35, .03); this.col(x, 26, .8, .5, 1.7); } this.sign('FUEL', 38, 4.55, 21.95, 3, .5, PI, '#7a1410', '#fff', .7); this.building(26, 34, 50, 44, 5, { faces: 'n', st: 'concrete' }); for (let i = 0; i < 5; i++) this.barrel(51 + (i % 2) * .7, 14 + i * .8, 0x6b3a2a); this.fire(47, .1, 19, .9); this.car(28, 17, 2.4, 0x5b5f60);
     // courtyard: balcony, props, bodies
@@ -222,7 +262,7 @@ export class World {
     for (const [x, z, r, n] of [[-11.5, -100, 3.4, 46], [11.5, -106, 3.4, 46], [-12, -128, 3, 40], [12, -138, 3, 40]]) { this.rubble(x, z, r, n, 'stone'); this.col(x, z, 3, 2.6, 1); } for (const [x, z, s] of [[-10.6, -103.5, 1.2], [10.4, -109.6, 1.2], [-11, -131, 1.1], [10.8, -141, 1.2]]) this.fire(x, .1, z, s, { smoke: 0 }); this.car(-11.8, -112, .8, 0x6a6a62); for (let i = 0; i < 7; i++) { const z = -101 - i * 3, x = i % 2 ? 4.6 : -4.6, r = R.range(-.35, .35); if (z < -117) break; B.box('wood', x, .42, z, 3.2, .08, .5, 0x6a5038, r); B.box('wood', x, .42, z - .26, 3.2, .6, .08, 0x6a5038, r); for (const q of [-1.5, 1.5]) B.box('wood', x + q * Math.cos(r), 0, z - q * Math.sin(r), .08, 1, .55, 0x5a4430, r); this.col(x, z, 3.2, .6, 1, { rot: r }); } B.box('stone', 0, 0, -148, 5, 1.1, 1.6, 0xd0cab8); this.col(0, -148, 5, 1.6, 1.1);
     // infestation
     for (let z = -96, k = 0; z > -150; z -= 9) for (const s of [-1, 1]) for (let j = 0; j < 3; j++) { const pts = []; const ph = R() * 6; for (let i = 0; i <= 9; i++) { const a = ph + i * R.range(.5, .85) * (j % 2 ? 1 : -1); pts.push(V(s * 8.4 + Math.cos(a) * (.95 + R() * .15), i * 1.35, z + Math.sin(a) * (.95 + R() * .15))); } B.add('flesh', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 26, R.range(.08, .17), 6), new THREE.Color(0x7a443e)); k++; }
-    this.sacMat = new THREE.MeshStandardMaterial({ map: MAT.flesh.map, normalMap: MAT.flesh.normalMap, roughness: .25, color: 0xc8948a, emissive: 0x3a0805 }); for (const [x, z, y] of [[-7.2, -105, 2.6], [7.2, -114, 2.8], [-7.2, -123, 2.5], [7.2, -132, 2.7], [-7.2, -141, 2.6]]) { const { g, ropes } = sacGeo(.85, this.sacs.length + 2, 11); for (const q of ropes) { q.translate(x, y, z); B.add('flesh', q, new THREE.Color(0x8a4a42)); } const m = new THREE.Mesh(g, this.sacMat.clone()); m.position.set(x, y, z); m.castShadow = true; this.scene.add(m); this.sacs.push({ m, x, y, z, hp: 100, dead: false, t: 0 }); }
+    this.sacMat = new THREE.MeshStandardMaterial({ map: MAT.flesh.map, normalMap: MAT.flesh.normalMap, roughness: .25, color: 0xc8948a, emissive: 0xb02414, emissiveMap: veinTex() }); for (const [x, z, y] of [[-7.2, -105, 2.6], [7.2, -114, 2.8], [-7.2, -123, 2.5], [7.2, -132, 2.7], [-7.2, -141, 2.6]]) { const { g, ropes } = sacGeo(.85, this.sacs.length + 2, 11); for (const q of ropes) { q.translate(x, y, z); B.add('flesh', q, new THREE.Color(0x8a4a42)); } const m = new THREE.Mesh(g, this.sacMat.clone()); m.position.set(x, y, z); m.castShadow = true; this.scene.add(m); this.sacs.push({ m, x, y, z, hp: 100, dead: false, t: 0 }); }
     this.roofs.push([-16, -152, 16, -90.5]);
   }
   bridge() {

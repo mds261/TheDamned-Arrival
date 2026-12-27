@@ -46,12 +46,33 @@ export function buildSurfaces() {
   const nn = 256, d = new Uint8Array(nn * nn * 4); for (let y = 0; y < nn; y++) for (let x = 0; x < nn; x++) { const u = x / nn, v = y / nn; d.set([255 * fbm(u * 4, v * 4, 6, 4), 255 * fbm(u * 8 + 3, v * 8 + 5, 5, 8), 255 * fbm(u * 32, v * 32, 3, 32), 255], (x + y * nn) * 4); } const t = new THREE.DataTexture(d, nn, nn); t.wrapS = t.wrapT = 1000; t.magFilter = 1006; t.minFilter = 1008; t.generateMipmaps = true; t.needsUpdate = true; U.uNoise.value = t;
 }
 export const MAT = {};
+// pale sheet with rust blooms, chips and runs; vertex colour supplies the paint beneath
+function wornTex() {
+  const n = 512, c = document.createElement('canvas'); c.width = c.height = n;
+  const x = c.getContext('2d');
+  let s = 91; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  // everything is drawn nine times over so that the sheet tiles without seams
+  const wrap = (draw) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) draw(i * n, j * n); };
+  x.fillStyle = '#e4e0da'; x.fillRect(0, 0, n, n);
+  for (let k = 0; k < 90; k++) { const X = r() * n, Y = r() * n, R = 12 + r() * 60, a = 0.05 + r() * 0.12; wrap((ox, oy) => { const g = x.createRadialGradient(X + ox, Y + oy, 0, X + ox, Y + oy, R); g.addColorStop(0, `rgba(40,34,28,${a})`); g.addColorStop(1, 'rgba(40,34,28,0)'); x.fillStyle = g; x.fillRect(X + ox - R, Y + oy - R, R * 2, R * 2); }); }
+  for (let k = 0; k < 46; k++) {
+    const X = r() * n, Y = r() * n, R = 3 + r() * r() * 26, run = 30 + r() * 130, dots = Array.from({ length: 40 }, () => [(r() - 0.5) * R * 2, (r() - 0.5) * R * 1.6, 1 + r() * R * 0.34, r()]);
+    wrap((ox, oy) => {
+      const g = x.createLinearGradient(0, Y + oy, 0, Y + oy + run); g.addColorStop(0, 'rgba(120,58,22,.5)'); g.addColorStop(1, 'rgba(120,58,22,0)'); x.fillStyle = g; x.fillRect(X + ox - R * 0.3, Y + oy, R * 0.6, run);
+      for (const [dx, dy, d, t] of dots) { x.fillStyle = t < 0.3 ? '#3a2014' : t < 0.75 ? '#8a4a24' : '#b06a34'; x.beginPath(); x.arc(X + ox + dx, Y + oy + dy, d, 0, 7); x.fill(); }
+    });
+  }
+  for (let k = 0; k < 420; k++) { const X = r() * n, Y = r() * n; x.strokeStyle = r() < 0.5 ? 'rgba(50,30,18,.5)' : 'rgba(255,255,255,.5)'; x.lineWidth = 0.6 + r(); x.beginPath(); x.moveTo(X, Y); x.lineTo(X + (r() - 0.5) * 22, Y + (r() - 0.5) * 9); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = 'srgb'; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
 export function mats() {
   const tint = {brick:0xbd9e90, stone:0xb7b4ac, concrete:0xb0b4b4, plaster:0xc1beb2, wood:0xae957c, metal:0xc2c2c2, slate:0xaab0b8};
   for (const k in TX) { const { meters, ...t } = TX[k]; MAT[k] = new THREE.MeshStandardMaterial({ ...t, color: t.aoMap ? tint[k] ?? 0xffffff : 0xffffff, vertexColors: true, roughness: 1, metalness: k === 'metal' || k === 'rust' ? 1 : 0, envMapIntensity: 1.05 }); MAT[k].userData.m = meters; }
   MAT.paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .42, roughnessMap: TX.metal.roughnessMap, normalMap: TX.metal.normalMap, envMapIntensity: 1.2 }); MAT.paint.userData.m = 3;
+  MAT.worn = new THREE.MeshStandardMaterial({ map: wornTex(), vertexColors: true, roughness: .55, metalness: .3, roughnessMap: TX.metal.roughnessMap, normalMap: TX.metal.normalMap, envMapIntensity: 1.1 }); MAT.worn.userData.m = 3;
   MAT.glass = new THREE.MeshStandardMaterial({ color: 0x0b1014, roughness: .08, metalness: .82, vertexColors: true, envMapIntensity: 1.9 }); MAT.dark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
   for (const k of ['brick', 'stone', 'plaster', 'concrete', 'wood', 'slate', 'metal', 'paint', 'bark', 'rust', 'canvas']) if (MAT[k]) weather(MAT[k], k);
+  weather(MAT.worn, 'paint');
   MAT.iron = new THREE.MeshStandardMaterial({ map: ironTex(), alphaTest: .4, side: 2, vertexColors: true, roughness: .5, metalness: .6 });
   MAT.lit = new THREE.MeshBasicMaterial({ vertexColors: true }); MAT.sheet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: 2, normalMap: TX.concrete.normalMap }); MAT.sheet.userData.m = 4;
   // if a scan did not load, the plain surface stands in for it
