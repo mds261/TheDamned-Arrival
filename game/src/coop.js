@@ -5,7 +5,7 @@ import { V, clamp, lerp, damp, angDiff, rand, dist2, smooth } from './util.js';
 import { Body, Foe } from './entities.js';
 import { Character, TRACKS, makeAxe, makeGun, makeCleaver } from './characters.js';
 import { backRig, sling } from './rig.js';
-import { FOES, GUNS } from './data.js';
+import { FOES, GUNS, POWERS } from './data.js';
 import { HUNTERS, WHO, whoIs } from './hunters.js';
 import { EVENT_INFO, logEvent, makeWorld } from './state.js';
 import { cleanName } from './link.js';
@@ -212,6 +212,7 @@ class Mate extends Body {
     for (const k in this.guns) {
       const g = this.guns[k];
       if (aim && k === this.gunK) g.parent !== scene && scene.add(g);
+      else if (GUNS[k].power) g.removeFromParent();
       else if (g.parent !== this.back) sling(this.back, g, GUNS[k].hold);
     }
     if (aim) {
@@ -278,7 +279,7 @@ class Puppet extends Foe {
     this.c.u.uFlash.value.setRGB(0.16, 0.02, 0.01);
     this.fl = 0.12;
     this.healthT = Math.max(this.healthT, 0.8);
-    if (o.type === 'burn') return;
+    if (o.type === 'burn' || o.type === 'fire') return;
     if (plate) {
       G.a.play('clang', this.p);
       G.g.sparks(at, 12);
@@ -675,6 +676,11 @@ export class Coop {
         G.chat.show(M.id, M.name, s);
         break;
       }
+      case 'take': {
+        const q = G.gifts.find((g) => g.id === m.id);
+        if (q && !M.down && !M.dead && Math.hypot(q.b[0] - M.p.x, q.b[1] - M.p.z) < 5) G.givePower(q.id, M.id);
+        break;
+      }
       case 'husk':
         G.horde.call(m.i);
         break;
@@ -694,8 +700,10 @@ export class Coop {
     const k = ARMS[m.g];
     if (!M || !k || !Array.isArray(m.d)) return;
     this.G.a.play(k, M.p);
-    M.kick = 1;
     const d = at(m.d).normalize();
+    if (k === 'flamer') return void (M.gun && this.G.flames(M.gun, d));
+    M.kick = 1;
+    M.gun?.userData.spin?.rotateZ(1.3);
     if (k !== 'crossbow' && M.gun) this.G.muzzle(M.gun, d);
     if (m.s) {
       const from = V(M.p.x, M.p.y + 1.45, M.p.z).addScaledVector(d, 0.8);
@@ -776,6 +784,12 @@ export class Coop {
         break;
       case 'throw':
         G.toss(m.k === 'bottle' ? 'bottle' : 'purge', at(m.at), at(m.v), { big: Boolean(m.big) });
+        break;
+      case 'pw':
+        if (Object.hasOwn(POWERS, m.k) && Array.isArray(m.a) && Array.isArray(m.b) && [...m.a, ...m.b].every(Number.isFinite)) G.addPower(m.id, m.k, m.a, m.b);
+        break;
+      case 'took':
+        if (Object.hasOwn(POWERS, m.k)) G.tookPower(m.id, m.k, m.by);
         break;
       case 'acid':
         G.haz.shot('acid', at(m.at), at(m.v), { g: 14, dmg: num(m.d, 0, 90, 12), r: num(m.r, 0.5, 3, 1.35) });

@@ -1,5 +1,6 @@
 // The crowd in the field on siege nights. Far away they are cheap instanced bodies playing a baked walk;
 // close to the hunter, or when shot, each one is swapped for a real enemy.
+// In survival the field is part of the wave: everyone in it walks to the wire and comes over.
 import * as THREE from 'three';
 import { bakeClips, charMaterial } from './characters.js';
 import { rand, clamp, dist2, V } from './util.js';
@@ -69,14 +70,27 @@ export class Horde {
     a.z = a.wz = a.hz;
     a.yaw = Math.atan2(-a.x, 80 - a.z);
   }
-  show(on) {
+  show(on, wave = 0) {
     this.on = on;
+    this.wave = wave;
+    this.wakeT = 9;
     for (const m of this.meshes) m.visible = on;
-    if (on) for (const a of this.list) ((a.out = null), (a.gone = 0), this.place(a));
+    if (on) this.list.forEach((a, i) => {
+      a.out = null;
+      a.gone = wave && i >= wave ? Infinity : 0;
+      a.wait = rand(1, 4 + i * 0.4);
+      this.place(a);
+    });
   }
   blocked(x, z) {
     const W = this.G.W;
     return (Math.abs(x) < 25 && z > 57 && z < 103) || Boolean(W.blk[Math.floor(x - W.nx0) + Math.floor(z - W.nz0) * W.nw]);
+  }
+  // survival: how many are still out there
+  waiting() {
+    let n = 0;
+    if (this.wave) for (const a of this.list) if (!a.out && a.gone <= 0) n++;
+    return n;
   }
   wild() {
     let n = 0;
@@ -85,7 +99,7 @@ export class Horde {
   }
   wake(a, provoked) {
     const G = this.G,
-      e = G.addFoe('husk', a.x, a.z, { hunt: 1, variant: a.m });
+      e = G.addFoe('husk', a.x, a.z, { hunt: 1, variant: a.m, side: this.wave ? 1 : undefined, hpx: this.wave ? 1 + G.S.nights * 0.08 : undefined });
     e.yaw = a.yaw;
     e.c.ph = a.ph;
     e.wild = a;
@@ -98,6 +112,25 @@ export class Horde {
     e.c.root.updateMatrixWorld(true);
     a.out = e;
     return e;
+  }
+  // how far from the yard's edge
+  toWire(a) {
+    return Math.hypot(Math.max(0, Math.abs(a.x) - 25), Math.max(0, 57 - a.z, a.z - 103));
+  }
+  // survival: whoever is nearest the wire starts to climb it, a few at a time
+  muster(dt, room) {
+    if ((this.wakeT -= dt) > 0 || room <= 0) return;
+    const G = this.G,
+      n = G.S.nights;
+    this.wakeT = (rand(0.5, 1.5) * ([1.9, 1.4, 1.1][n] || Math.max(0.5, 0.95 - n * 0.03))) / (1 + (G.co ? G.co.mates.length * 0.5 : 0));
+    let best = null,
+      bd = 1e9;
+    for (const a of this.list) {
+      if (a.out || a.gone > 0) continue;
+      const d = this.toWire(a) + a.ph * 4 + (a.z > 97 && Math.abs(a.x) < 28 ? 18 : 0);
+      if (d < bd) ((bd = d), (best = a));
+    }
+    if (best) this.wake(best);
   }
   // A shot at the crowd: whoever stands in the line of fire becomes real before the bullet is traced.
   aimed(o, d, wide = 0.42) {
@@ -168,8 +201,8 @@ export class Horde {
       if (open) {
         if (e.st === 'siege') e.st = 'hunt';
         e.hunting = true;
-      } else if (e.st === 'hunt') e.st = 'siege';
-      if (!busy && !e.provoked && e.hp === e.maxHp && e.dist > (open ? 30 : 10)) {
+      } else if (e.st === 'hunt' && !e.last) e.st = 'siege';
+      if (!this.wave && !busy && !e.provoked && e.hp === e.maxHp && e.dist > (open ? 30 : 10)) {
         const a = e.wild;
         a.x = e.p.x;
         a.z = e.p.z;
@@ -178,7 +211,8 @@ export class Horde {
         e.gone = true;
       }
     }
-    let room = Math.max(5, Math.min(11, 17 - siege)) - this.wild();
+    let room = (this.wave ? Math.max(6, Math.min(14, 20 - siege)) : Math.max(5, Math.min(11, 17 - siege))) - this.wild();
+    if (this.wave && !guest && !G.movie) this.muster(dt, room);
     const cam = G.g.cam,
       dir = cam.getWorldDirection(V()),
       n = [0, 0, 0];
@@ -199,7 +233,7 @@ export class Horde {
       if (a.out) {
         if (!a.out.dead && G.foes.includes(a.out)) continue;
         a.out = null;
-        a.gone = rand(18, 40);
+        a.gone = this.wave ? Infinity : rand(18, 40);
       }
       if (a.gone > 0) {
         if ((a.gone -= dt) <= 0) this.place(a, 38);
@@ -230,6 +264,19 @@ export class Horde {
           want = 1.1;
         }
         a.t = 0;
+      } else if (this.wave) {
+        // on to the wire, and up against it
+        a.wait -= dt;
+        // the back of the yard is a solid wall, so those behind it come round the side
+        const back = a.z > 97 && Math.abs(a.x) < 28,
+          gx = back ? (a.x < 0 || (a.x === 0 && a.side < 0) ? -31 : 31) : 0,
+          gz = back ? a.z - 1 : 80,
+          l = Math.hypot(gx - a.x, gz - a.z) || 1;
+        if (a.wait < 0 && (back || this.toWire(a) > 1.6)) {
+          dx = (gx - a.x) / l;
+          dz = (gz - a.z) / l;
+          want = a.pace * 1.4;
+        }
       } else {
         a.t -= dt;
         const x = a.wx - a.x,
@@ -251,7 +298,7 @@ export class Horde {
         const x = a.x + dx * 0.9,
           z = a.z + dz * 0.9;
         if (this.blocked(x, z)) {
-          if (open && pd < 44) {
+          if (this.wave || (open && pd < 44)) {
             const c = [dz * a.side, -dx * a.side];
             if (this.blocked(a.x + c[0] * 0.9, a.z + c[1] * 0.9)) {
               want = 0;

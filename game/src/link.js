@@ -1,6 +1,6 @@
 // Joins two or more browsers directly to each other (WebRTC). Public message brokers are used only to find the
 // other player; what passes through them is encrypted with a key made from the invite code. Game data never goes there.
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 export const MAX_PLAYERS = 4;
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];

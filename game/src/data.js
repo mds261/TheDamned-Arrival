@@ -30,6 +30,30 @@ export const nightWave = n => { if (n < 3) return NIGHTS[n]; const k = n - 2; re
 export const GUNS = {
   shotgun: { name: 'Pump shotgun', ammo: 'shells', mag: 6, rate: .82, load: .42, one: 1, noise: 34, x: 9, hold: { u: .11, v: -.17, lift: .052, a: -.44 } },
   carbine: { name: 'Carbine', ammo: 'rounds', mag: 20, rate: .15, load: 1.4, noise: 28, x: 3, auto: 1, hold: { u: -.035, v: -.24, lift: .056, a: -.44 } },
-  crossbow: { name: 'Crossbow', ammo: 'bolts', mag: 1, rate: .25, load: 1.05, noise: 3, x: 1, hold: { u: .0, v: -.6, lift: .104, a: 3.0, flat: 1, tip: .1 } }
+  crossbow: { name: 'Crossbow', ammo: 'bolts', mag: 1, rate: .25, load: 1.05, noise: 3, x: 1, hold: { u: .0, v: -.6, lift: .104, a: 3.0, flat: 1, tip: .1 } },
+  // power-up weapons: no ammunition, only time
+  minigun: { name: 'Minigun', rate: .062, noise: 34, x: 13, auto: 1, power: 1 },
+  flamer: { name: 'Flamethrower', rate: .08, noise: 16, x: 18, auto: 1, power: 1 }
 };
+// What the vampires of survival drop. `t` seconds, `w` how often, `gun` only for whoever takes it; the rest is shared.
+export const POWERS = {
+  minigun: { name: 'Minigun', t: 20, w: 3, c: 0xffa23a, gun: 1, d: 'Hold fire. It never runs dry', i: 'M2 9h11v2H2zM2 13h11v2H2zM13 7h4v10h-4zM18 10h4v8h-4z' },
+  flamer: { name: 'Flamethrower', t: 20, w: 3, c: 0xff5a26, gun: 1, d: 'Get close and hold fire', i: 'M12 1c1 6 7 7 7 13a7 7 0 0 1-14 0c0-3 2-4 2-8 2 1 3 3 3 5 2-3 3-6 2-10z' },
+  speed: { name: 'Quicksilver', t: 25, w: 3, c: 0x5ad8ff, d: 'Everyone moves and reloads faster', i: 'M2 5h4l7 7-7 7H2l7-7zM11 5h4l7 7-7 7h-4l7-7z' },
+  might: { name: 'Silver edge', t: 25, w: 3, c: 0xe8eef6, d: 'Everyone deals double damage', i: 'M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z' },
+  supplies: { name: 'Supply drop', t: 0, w: 4, c: 0x7be08a, d: 'Ammunition, a dressing and something to throw', i: 'M3 9h18v12H3zM2 4h20v4H2zM10 11h4v4h-4z' },
+  heart: { name: 'Second heart', t: 15, w: 2, c: 0xff5a78, d: 'Everyone healed and half as easy to hurt', i: 'M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z' },
+  mend: { name: 'Mended wire', t: 0, w: 3, c: 0xc9a06a, d: 'Every fence and the generator repaired', i: 'M4 3h11l4 4-4 3h-2v12H9V10H4z' },
+  daybreak: { name: 'Daybreak', t: 0, w: 2, c: 0xffd45a, d: 'Sunlight burns every vampire around you', i: 'M12 7a5 5 0 1 0 .01 0zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4z' }
+};
+// never the same one twice running, and no repairs when nothing is broken
+export function pickPower(r, last, hurt) {
+  const L = Object.keys(POWERS).filter((k) => k !== last && (k !== 'mend' || hurt)),
+    all = L.reduce((n, k) => n + POWERS[k].w, 0);
+  let q = r * all;
+  for (const k of L) if ((q -= POWERS[k].w) < 0) return k;
+  return L[L.length - 1];
+}
+// survival: how many of the field walk in with the wave
+export const fieldCrowd = (nights, mates = 0) => Math.min(240, Math.round(Math.min(150, 30 + nights * 12) * (1 + mates * .55)));
 export const DIFFICULTY = { story: ['Story', .55, .8], hunter: ['Hunter', 1, 1], damned: ['Damned', 1.4, 1.2] };

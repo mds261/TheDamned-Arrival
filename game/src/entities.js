@@ -260,6 +260,7 @@ export class Foe extends Body {
       G.broke?.(o);
       G.ui.toast('Call interrupted');
     }
+    if (G.pow?.('might') && o.type !== 'burn') d *= 2;
     let m = 1;
     if (D.armor && this.st !== 'stag' && o.dir) {
       const fr = Math.abs(angDiff(this.yaw, Math.atan2(-o.dir.x, -o.dir.z))) < 1.2;
@@ -271,14 +272,14 @@ export class Foe extends Body {
       }
     }
     d *= m;
-    if (o.type !== 'burn') G.co?.mark(this, o, m < 1);
+    if (o.type !== 'burn' && o.type !== 'fire') G.co?.mark(this, o, m < 1);
     this.hp -= d;
     if (o.mark) this.markT = 3;
     this.c.u.uFlash.value.setRGB(...(D.boss ? [0.035, 0.005, 0.003] : [0.16, 0.02, 0.01]));
     this.fl = 0.12;
     if (o.type !== 'burn') {
       this.poise -= (o.poise || d) * (m < 1 ? 0.7 : 1);
-      if (m === 1 || Math.random() < 0.4) {
+      if (o.type !== 'fire' && (m === 1 || Math.random() < 0.4)) {
         G.a.play('flesh', this.p);
         G.g.blood(o.at || this.c.world('chest'), o.dir, o.big ? 34 : 16);
         this.c.u.uGore.value = Math.min(0.62, 0.7 * (1 - this.hp / this.maxHp));
@@ -990,6 +991,11 @@ export class Foe extends Body {
         _d.x = _d.x * 0.3 - _d.z * s;
         _d.z = _d.z * 0.3 + x * s;
       }
+      return D.sp;
+    }
+    // behind the yard there is only wall: round the side first
+    if (this.p.z > 97 && Math.abs(this.p.x) < 23) {
+      _d.set(this.p.x < 0 ? -1 : 1, 0, this.hitCol ? 0.6 : 0.05).normalize();
       return D.sp;
     }
     if (!this.seg || (this.t2 = (this.t2 || 0) - dt) <= 0) {

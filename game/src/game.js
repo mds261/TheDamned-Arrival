@@ -5,9 +5,10 @@ import { U, flat } from './gfx.js';
 import { Character, makeAxe, makeGun, makeCleaver, TRACKS } from './characters.js';
 import { Foe, Ally } from './entities.js';
 import { UI, cost } from './ui.js';
-import { ITEMS, UPGRADES, LOOT, FORCED, BUILD, SPAWNS, GUNS, DIFFICULTY, nightWave } from './data.js';
+import { ITEMS, UPGRADES, LOOT, FORCED, BUILD, SPAWNS, GUNS, DIFFICULTY, nightWave, fieldCrowd } from './data.js';
 import { backRig, sling } from './rig.js';
 import { Horde } from './horde.js';
+import { powers } from './powers.js';
 import { makePickup } from './pickups.js';
 import { Hazards } from './hazards.js';
 import { Coop } from './coop.js';
@@ -296,7 +297,7 @@ export class Game {
     });
     addEventListener('mousemove', (event) => {
       if (this.mode !== 'play' || !(document.pointerLockElement || this.drag)) return;
-      const speed = 0.0021 * this.opt.sens * (this.P.aim > 0.5 ? 0.6 : 1);
+      const speed = 0.0021 * this.opt.sens * (this.P.aim > 0.5 && !GUNS[this.P.gun].power ? 0.6 : 1);
       this.yaw -= clamp(event.movementX, -160, 160) * speed;
       this.pitch = clamp(
         this.pitch - clamp(event.movementY, -160, 160) * speed * (this.opt.inv ? -1 : 1),
@@ -339,7 +340,7 @@ export class Game {
   press() {
     this.md = true;
     this.mdT = 0;
-    this.aimClick = this.rd || this.P.aim > 0.5;
+    this.aimClick = this.rd || this.P.aim > 0.5 || Boolean(GUNS[this.P.gun].power);
     if (this.aimClick) this.shotBuffer = 0.2;
   }
   letGo() {
@@ -796,6 +797,7 @@ export class Game {
       return;
     }
     d *= (this.S.up.coat ? 0.8 : 1) * (DIFFICULTY[this.opt?.diff] || DIFFICULTY.hunter)[1] * (this.red() ? 0.6 : 1);
+    if (this.pow('heart')) d *= 0.5;
     d = this.shelter(P.p, d);
     P.hp -= d;
     P.hurtT = 1;
@@ -872,8 +874,8 @@ export class Game {
   reload() {
     const P = this.P,
       I = GUNS[P.gun];
-    if (P.sw || P.reT > 0 || P.mag[P.gun] >= I.mag || !this.count(I.ammo) || this.busy()) return;
-    P.reT = P.reloadDuration = I.load * (this.S.sk.quick ? 0.6 : 1) * (this.red() ? 0.6 : 1) * (this.is('cole') ? 1.15 : 1);
+    if (I.power || P.sw || P.reT > 0 || P.mag[P.gun] >= I.mag || !this.count(I.ammo) || this.busy()) return;
+    P.reT = P.reloadDuration = I.load * (this.S.sk.quick ? 0.6 : 1) * (this.pow('speed') ? 0.6 : 1) * (this.red() ? 0.6 : 1) * (this.is('cole') ? 1.15 : 1);
     if (P.gun === 'crossbow') this.a.play('crank', P.p);
   }
   sense() {
@@ -896,9 +898,9 @@ export class Game {
     const S = c.world('armR', _a),
       f = V(Math.sin(y) * Math.cos(pitch), Math.sin(pitch), Math.cos(y) * Math.cos(pitch));
     g.position.copy(S).addScaledVector(f, 0.36 - kick * 0.08);
-    g.position.y += low ? -0.22 : 0.015;
+    g.position.y += (low ? -0.22 : 0.015) - (g.userData.hip || 0);
     const r = V(-Math.cos(B.yaw), 0, Math.sin(B.yaw));
-    g.position.addScaledVector(r, -0.07 - low * 0.12);
+    g.position.addScaledVector(r, (g.userData.hip ? 0.12 : -0.07) - low * 0.12);
     g.rotation.set(-pitch - kick * 0.12, y, 0, 'YXZ');
     g.updateMatrixWorld(true);
     const pole = V(r.x * 0.5, -1, r.z * 0.5),
@@ -927,17 +929,18 @@ export class Game {
     this.muT = 0.045;
     this.g.flash.position.copy(m);
     this.g.flash.intensity = 26;
-    this.g.puff(m, 6, { c: [0.16, 0.15, 0.14], a: 0.3, dir, sp: 2, s: 0.08, life: 0.6, g: -1, grow: 0.8 });
+    if (!gun.userData.spin || Math.random() < 0.15) this.g.puff(m, 6, { c: [0.16, 0.15, 0.14], a: 0.3, dir, sp: 2, s: 0.08, life: 0.6, g: -1, grow: 0.8 });
     this.g.puff(m, 5, { c: [2.4, 1.1, 0.3], a: 0, dir, sp: 7, s: 0.009, life: 0.1, g: 0, sprd: 0.4 });
     return m;
   }
   fire() {
     const P = this.P,
       sg = P.gun === 'shotgun',
+      mini = P.gun === 'minigun',
       train = P.gun === 'carbine' && P.train > 0,
       I = GUNS[P.gun];
     if (P.aim < 0.6 || P.fcd > 0 || this.busy() || P.thT > 0) return;
-    if (P.mag[P.gun] <= 0 && !train) {
+    if (!I.power && P.mag[P.gun] <= 0 && !train) {
       this.a.play('dry');
       if (this.count(I.ammo)) this.reload();
       this.md = false;
@@ -945,13 +948,17 @@ export class Game {
     }
     if (P.reT > 0) P.reT = 0;
     if (train) P.train--;
-    else P.mag[P.gun]--;
-    P.fcd = train ? 0.34 : I.rate;
+    else if (!I.power) P.mag[P.gun]--;
+    // the barrels take a moment to come up to speed
+    if (mini) P.whirl = this.t - (P.miniT || 0) > 0.4 ? 0 : Math.min(1, (P.whirl || 0) + 0.2);
+    P.miniT = this.t;
+    P.fcd = train ? 0.34 : mini ? lerp(0.17, I.rate, P.whirl) : I.rate;
     this.a.play(P.gun, P.p);
     const o = V(),
       d = V();
     this.aimRay(o, d);
-    this.co?.send({ t: 'shot', id: this.co.id, g: Object.keys(GUNS).indexOf(P.gun), d: d.toArray(), s: train ? 1 : 0 });
+    if (P.gun === 'flamer') return this.flame(o, d);
+    if (!mini || (P.half = !P.half)) this.co?.send({ t: 'shot', id: this.co.id, g: Object.keys(GUNS).indexOf(P.gun), d: d.toArray(), s: train ? 1 : 0 });
     this.horde.aimed(o, d, sg ? 1 : 0.42);
     if (P.gun === 'crossbow') {
       P.kick = 0.5;
@@ -965,9 +972,9 @@ export class Game {
     P.kick = 1;
     // Steady hand: Mara settles the carbine after half a second of aiming
     const calm = this.is('mara') && P.gun === 'carbine' && P.steadyT >= 0.5 ? 0.7 : 1;
-    this.pitch = Math.min(1, this.pitch + (sg ? 0.045 : 0.012) * calm);
+    this.pitch = Math.min(1, this.pitch + (sg ? 0.045 : mini ? 0.0022 : 0.012) * calm);
     this.yaw += rand(-0.008, 0.008) * calm;
-    this.shake = Math.max(this.shake, sg ? 0.22 : 0.08);
+    this.shake = Math.max(this.shake, sg ? 0.22 : mini ? 0.13 : 0.08);
     this.noise(I.noise);
     this.gore.scare(P.p, 40);
     this.gore.casing(P.c.world('handR').add(V(0, 0.08, 0)), this.yaw, sg);
@@ -975,7 +982,7 @@ export class Game {
       hits = new Map(),
       blown = new Map(),
       A = this.strike(),
-      sp = (sg ? (this.S.up.choke ? 0.03 : 0.045) : 0.003) + P.spread * 0.06,
+      sp = (sg ? (this.S.up.choke ? 0.03 : 0.045) : mini ? 0.014 : 0.003) + P.spread * (mini ? 0.02 : 0.06),
       back = o.distanceTo(P.p) - 0.8;
     for (let i = 0; i < n; i++) {
       const q = d
@@ -1028,13 +1035,14 @@ export class Game {
         continue;
       }
       const at = o.clone().addScaledVector(q, best);
+      if (mini && P.half) this.tracer(V(0, 0.035, 0.8).applyMatrix4(this.guns.minigun.matrixWorld), at);
       if (sac) {
         this.hitSac(sac, sg ? 2.2 : 5);
         this.g.blood(at, q.clone().negate(), 5);
       } else if (hit) {
         const h = hits.get(hit) || { d: 0, head: 0, at };
         const f = sg ? clamp(1.35 - best / 26, 0.25, 1) : 1;
-        h.d += (sg ? 14 : 31) * f * (head ? 2.3 : 1) * (sg && this.S.up.choke ? 1.2 : 1);
+        h.d += (sg ? 14 : mini ? 27 : 31) * f * (head ? 2.3 : 1) * (sg && this.S.up.choke ? 1.2 : 1);
         h.head += head ? 1 : 0;
         hits.set(hit, h);
       } else if (best < 69) {
@@ -1132,14 +1140,16 @@ export class Game {
     }
     this.retry(dt);
     const w = this.wish(_d),
-      aim = (this.rd || this.shotBuffer > 0) && !P.sw && !this.busy();
+      heavy = Boolean(GUNS[P.gun].power),
+      // a heavy weapon is always up, except on the run
+      aim = (this.rd || this.shotBuffer > 0 || (heavy && (this.md || !K.ShiftLeft))) && !P.sw && !this.busy();
     P.aim = damp(P.aim, aim ? 1 : 0, 13, dt);
     if (P.aim < 0.01) P.aim = 0;
     P.crouch = damp(P.crouch, P.wantC ? 1 : 0, 10, dt);
     if (P.st >= 20) P.winded = false;
     const run = w && K.ShiftLeft && !aim && !P.winded && P.st > 1 && !P.sw && !this.busy();
     if (run) {
-      P.st -= 15 * (this.is('cole') ? 1.25 : 1) * dt;
+      if (!this.pow('speed')) P.st -= 15 * (this.is('cole') ? 1.25 : 1) * dt;
       P.stD = 0.5;
       P.wantC = false;
       if (P.st <= 1) {
@@ -1266,9 +1276,10 @@ export class Game {
       this.show(false);
       return;
     }
-    let sp = this.autoW ? 1.5 : run ? 6.1 : aim ? 1.9 : P.crouch > 0.5 ? 2.1 : 3.7;
+    let sp = this.autoW ? 1.5 : run ? 6.1 : heavy ? 3.4 : aim ? 1.9 : P.crouch > 0.5 ? 2.1 : 3.7;
     if (this.stick && !run && !this.autoW) sp *= clamp(this.stick.m, 0.3, 1);
     if (this.red()) sp *= 1.12;
+    if (this.pow('speed')) sp *= 1.38;
     if (P.useT > 0) sp = 1.4;
     let e = 0;
     if (P.sw) {
@@ -1432,7 +1443,8 @@ export class Game {
       if (aim && k === P.gun) {
         if (g.parent !== s) s.add(g);
         P.gunM = g;
-      } else if (g.parent !== this.back) sling(this.back, g, GUNS[k].hold);
+      } else if (GUNS[k].power) g.removeFromParent();
+      else if (g.parent !== this.back) sling(this.back, g, GUNS[k].hold);
     }
     if (big && P.sw && !aim) {
       // the off hand follows the grip of the long blade
@@ -1621,7 +1633,8 @@ export class Game {
     if (e.id !== undefined) S.dead.push(e.id);
     if (o.silent && mine) S.silent++;
     this.xp(e.D.xp + (o.silent ? 12 : 0), o.silent ? 'silent' : o.head ? 'headshot' : '');
-    if (!guest && !e.wild && (e.st1 === 'siege' || e.st === 'siege' || e.side)) this.siege && this.siege.k++;
+    this.rollPower(e);
+    if (!guest && (!e.wild || this.horde.wave) && (e.st1 === 'siege' || e.st === 'siege' || e.side)) this.siege && this.siege.k++;
     if (mine && !o.ally && (o.type === 'gun' || o.type === 'bolt')) this.award(5, this.atks?.get(o.a));
     if (e.k === 'spitter') this.haz.pool('acid', e.p.x, e.p.z, 1.7, 5, e);
     if (e === this.boss) return e.k === 'warlord' ? this.win() : this.bossDown(e);
@@ -2383,8 +2396,10 @@ export class Game {
         for (let i = 0; i < Math.round(w[k] * crowd); i++)
           q.push([k, k === 'thrall' ? rand() * 0.92 : k === 'ripper' ? rand(0.2, 1) : rand(0.4, 1)]);
       q.sort((a, b) => a[1] - b[1]);
-      this.siege = { q: q.map((e) => e[0]), n: told ? told[0] : q.length, k: 0, t: 5 };
-      if (!told) this.co?.send({ t: 'night', n: q.length });
+      // in survival the whole field is coming, not only the ones at the front
+      const field = S.mode === 'hold' && !told ? fieldCrowd(S.nights, this.co?.mates.length) : 0;
+      this.siege = { q: q.map((e) => e[0]), n: told ? told[0] : q.length + field, k: 0, t: 5 };
+      if (!told) this.co?.send({ t: 'night', n: q.length + field });
       if (S.mode === 'story' && S.nights === 2) {
         this.siege.confess = 1;
         this.director.trigger('blood_moon');
@@ -2403,7 +2418,7 @@ export class Game {
           : pick(['More of them tonight. Bigger, too.', 'Same fence, worse company. Hold it.'])
       );
       if (!this.inside(this.P.p)) this.ui.say('INES', 'You are outside the wire! Get back here!');
-      this.horde.show(true);
+      this.horde.show(true, field);
     };
     this.save(this.P.p.z > 40 && Math.abs(this.P.p.x) < 40 ? this.P.p : V(0, 0, 74));
     if (S.nights === 0 && S.mode === 'story')
@@ -2429,7 +2444,8 @@ export class Game {
       if (!S_notes(this).includes(11)) this.ui.say('INES', 'If this goes badly, there is something you should know. The first night, one of them reached me. I have been sitting under the lamps ever since.');
       this.ui.say('MARA', 'We know, Ines. We have known for days. Watch the east wire.');
     }
-    const al = this.foes.filter((e) => !e.dead && !e.wild).length;
+    const al = this.foes.filter((e) => !e.dead && !e.wild).length,
+      left = this.horde.waiting() + (this.horde.wave ? this.horde.wild() : 0);
     if (s.q.length && s.t <= 0 && al < (this.g.q.lights > 8 ? 17 : 13) + (this.co ? this.co.mates.length * 3 : 0)) {
       s.t = (rand(0.5, 1.9) / (1 + (this.co ? this.co.mates.length * 0.5 : 0))) * ([2.3, 1.45, 1.1][this.S.nights] || 0.7);
       // the wave breathes: a lull after every sixth arrival
@@ -2446,8 +2462,32 @@ export class Game {
       e.yaw = Math.atan2(-x, 80 - z);
     }
     // stragglers give up on the wire and come for the player
-    if (!s.q.length && s.t < -45) for (const e of this.foes) if (!e.dead && !e.wild && e.st === 'siege') e.st = 'hunt', (e.hunting = true);
-    if (s.k >= s.n || (!s.q.length && al === 0)) this.dawn();
+    if (!s.q.length && s.t < -45 && !this.horde.waiting()) for (const e of this.foes) if (!e.dead && (!e.wild || this.horde.wave) && e.st === 'siege') e.st = 'hunt', (e.hunting = true), (e.last = 1);
+    if (this.S.mode === 'hold') this.unstick(dt);
+    if (s.k >= s.n || (!s.q.length && al === 0 && !left)) this.dawn();
+  }
+  // survival counts every one of them, so none may stand about: whoever gets nowhere hunts the player,
+  // and if that does not free them either they come in again from the road
+  unstick(dt) {
+    for (const e of this.foes) {
+      if (e.dead || e.air || e.locked) continue;
+      if (!e.was || dist2(e.p, e.was) > 1.5 || e.atk || e.st === 'stag' || e.dist < 6 || e.spitT > 0 || e.callT > 0) {
+        (e.was ||= V()).copy(e.p);
+        e.idle = 0;
+      } else if ((e.idle += dt) > 5) {
+        e.idle = 0;
+        if (!e.last) {
+          e.last = 1;
+          e.st = 'hunt';
+          e.hunting = true;
+        } else if (e.dist > 14) {
+          e.p.set(rand(-9, 9), 0, rand(41, 46));
+          e.st = 'siege';
+          e.last = 0;
+          e.seg = null;
+        }
+      }
+    }
   }
   dawn() {
     const S = this.S,
@@ -2918,6 +2958,7 @@ export class Game {
     this.ui.clearSubs();
     this.picks.forEach((q) => this.g.scene.remove(q.m));
     this.picks = [];
+    this.clearPowers();
     this.bombs.forEach((q) => this.g.scene.remove(q.m));
     this.bombs = [];
     W.loot.forEach((l, i) => (S.opened.includes(i) ? this.shut(l, i) : this.unshut(l)));
@@ -3107,7 +3148,7 @@ export class Game {
   camera(dt) {
     if (this.movie) return this.filmCamera();
     const P = this.P,
-      a = P.aim,
+      a = P.aim * (this.heavyK = damp(this.heavyK ?? 1, GUNS[P.gun].power ? 0.3 : 1, 9, dt)),
       cam = this.g.cam,
       W = this.W;
     if (P.dead) this.pitch = damp(this.pitch, -0.5, 1.5, dt);
@@ -3230,6 +3271,7 @@ export class Game {
     }
     if (S.night) this.siegeTick(dt);
     this.horde.update(dt);
+    if (!this.movie) this.powersTick(dt);
     if (!this.movie) this.story(dt);
     for (const b of this.bombs) {
       b.t += dt;
@@ -3298,7 +3340,7 @@ export class Game {
     }
     this.applyLight(1 - Math.exp(-1.6 * rdt));
     this.camera(rdt);
-    const auto = this.md && this.aimClick && this.rd && GUNS[P.gun].auto;
+    const auto = this.md && this.aimClick && (this.rd || GUNS[P.gun].power) && GUNS[P.gun].auto;
     if ((auto || this.shotBuffer > 0) && P.aim >= 0.6 && !P.fcd && !this.busy()) {
       this.fire();
       this.shotBuffer = 0;
@@ -3310,7 +3352,7 @@ export class Game {
     hu.uLow.value = P.hp / P.max < 0.3 ? 0.55 * (1 - P.hp / P.max / 0.3) + 0.2 : 0;
     hu.uSense.value = damp(hu.uSense.value, this.senseT > 0 ? 1 : 0, 8, rdt);
     hu.uFade.value = damp(hu.uFade.value, 0, 3, rdt);
-    hu.uWarm.value = damp(hu.uWarm.value, S.done ? 1 : 0, 0.6, rdt);
+    hu.uWarm.value = Math.max(damp(hu.uWarm.value, S.done ? 1 : 0, S.done ? 0.6 : 2, rdt), this.sunT > 0 ? this.sunT : 0);
     hu.uBlood.value = damp(hu.uBlood.value, this.director?.eventKind() === 'blood_moon' ? 0.85 : 0, 2, rdt);
     this.g.uv = this.senseT > 0 || this.purL.on ? 1 : 0;
     const near = this.foes.filter((e) => !e.dead && (e.hunting || e.st === 'siege') && e.dist < 32).length;
@@ -3332,4 +3374,4 @@ export class Game {
     this.g.tick(dt, this.t, this.movie ? _a.copy(this.g.cam.position).setY(0) : P.p, rdt);
   }
 }
-Object.assign(Game.prototype, arsenal, film, story, hunters, keyboard);
+Object.assign(Game.prototype, powers, arsenal, film, story, hunters, keyboard);

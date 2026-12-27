@@ -2,7 +2,7 @@ import { logEvent } from './state.js';
 import { drawMap, drawPerimeter } from './district-map.js';
 import { write } from './checkpoints.js';
 import { clamp, angDiff, V } from './util.js';
-import { ITEMS, RECIPES, UPGRADES, SKILLS, GUNS, DIFFICULTY } from './data.js';
+import { ITEMS, RECIPES, UPGRADES, SKILLS, GUNS, POWERS, DIFFICULTY } from './data.js';
 import { SEALS } from './story.js';
 import { HUNTERS, whoIs } from './hunters.js';
 import { pad, glyphs, label as btn, padKeys } from './gamepad.js';
@@ -138,17 +138,17 @@ export class UI {
       P = G.P;
     const I = GUNS[P.gun],
       train = P.gun === 'carbine' && P.train > 0,
-      mag = train ? P.train : P.mag[P.gun];
-    const ammo = G.count(I.ammo),
+      mag = I.power ? Math.ceil(P.power?.t || 0) : train ? P.train : P.mag[P.gun];
+    const ammo = I.power ? 0 : G.count(I.ammo),
       thr = G.thrown(),
       owned = Object.keys(GUNS).filter((k) => G.owns(k));
     this.set(
       '#gun',
       `<div>${I.name}</div>
       <strong class="${mag ? '' : 'empty'}">${String(mag).padStart(2, '0')}</strong>
-      <span>/ ${String(ammo).padStart(2, '0')}</span>
+      <span>${I.power ? 'seconds' : '/ ' + String(ammo).padStart(2, '0')}</span>
       <div class="quick"><kbd>H</kbd> Dressing <b>${G.count('medkit')}</b> <kbd>G</kbd> ${thr === 'purge' ? 'Purge' : 'Fire bottle'} <b>${G.count(thr)}</b></div>
-      <div class="belt">${owned.map((k, i) => `<i class="${k === P.gun ? 'on' : ''}">${Object.keys(GUNS).indexOf(k) + 1}</i>`).join('')}${G.ownsBig() ? `<i class="on">4 ${G.blade().name}</i>` : ''}</div>`
+      <div class="belt">${owned.map((k, i) => `<i class="${k === P.gun ? 'on' : ''}">${GUNS[k].power ? GUNS[k].name : Object.keys(GUNS).indexOf(k) + 1}</i>`).join('')}${G.ownsBig() ? `<i class="on">4 ${G.blade().name}</i>` : ''}</div>`
     );
     const H = G.who(),
       ward = G.wards.find((w) => w.by === (G.co ? G.co.id : 0)),
@@ -164,6 +164,13 @@ export class UI {
     else if (P.aim > 0.5 && !mag) action = ammo ? '<kbd>R</kbd> Reload' : 'Out of ammo';
     else if (G.senseT > 0) action = 'Hunter sense';
     this.set('#action', action);
+    this.set(
+      '#powers',
+      Object.keys(POWERS)
+        .filter((k) => G.pow(k))
+        .map((k) => `<div class="${P.pow[k] < 5 ? 'low' : ''}" style="color:#${POWERS[k].c.toString(16).padStart(6, '0')}"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${POWERS[k].i}"/></svg><b>${POWERS[k].name}</b><i>${Math.ceil(P.pow[k])}</i></div>`)
+        .join('')
+    );
     $('#impact').className = G.hitT > 0 ? G.hitKind : '';
     const danger = $('#incoming');
     danger.style.opacity = G.damageAngle == null ? 0 : clamp(P.hurtT * 1.4);

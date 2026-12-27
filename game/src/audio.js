@@ -34,6 +34,11 @@ export class Audio {
     switch (k) {
       case 'shotgun': N({ f: 1800, f2: 180, q: .4, t: .55, g: 1.5, type: 'lowpass', wet: .9 }); T({ f: 130, f2: 32, t: .35, g: 1.2 }); N({ f: 1500, t: .05, g: .3, delay: .42 }); N({ f: 1100, t: .06, g: .3, delay: .56 }); break;
       case 'carbine': N({ f: 3200, f2: 400, q: .5, t: .28, g: 1, type: 'lowpass', wet: .8 }); T({ f: 180, f2: 45, t: .16, g: .7 }); break;
+      case 'minigun': N({ f: 3000 * r, f2: 420, q: .5, t: .11, g: .75, type: 'lowpass', wet: .45 }); T({ f: 170, f2: 60, t: .08, g: .55 }); break;
+      case 'flamer': N({ f: 620 * r, f2: 260, q: .4, t: .3, g: .7, type: 'lowpass', a: .05 }); N({ f: 2400 * r, q: .5, t: .22, g: .16, a: .05 }); break;
+      case 'power': [294, 440, 587, 880].forEach((f, i) => T({ f, t: .7, g: .2, type: 'triangle', a: .01, delay: i * .07, wet: .7 })); T({ f: 73, f2: 147, t: .8, g: .5, type: 'sawtooth', a: .04, wet: .6 }); break;
+      case 'powerDrop': T({ f: 880, t: .6, g: .16, type: 'triangle', wet: .7 }); T({ f: 1318, t: .9, g: .14, type: 'triangle', delay: .1, wet: .7 }); break;
+      case 'powerEnd': T({ f: 440, f2: 196, t: .5, g: .2, type: 'triangle', wet: .5 }); break;
       case 'pistol': N({ f: 2600, f2: 500, q: .5, t: .2, g: .7, type: 'lowpass', wet: .7 }); T({ f: 210, f2: 60, t: .12, g: .5 }); break;
       case 'dry': N({ f: 3000, q: 6, t: .04, g: .35 }); break; case 'reload': N({ f: 1700, q: 5, t: .06, g: .35 }); N({ f: 2400, q: 6, t: .05, g: .3, delay: .16 }); break;
       case 'swing': N({ f: 500 * r, f2: 1700 * r, q: 1.6, t: .2, g: .35, a: .06 }); break; case 'flesh': N({ f: 700 * r, f2: 150, q: .7, t: .16, g: .95, type: 'lowpass' }); T({ f: 120 * r, f2: 48, t: .13, g: .7 }); N({ f: 2600, q: 1.5, t: .07, g: .3 }); break; case 'clang': T({ f: 1240 * r, t: .4, g: .2, type: 'triangle' }); T({ f: 2130 * r, t: .3, g: .14, type: 'square' }); N({ f: 4000, q: 2, t: .08, g: .5 }); break;

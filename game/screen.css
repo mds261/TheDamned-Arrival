@@ -1039,6 +1039,41 @@ select {
 #action {
   top: 59%;
 }
+#powers {
+  position: absolute;
+  left: var(--edge);
+  bottom: calc(var(--base) + 11.5em);
+  display: flex;
+  gap: 1.1em;
+}
+#powers div {
+  text-align: center;
+  text-shadow: 0 0 8px #000;
+}
+#powers svg {
+  display: block;
+  width: 2em;
+  height: 2em;
+  margin: 0 auto 0.2em;
+  fill: currentColor;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+#powers b {
+  font-weight: 600;
+  font-size: 0.85em;
+}
+#powers i {
+  margin-left: 0.4em;
+  font-style: normal;
+}
+#powers .low {
+  animation: powerLow 0.5s infinite alternate;
+}
+@keyframes powerLow {
+  to {
+    opacity: 0.35;
+  }
+}
 #action progress {
   display: block;
   accent-color: var(--gold);

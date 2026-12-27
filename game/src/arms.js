@@ -43,11 +43,20 @@ export function makeGun(k) {
     for (const q of [1, -1]) { const c = new THREE.CatmullRomCurve3([new THREE.Vector3(q * .02, .02, .47), new THREE.Vector3(q * .16, .02, .455), new THREE.Vector3(q * .28, .02, .39), new THREE.Vector3(q * .335, .02, .3)]); const m = new THREE.Mesh(new THREE.TubeGeometry(c, 10, .0115, 6), M.steel); m.scale.y = 1; g.add(m, cyl(.014, .014, .02, M.dark, q * .335, .02, .3, 'y')); const t = new THREE.Vector3(q * .335, .025, .3), n = new THREE.Vector3(0, .045, .1), st = new THREE.Mesh(new THREE.CylinderGeometry(.0028, .0028, t.distanceTo(n), 4), M.tape); st.position.copy(t).add(n).multiplyScalar(.5); st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), t.clone().sub(n).normalize()); g.add(st); }
     const bolt = new THREE.Group(); bolt.add(cyl(.006, .006, .38, M.wood, 0, .052, .29), cyl(.001, .012, .05, M.steel, 0, .052, .505)); for (let i = 0; i < 3; i++) { const f = box(.002, .03, .06, M.red, 0, .052, .13); f.rotation.z = i * 2.09; bolt.add(f); } g.add(bolt); g.userData.bolt = bolt;
   }
+  else if (k === 'minigun') {
+    const spin = new THREE.Group(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; spin.add(cyl(.0115, .0115, .52, M.steel, Math.cos(a) * .036, Math.sin(a) * .036, 0)); } spin.add(cyl(.054, .054, .022, M.dark, 0, 0, .2), cyl(.054, .054, .022, M.dark, 0, 0, 0), cyl(.056, .056, .05, M.dark, 0, 0, -.22)); spin.position.set(0, .03, .52);
+    g.add(spin, cyl(.066, .072, .15, M.dark, 0, .03, .2), box(.12, .13, .22, M.dark, 0, .03, .03), box(.05, .05, .07, M.red, .07, .06, .06), cyl(.085, .085, .11, M.dark, -.02, -.1, .03, 'z'), box(.03, .12, .04, M.tape, 0, -.05, -.1, .3), box(.024, .024, .2, M.tape, 0, .15, .16), box(.022, .1, .022, M.dark, 0, .1, .08), box(.022, .1, .022, M.dark, 0, .1, .24));
+    for (let i = 0; i < 6; i++) g.add(cyl(.006, .006, .05, M.wood, -.07 - i * .004, -.06 + i * .018, .03, 'y')); g.userData.spin = spin;
+  } else if (k === 'flamer') {
+    const pilot = new THREE.Mesh(new THREE.SphereGeometry(.013, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.1, .2) })); pilot.position.set(0, -.012, .66);
+    g.add(cyl(.02, .02, .5, M.steel, 0, .02, .38), cyl(.034, .024, .08, M.dark, 0, .02, .63), cyl(.05, .05, .27, M.red, 0, -.06, .18), cyl(.03, .05, .03, M.dark, 0, -.06, .33), cyl(.05, .03, .03, M.dark, 0, -.06, .03), box(.045, .06, .24, M.dark, 0, .02, .02), box(.03, .11, .04, M.tape, 0, -.05, -.06, .3), box(.036, .07, .18, M.dark, 0, -.01, -.18), cyl(.007, .007, .5, M.dark, .024, -.012, .4), pilot);
+    for (let i = 0; i < 5; i++) g.add(cyl(.026, .026, .01, M.dark, 0, .02, .42 + i * .035));
+  }
   else g.add(box(.028, .036, .19, M.dark, 0, .03, .06), box(.026, .1, .04, M.wood, 0, -.03, -.02, .25));
   if (k === 'shotgun') {
     g.add(box(.045,.1,.017,M.tape,0,-.06,-.33,.2),box(.009,.016,.019,M.red,0,.055,.71));
     for (let i=0;i<5;i++) g.add(cyl(.026,.026,.009,M.tape,0,.003,.356+.032*i));
   }
-  g.userData.muzzle = { shotgun: .74, carbine: .73, crossbow: .5 }[k] || .17; g.userData.fore = { shotgun: .4, carbine: .3, crossbow: .27 }[k] || 0; g.traverse(o => o.castShadow = true); return g;
+  g.userData.muzzle = { shotgun: .74, carbine: .73, crossbow: .5, minigun: .8, flamer: .69 }[k] || .17; g.userData.fore = { shotgun: .4, carbine: .3, crossbow: .27, minigun: .2, flamer: .3 }[k] || 0; g.userData.hip = { minigun: .1, flamer: .06 }[k] || 0; g.traverse(o => o.castShadow = true); return g;
 }
 
