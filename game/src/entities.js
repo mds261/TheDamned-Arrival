@@ -3,6 +3,7 @@ import { V, clamp, damp, turnTo, angDiff, rand, pick, dist2, smooth } from './ut
 import { Character, makeGun, TRACKS } from './characters.js';
 import { FOES } from './data.js';
 import { HUNTERS } from './hunters.js';
+import { wander, search, loseTrail } from './roam.js';
 const _a = V(),
   _b = V(),
   _d = V();
@@ -161,6 +162,7 @@ export class Foe extends Body {
       this.wp = p.clone();
       if (this.st === 'idle') this.st = 'sus';
       this.stT = 0;
+      this.spot0 = this.cast = undefined;
     }
   }
   see(dt) {
@@ -524,35 +526,17 @@ export class Foe extends Body {
         c.update(dt, s);
         return;
       case 'idle':
-        if (this.feed) {
-          s.crouch = 1;
-          break;
-        }
-        this.stT -= dt;
-        if (this.stT <= 0) {
-          this.stT = rand(3, 8);
-          this.wp = Math.random() < 0.6 ? V(this.home.x + rand(-5, 5), 0, this.home.z + rand(-5, 5)) : null;
-        }
-        if (this.wp && dist2(this.p, this.wp) > 0.6) {
-          _d.subVectors(this.wp, this.p).setY(0).normalize();
-          sp = D.armor ? 1.1 : 0.8;
-          if (this.hitCol) this.wp = null;
-        }
+        if (this.feed) s.crouch = 1;
+        else sp = wander(this, dt, s, _d);
         break;
       case 'sus':
         this.stT += dt;
-        if (see) this.face(P.p, dt, 3);
-        else if (this.wp && dist2(this.p, this.wp) > 1 && this.stT > 0.7) {
-          _d.subVectors(this.wp, this.p).setY(0).normalize();
-          sp = D.sp * 0.5;
-          if (this.hitCol) {
-            this.stT += dt * 4;
-          }
-        }
-        if (this.stT > 9 || this.aw <= 0) {
+        if (see) (this.face(P.p, dt, 3), (this.spot0 = undefined));
+        else sp = search(this, dt, s, _d);
+        if (this.stT > 11 || this.aw <= 0) {
           this.st = 'idle';
           this.stT = 0;
-          this.wp = null;
+          this.wp = this.spot0 = this.cast = undefined;
         }
         break;
       case 'hunt':
@@ -643,6 +627,7 @@ export class Foe extends Body {
     if (this.k === 'warlord') return this.boss(dt, T, d);
     this.path(T, dt);
     if (T.dead || T.down) return 0;
+    if (loseTrail(this, T, d, dt, _d)) return 0;
     if (this.k === 'matriarch') return this.matriarch(dt, T, d);
     if (this.k === 'hangman' && this.hangman(dt, T, d)) return 0;
     if (this.k === 'spitter') {
@@ -1104,6 +1089,39 @@ export class Ally extends Body {
     this.down = false;
     this.hp = this.max * 0.6;
   }
+  // between fights: keep an eye on whatever is stirring, or watch their own side of the street
+  watch(dt, s, sp, far) {
+    const G = this.G,
+      P = G.P,
+      side = this.k === 'mara' ? 1 : -1;
+    this.still = sp ? 0 : (this.still || 0) + dt;
+    const sweep = Math.sin(this.t * 0.45 + side * 1.7);
+    let threat = null,
+      bd = 15;
+    for (const e of G.foes)
+      if (!e.dead && e.vis && e.aw > 0.2) {
+        const d = this.p.distanceTo(e.p);
+        if (d < bd) ((bd = d), (threat = e));
+      }
+    if (threat) return this.face(threat.p, dt, 3);
+    if (!this.on && far < 9) return this.face(P.p, dt, 3);
+    s.look = sweep * (sp ? 0.25 : 0.65);
+    if (this.on && this.still > 2.5) this.turn(G.yaw + side * (1.1 + Math.sin(this.t * 0.17) * 0.5), 1.6, dt);
+  }
+  // two survivors do not stand inside each other
+  apart(dt) {
+    for (const a of this.G.allies)
+      if (a !== this && !a.down) {
+        const dx = this.p.x - a.p.x,
+          dz = this.p.z - a.p.z,
+          d = Math.hypot(dx, dz);
+        if (d < 1.15 && d > 0.001) {
+          const f = (1.15 - d) * Math.min(1, dt * 10);
+          this.p.x += (dx / d) * f;
+          this.p.z += (dz / d) * f;
+        }
+      }
+  }
   update(dt) {
     const G = this.G,
       P = G.P,
@@ -1235,8 +1253,11 @@ export class Ally extends Body {
           this.kick = 1;
         }
       }
-    } else sp ? this.go(_d, sp, dt, true, 9) : this.stop(dt);
-    if (!this.on && !T && far < 9) this.face(P.p, dt, 3);
+    } else {
+      sp ? this.go(_d, sp, dt, true, 9) : this.stop(dt);
+      this.watch(dt, s, sp, far);
+    }
+    this.apart(dt);
     this.step(dt, this.r);
     s.speed = this.sp;
     this.sync();
@@ -1263,7 +1284,8 @@ export class Npc extends Body {
     if (!this.c.root.visible) return;
     if (far < 4.5) this.face(this.G.P.p, dt, 2.4);
     else this.yaw = turnTo(this.yaw, this.y0, 1.5 * dt);
-    const look = far < 8 ? clamp(angDiff(this.yaw, Math.atan2(this.G.P.p.x - this.p.x, this.G.P.p.z - this.p.z)), -0.8, 0.8) : 0;
+    this.t = (this.t || 0) + dt;
+    const look = far < 8 ? clamp(angDiff(this.yaw, Math.atan2(this.G.P.p.x - this.p.x, this.G.P.p.z - this.p.z)), -0.8, 0.8) : Math.sin(this.t * 0.35) * 0.55;
     this.sync();
     this.c.update(dt, { speed: 0, look, down: this.kneel ? 1 : 0 });
   }

@@ -414,15 +414,15 @@ export class Game {
       P.torch = !P.torch;
       this.a.play('ui');
     }
-    if (k === 'KeyR') this.reload();
-    if (k === 'Digit1') this.swap('shotgun');
-    if (k === 'Digit2') this.swap('carbine');
-    if (k === 'Digit3') this.swap('crossbow');
+    if (k === 'KeyR') this.soon('reload');
+    if (k === 'Digit1') this.soon('swap', 'shotgun');
+    if (k === 'Digit2') this.soon('swap', 'carbine');
+    if (k === 'Digit3') this.soon('swap', 'crossbow');
     if (k === 'Digit4') this.swapBlade();
     if (k === 'Digit5') this.swapThrown();
     if (k === 'KeyY') this.rage();
-    if (k === 'KeyH') this.heal();
-    if (k === 'KeyG') this.throwP();
+    if (k === 'KeyH') this.soon('heal');
+    if (k === 'KeyG') this.soon('throwP');
     if (k === 'KeyX') this.sense();
     if (k === 'Space') this.dodge();
     if (k === 'KeyQ') this.parry();
@@ -563,10 +563,16 @@ export class Game {
   later(what, arg) {
     this.want = { what, arg, t: 0.32 };
   }
+  // a press made mid-roll, or a medkit or throw mid-swing, waits its turn instead of being lost
+  soon(what, arg) {
+    const P = this.P;
+    if (P.roll > 0 || (P.sw && (what === 'heal' || what === 'throwP'))) return this.later(what, arg);
+    this[what](arg);
+  }
   retry(dt) {
     const q = this.want;
     if (!q || (q.t -= dt) <= 0) return (this.want = null);
-    if (this.busy() || (q.what === 'swing' && this.P.aim > 0.5) || (q.what === 'parry' && this.P.parT > -0.25)) return;
+    if (this.busy() || (this.P.sw && (q.what === 'heal' || q.what === 'throwP')) || (q.what === 'swing' && this.P.aim > 0.5) || (q.what === 'parry' && this.P.parT > -0.25)) return;
     this.want = null;
     this[q.what](q.arg);
   }
@@ -1575,6 +1581,7 @@ export class Game {
     const e = new Foe(this, k, x, z, o);
     if (o.id === 0) e.yaw = Math.PI / 2;
     if (o.hunt) {
+      e.relentless = true;
       e.hunting = true;
       e.aw = 1;
       e.st = 'hunt';
