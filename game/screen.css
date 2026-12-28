@@ -1821,3 +1821,34 @@ kbd.pad.ps.Y {
   flex: 1;
   min-width: 12em;
 }
+
+#bloodState {
+  color: #ffae9b;
+  font: 600 .83em var(--f);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  margin-top: .45em;
+}
+#bloodState:empty { display: none; }
+#district h3 { margin: 1.3em 0 .35em; }
+#district p { color: var(--dim); font-size: 16px; line-height: 1.35; margin: .3em 0 .6em; }
+#district .rec small { line-height: 1.34; }
+#district .btn { flex-shrink: 0; }
+.legend span:nth-child(4):before { background: #cb9bfa; }
+#intel { position: relative; margin: 1em 0; border: 1px solid var(--line); background: #111719; }
+#intel img { width: 100%; height: clamp(116px, 18vh, 177px); display: block; object-fit: cover; }
+#intel div {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: clamp(116px, 18vh, 177px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: linear-gradient(transparent 25%, #080d10ed);
+  padding: 12px;
+}
+#intel small { color: #e2c4fe; font: 600 12px var(--f); letter-spacing: .18em; text-transform: uppercase; }
+#intel b { font: 600 23px var(--f); }
+#intel p { color: #dfded9; margin: 10px 12px; font: 17px/1.3 var(--f); }
+#intel button { margin: 0 12px 12px; }

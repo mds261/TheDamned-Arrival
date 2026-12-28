@@ -85,8 +85,8 @@ export function setupMenu(opt, audio, ui, launch) {
   const buttons = [...menu.querySelectorAll('nav button')];
   const desc = {
     mNew: 'Cross the quarantine bridge and survive the outbreak.',
-    mHold: 'Fortify the safehouse against endless waves of vampires.',
-    mCoop: 'Hold the safehouse together with up to three friends.',
+    mHold: 'Trace the rooftop signal by day. Hold Saint 09 through endless nights.',
+    mCoop: 'Rescue the metro crew and defend the safehouse with up to three friends.',
     mKeys: 'Review movement, combat and survival controls.',
     mSet: 'Adjust visuals, sound and controls.'
   };

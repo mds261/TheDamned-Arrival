@@ -1,3 +1,4 @@
+import { epilogue } from './district.js';
 // The story: who says what, what they ask for, and how it ends. Mixed into Game.
 import * as THREE from 'three';
 import { V, clamp, rand, dist2 } from './util.js';
@@ -584,7 +585,7 @@ export const story = {
       found = endingsFound().length;
     this.ui.card(
       E.title,
-      `${E.line}\n\n${S.kills} vampires destroyed, ${S.silent} without a sound\n${S.nights} nights survived, level ${S.lvl}, ${S.notes.length} of ${this.W.notes.length} papers read\n${m} ${m === 1 ? 'minute' : 'minutes'}   ·   Endings found ${found} of 3`,
+      `${E.line}\n${epilogue(S)}\n\n${S.kills} vampires destroyed, ${S.silent} without a sound\n${S.nights} nights survived, level ${S.lvl}, ${S.notes.length} of ${this.W.notes.length} papers read\n${m} ${m === 1 ? 'minute' : 'minutes'}   ·   Endings found ${found} of 3`,
       [
         ['Hold the line: endless nights', () => this.start('hold')],
         ['Title screen', () => this.title()]

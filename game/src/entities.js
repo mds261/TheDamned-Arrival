@@ -423,7 +423,7 @@ export class Foe extends Body {
         this.cd = 0.5;
         this.v.set(0, 0, 0);
         W.resolve(this.p, this.r);
-        if (this.k === 'warlord' || this.k === 'hangman') this.shock(this.k === 'warlord' ? 6.5 : 4.5, D.dmg * 0.9);
+        if (this.k === 'warlord' || this.k === 'hangman' || this.k === 'precentor') this.shock(this.k === 'warlord' ? 6.5 : 4.5, D.dmg * 0.9);
         else {
           G.a.play('step', this.p);
           if (!A.safe)
@@ -667,7 +667,7 @@ export class Foe extends Body {
       this.attack('lunge', T);
       return 0;
     }
-    if (this.k === 'stalker' && this.clear && d > 4 && d < 10 && this.cd <= -0.4 && G.token(this)) {
+    if ((this.k === 'stalker' || this.k === 'gargoyle') && this.clear && d > 4 && d < 10 && this.cd <= -0.4 && G.token(this)) {
       this.leap(T.p, false);
       return 0;
     }
@@ -689,6 +689,7 @@ export class Foe extends Body {
       this.st = 'idle';
       this.aw = 0;
     }
+    if (this.k === 'chorister' && G.foes.some(e => e !== this && e.k === 'chorister' && !e.dead && dist2(e.p, this.p) < 6)) return D.sp * 1.22;
     return D.sp * (this.k === 'thrall' && d > 9 ? 1.15 : 1);
   }
   /* ---------- special moves ---------- */
@@ -1214,7 +1215,8 @@ export class Ally extends Body {
           this.p.y = W.floor(b.x, b.z, L.p.y);
         }
       }
-      if (d > 3.6 || (d > 2.6 && L.sp > 2)) {
+      const spacing = L === P && G.S.corruption >= 75 ? 6 : 3.6;
+      if (d > spacing || (d > spacing - 1 && L.sp > 2)) {
         _a.copy(this.p);
         _a.y += 0.8;
         _b.copy(L.p);

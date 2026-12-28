@@ -1,3 +1,4 @@
+import { applyDistrict, packDistrict, takeSite, stage, bloodSkin } from './district.js';
 // Online play for Hold the Line. The host runs the enemies, the night and the safehouse. Every player runs their
 // own hunter, so moving, swinging, dodging and aiming never wait for the network.
 import * as THREE from 'three';
@@ -171,6 +172,7 @@ class Mate extends Body {
     this.gunK = ARMS[v[7]] || 'shotgun';
     this.fury = clamp(v[9], 0, 20);
     this.become(WHO[v[8]] || 'hunter');
+    bloodSkin(this.c, (f >> 6) & 3);
     return true;
   }
   update(dt) {
@@ -457,7 +459,7 @@ export class Coop {
   }
   me() {
     const { P, S } = this.G,
-      f = (P.down ? 1 : 0) | (P.dead ? 2 : 0) | (P.torch ? 4 : 0) | (P.hid ? 8 : 0) | (this.G.bigBlade() ? 16 : 0) | (P.rage > 0 ? 32 : 0);
+      f = (P.down ? 1 : 0) | (P.dead ? 2 : 0) | (P.torch ? 4 : 0) | (P.hid ? 8 : 0) | (this.G.bigBlade() ? 16 : 0) | (P.rage > 0 ? 32 : 0) | (stage(S) << 6);
     return [r2(P.p.x), r2(P.p.y), r2(P.p.z), r2(P.yaw), Math.ceil(P.hp), P.max, f, Math.max(0, ARMS.indexOf(P.gun)), WHO.indexOf(whoIs(S.who)), Math.max(0, r2(P.rage)), ...pose(P.c)];
   }
 
@@ -515,6 +517,8 @@ export class Coop {
   parts() {
     const { W, S, nests, director } = this.G;
     return {
+      district: packDistrict(S),
+      signal: Math.ceil(this.G.districtRun.signal),
       segs: W.segs.map((s) => [Math.ceil(s.hp), s.max, s.lvl, s.broken ? 1 : 0, s.open ? 1 : 0]),
       slots: W.slots.map((s) => [s.lvl, Math.ceil(s.hp / 10) * 10]),
       nests: nests.list.map((n) => [n.active ? 1 : 0, n.dead ? 1 : 0]),
@@ -634,6 +638,9 @@ export class Coop {
         if (w) w.used += num(m.d, 0, 60);
         break;
       }
+      case 'site':
+        takeSite(G, m.id, M);
+        break;
       case 'noise':
         G.noise(num(m.r, 0, 50), at(m.at));
         break;
@@ -840,6 +847,9 @@ export class Coop {
       W = G.W,
       S = G.S;
     if (!w) return;
+    if (w.signal !== undefined) G.districtRun.signal = num(w.signal, 0, 12);
+    if (!quiet && !S.district.rescue && w.district?.[4] === 1) G.ui.news('Two survivors reached Saint 09');
+    applyDistrict(S, w.district);
     if (Array.isArray(w.segs))
       w.segs.forEach((q, i) => {
         const s = W.segs[i];

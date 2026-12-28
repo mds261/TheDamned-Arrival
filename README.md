@@ -6,6 +6,24 @@ Browser survival-horror game. Cross a quarantined city, scavenge by day, and hol
 
 Story and Hold the Line have separate checkpoints in your current browser. Use Continue for the story or choose Hold the Line to resume a siege. The game also reads older single-slot saves. Saves stay on the current site and browser profile.
 
+## Night service
+
+One optional mission runs through Story, Hold the Line and online Hold the Line. During daylight, open the field journal with **M** and select **Mark on compass**. Look for the violet diamond. Progress carries over at the next checkpoint.
+
+1. Climb the north ladder at Fuel to power the rooftop relay. The pharmacy roof across the planks has a serum station you can use once each day.
+2. Find the radio on the left platform in the flooded metro. Keep a hunter within nine metres for twelve seconds. The rescued crew sends scrap and cloth to the stash at dawn.
+3. Enter the red seal east of the cathedral doors. Listen for the bell when the Precentor loses half his health. Defeat him to strengthen the crew's weapons and unlock the tunnel home at the far end. You can always leave through the entrance.
+
+| Quarantine bridge | Platform 04 |
+| --- | --- |
+| ![Bridge under the eclipse](game/assets/intel/bridge.jpg) | ![Flooded metro](game/assets/intel/metro.jpg) |
+| **Saint 09** | **The Ossuary** |
+| ![Safehouse towers](game/assets/intel/gate.jpg) | ![The Precentor](game/assets/intel/boss.jpg) |
+
+Open the satchel with **Tab**. Each hunter can spend one skill point on a specialization for the run. Build an infirmary, foundry or nursery at the powered safehouse by day. In online play the host manages construction, and any hunter can activate the relay or hold the radio.
+
+Vampire wounds raise corruption. Drink four blood samples to gain 25 points or treat yourself with cloth and spirits to lose 30. At 25 your senses last longer and stamina recovers faster. At 50 you heal between fights and powered UV beams burn you. At 75 your axes hit harder, UV damage doubles and the crew keeps its distance. The final account reflects your blood and the rescue.
+
 ## The story
 
 Cross the bridge, light the safehouse, and survive three nights. Two hunters are trapped in the city, each held by something worse than a thrall: the Matriarch in the metro and the Hangman in the courtyard. Between the nights, talk to Ines, collect the three seals that open the cathedral, and read the papers people left behind. The altar offers a choice at the end. There are three endings, and one of them only appears if you have read every paper.
@@ -13,7 +31,7 @@ Cross the bridge, light the safehouse, and survive three nights. Two hunters are
 ## In the field
 
 - Choose Story, Hunter or Damned difficulty in Settings.
-- Light blows, parries, close dodges, gun kills and finishers fill the fury bar. Press Y when it is full: harder and faster blows, less damage taken, and every hit heals.
+- Light blows, parries, close dodges, gun kills and finishers fill the Fury bar. Press Y when it is full to trigger Red Harvest, Last Train or Graveyard Shift, depending on your hunter.
 - Spitters lob acid that pools on the ground. Brutes charge in a straight line and will go through a fence. Dodge a charge near a wall and they stun themselves.
 - Fire bottles burn a patch of ground. The crossbow is quiet and its bolts can be picked up again. Both are made in the satchel.
 
