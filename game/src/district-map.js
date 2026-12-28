@@ -53,11 +53,20 @@ export function drawMap(game) {
 
   ctx.fillStyle = '#0e1b1f';
   ctx.fillRect(0, 0, map.width, map.height);
+  const city = W.id === 'city';
+  if (!city) {
+    box(0, 100, 168, 90, '#2b3734');
+    box(0, -22, 168, 146, '#263638');
+    box(0, -30, 24, 140, '#405052');
+    box(0, 71, 54, 64, '#33443f');
+    box(48, -50, 13, 64, '#5b6a66');
+  } else {
   box(0, -25, 124, 146, '#263638');
   box(0, -126, 38, 56, '#263638');
   box(0, 96, 218, 106, '#233334');
   box(-24, 0, 314, 16, '#405052');
   box(0, -11, 16, 146, '#405052');
+  }
   box(0, 80, 40, 36, '#2e4a43');
   for (const c of W.cols) {
     if (!c.on || c.y0 > 1.7 || c.y1 < 0.5) continue;
@@ -72,8 +81,10 @@ export function drawMap(game) {
     box(i, 0, 0.3, 320, '#a5bfc71d');
     box(-20, i, 320, 0.3, '#a5bfc71d');
   }
-  labels.forEach((args) => text(...args));
+  (city ? labels : W.labels).forEach((args) => text(...args));
   text(111, -125, '↑  N');
+  for (const g of W.gates || []) if (!g.open) diamond(g, 7, '#e0813a');
+  for (const t of W.tonics || []) diamond(t, 5, '#' + t.c.toString(16).padStart(6, '0'));
   if (S.home) {
     text(-30, 91, 'Bench');
     text(30, 91, 'Stash');
@@ -132,6 +143,7 @@ export function drawMap(game) {
     const cx = W.nx0 + col + 0.5,
       cz = W.nz0 + row + 0.5;
     const inside =
+      (!city && Math.abs(cx) < 83 && cz > -94 && cz < 145) ||
       (Math.abs(cz) < 8 && cx > -178 && cx < 133) ||
       (Math.abs(cx) < 61 && cz > -98 && cz < 44) ||
       (S.district?.rescue && inCrypt({ x: cx, z: cz })) ||

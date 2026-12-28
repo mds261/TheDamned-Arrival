@@ -52,11 +52,17 @@ export function makeGun(k) {
     g.add(cyl(.02, .02, .5, M.steel, 0, .02, .38), cyl(.034, .024, .08, M.dark, 0, .02, .63), cyl(.05, .05, .27, M.red, 0, -.06, .18), cyl(.03, .05, .03, M.dark, 0, -.06, .33), cyl(.05, .03, .03, M.dark, 0, -.06, .03), box(.045, .06, .24, M.dark, 0, .02, .02), box(.03, .11, .04, M.tape, 0, -.05, -.06, .3), box(.036, .07, .18, M.dark, 0, -.01, -.18), cyl(.007, .007, .5, M.dark, .024, -.012, .4), pilot);
     for (let i = 0; i < 5; i++) g.add(cyl(.026, .026, .01, M.dark, 0, .02, .42 + i * .035));
   }
+  else if (k === 'lance') {
+    const hot = new THREE.MeshBasicMaterial({ color: new THREE.Color(.7, 1.9, 3.4) }), ring = (z, r) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, .007, 6, 18), M.steel); m.position.set(0, .02, z); return m; };
+    g.add(cyl(.011, .011, .6, hot, 0, .02, .42), cyl(.05, .055, .2, M.dark, 0, .02, .06), box(.05, .09, .12, M.wood, 0, -.03, -.06, .25), cyl(.03, .03, .16, M.red, .05, -.03, .08), cyl(.03, .03, .16, M.red, -.05, -.03, .08), box(.02, .02, .3, M.steel, 0, .075, .28));
+    for (let i = 0; i < 7; i++) g.add(ring(.2 + i * .07, .05 - i * .003));
+    for (const s of [-1, 1]) { const p = cyl(.006, .001, .16, M.steel, s * .028, .02, .77); p.rotation.y = s * .12; g.add(p); }
+  }
   else g.add(box(.028, .036, .19, M.dark, 0, .03, .06), box(.026, .1, .04, M.wood, 0, -.03, -.02, .25));
   if (k === 'shotgun') {
     g.add(box(.045,.1,.017,M.tape,0,-.06,-.33,.2),box(.009,.016,.019,M.red,0,.055,.71));
     for (let i=0;i<5;i++) g.add(cyl(.026,.026,.009,M.tape,0,.003,.356+.032*i));
   }
-  g.userData.muzzle = { shotgun: .74, carbine: .73, crossbow: .5, minigun: .8, flamer: .69 }[k] || .17; g.userData.fore = { shotgun: .4, carbine: .3, crossbow: .27, minigun: .2, flamer: .3 }[k] || 0; g.userData.hip = { minigun: .1, flamer: .06 }[k] || 0; g.traverse(o => o.castShadow = true); return g;
+  g.userData.muzzle = { shotgun: .74, carbine: .73, crossbow: .5, minigun: .8, flamer: .69, lance: .84 }[k] || .17; g.userData.fore = { shotgun: .4, carbine: .3, crossbow: .27, minigun: .2, flamer: .3, lance: .28 }[k] || 0; g.userData.hip = { minigun: .1, flamer: .06 }[k] || 0; g.traverse(o => o.castShadow = true); return g;
 }
 

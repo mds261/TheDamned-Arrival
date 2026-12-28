@@ -4,6 +4,8 @@ Browser survival-horror game. Cross a quarantined city, scavenge by day, and hol
 
 [Play in your browser](https://mds261.github.io/TheDamned-Arrival/) on a desktop with WebGL 2, using keyboard and mouse or a controller. Reload the page after a new build has deployed. No installation is required.
 
+Hold the Line has two maps. Saint 09 is the fenced yard in the city. Blackwater Light is a harbour under a lighthouse: earn silver marks from kills, open five districts, buy tonics, traps and tempered guns, aim the lamp, mend its lens, take the Ferryman's coin on a fifth night and call the last boat. Both work alone or online, and each keeps its own checkpoint.
+
 Story and Hold the Line have separate checkpoints in your current browser. Use Continue for the story or choose Hold the Line to resume a siege. The game also reads older single-slot saves. Saves stay on the current site and browser profile.
 
 ## Night service

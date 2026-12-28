@@ -1,5 +1,6 @@
 import { Gfx, buildSurfaces, mats } from './gfx.js';
 import { World } from './world.js';
+import { claim, mapOf, MAPS } from './maps.js';
 import { Audio } from './audio.js';
 import { Game } from './game.js';
 import { kind, KIND_NAMES, ACTOR_FILES, charUni, detail } from './characters.js';
@@ -118,9 +119,10 @@ async function prepare() {
   gfx.hdri = { dusk: dusk.value, night: night.value, dawn: dawn.value };
   await progress(0.73, 'Raising the barricades');
   const world = new World(gfx);
-  world.build(props);
+  claim(gfx, world, () => world.build(props));
   await progress(0.89, 'Lighting the fires');
   const session = new Game(gfx, world, audio, opt);
+  session.models = props;
   session.returnToMenu = menu;
   session.rejoin = (code, name) => {
     session.title();
@@ -171,6 +173,7 @@ async function launch(mode, resume = false, room = null) {
       }
       return;
     }
+    if (mode === 'harbor' && !game.worlds.harbor) await progress(0.94, 'Rowing out to Blackwater');
     if (resume) game.load(mode);
     else game.start(mode);
     ui.load(1, 'Entering the district');

@@ -94,7 +94,7 @@ function stock(B, x, y, z, w, h, c, ry) {
   }
 }
 export class World {
-  constructor(gfx) { this.g = gfx; this.scene = gfx.scene; this.cols = []; this.hash = new Map(); this.B = new Batch(gfx.scene); this.R = rng(1897); this.fx = []; this.loot = []; this.grass = []; this.climbs = []; this.sacs = []; this.roofs = []; this.bodies = []; this.dyn = []; this.props = {}; this.notes = []; this.cones = []; this.halos = []; this.flames = []; this.sirens = []; this.roofLine = []; }
+  constructor(gfx) { this.id = 'city'; this.g = gfx; this.scene = gfx.scene; this.cols = []; this.hash = new Map(); this.B = new Batch(gfx.scene); this.R = rng(1897); this.fx = []; this.loot = []; this.grass = []; this.climbs = []; this.sacs = []; this.roofs = []; this.bodies = []; this.dyn = []; this.props = {}; this.notes = []; this.cones = []; this.halos = []; this.flames = []; this.sirens = []; this.roofLine = []; }
   tick(t) { for (const [l, k] of this.sirens) l.i = 90 * Math.pow(Math.max(0, Math.sin(t * 7 + k * PI)), 6); }
   /* ---------- collision ---------- */
   col(x, z, w, d, y1 = 4, o = {}) { const c = { x, z, hw: w / 2, hd: d / 2, y0: o.y0 || 0, y1, rot: o.rot || 0, cs: Math.cos(o.rot || 0), sn: Math.sin(o.rot || 0), on: true, thin: !!o.thin, o }; this.cols.push(c); this.reg(c); return c; }

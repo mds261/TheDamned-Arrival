@@ -126,6 +126,7 @@ export const powers = {
     this.co?.send({ t: 'took', id, k: q.k, by });
     this.tookPower(id, q.k, by);
   },
+  // id -1: not from the ground, so nobody else hears of it
   tookPower(id, k, by) {
     const P = this.P,
       D = POWERS[k],

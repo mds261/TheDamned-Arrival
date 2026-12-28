@@ -1,5 +1,6 @@
 import { bloodLabel, contract, inCrypt, nextSite, renderDistrict, sitePin } from './district.js';
 import { logEvent } from './state.js';
+import { TONICS, TEMPER, omen, OMEN } from './blackwater.js';
 import { drawMap, drawPerimeter } from './district-map.js';
 import { write } from './checkpoints.js';
 import { clamp, angDiff, V } from './util.js';
@@ -182,6 +183,15 @@ export class UI {
         .filter((k) => G.pow(k))
         .map((k) => `<div class="${P.pow[k] < 5 ? 'low' : ''}" style="color:#${POWERS[k].c.toString(16).padStart(6, '0')}"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${POWERS[k].i}"/></svg><b>${POWERS[k].name}</b><i>${Math.ceil(P.pow[k])}</i></div>`)
         .join('')
+    );
+    this.set(
+      '#purse',
+      G.S.map
+        ? `<b class="${G.markT > 0 ? 'up' : ''}">${G.S.marks}</b><span>marks</span>${Object.keys(TONICS)
+            .filter((k) => G.S.tn[k])
+            .map((k) => `<svg viewBox="0 0 24 24" style="color:${TONICS[k].c};opacity:${k === 'grave' && P.breath ? 0.3 : 1}"><path fill-rule="evenodd" d="${TONICS[k].i}"/></svg>`)
+            .join('')}${G.S.fg[P.gun] ? `<em>${TEMPER[G.S.fg[P.gun] - 1].name}</em>` : ''}`
+        : ''
     );
     $('#impact').className = G.hitT > 0 ? G.hitKind : '';
     const danger = $('#incoming');
@@ -480,7 +490,7 @@ export class UI {
       vault: ['boss', '03   /   The Ossuary', contract(S)]
     }[field];
     const intel = $('#intel');
-    intel.innerHTML = `<img src="game/assets/intel/${art}.jpg" alt=""><div><small>Night service</small><b>${heading}</b></div><p>${detail}</p>`;
+    intel.innerHTML = `<img src="game/assets/${S.map ? `maps/${S.map}` : `intel/${art}`}.jpg" alt=""><div><small>${S.map ? 'The harbour' : 'Night service'}</small><b>${S.map ? 'Blackwater Light' : heading}</b></div><p>${detail}</p>`;
     if (field === site && !inCrypt(G.P.p)) {
       const track = document.createElement('button');
       track.className = 'btn';

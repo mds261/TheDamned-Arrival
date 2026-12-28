@@ -1,5 +1,7 @@
 import { dawnDistrict, districtKill, districtTick, districtUse, resetDistrict, stage, wounded, inCrypt } from './district.js';
 import * as THREE from 'three';
+import { changeMap, claim, mapOf, rain } from './maps.js';
+import { blackwater, harborWave, omen, DAY, TEMPER, reach } from './blackwater.js';
 import { V, clamp, lerp, damp, dampAng, turnTo, angDiff, rand, pick, dist2, smooth, noise2 } from './util.js';
 import { pad, label } from './gamepad.js';
 import { U, flat } from './gfx.js';
@@ -188,9 +190,10 @@ export class Game {
     });
     this.ui = new UI(this);
     const s = this.g.scene;
-    world.roofs.forEach((r, i) => i < 4 && gfx.rainU.uZ.value[i].set(...r));
+    this.worlds = { [world.id]: world };
+    rain(gfx, world);
     // the height under one boot; bodies near enough to see ask for it
-    this.ground = (x, z, y) => world.floor(x, z, y, 0.05);
+    this.ground = (x, z, y) => this.W.floor(x, z, y, 0.05);
     const c = new Character('hero');
     c.live = true;
     c.ground = this.ground;
@@ -239,13 +242,18 @@ export class Game {
     this.horde = new Horde(this);
     this.g.onBlood = (p, dir, n) => this.gore.spray(p, dir, n > 25 ? 3 : 1);
     this.allies = [new Ally(this, 'mara', 128.5, -3), new Ally(this, 'cole', -45.6, -24)];
-    this.nests = new NestField(gfx, world);
-    this.props = new Breakables(this);
+    claim(gfx, world, () => {
+      this.nests = new NestField(gfx, world);
+      this.props = new Breakables(this);
+    });
     this.chat = new Chat(this);
     this.director = new ThreatDirector(this);
     this.input();
-    this.stage();
-    this.slotMeshes();
+    claim(gfx, world, () => {
+      this.stage();
+      this.slotMeshes();
+    });
+    world.kids.delete(this.ines.c.root); // Ines is on the radio wherever the line is held
     this.sentT = 0;
     this.beam = new THREE.Mesh(
       new THREE.SphereGeometry(1, 40, 28),
@@ -535,7 +543,7 @@ export class Game {
   recalc() {
     const P = this.P;
     P.stMax = this.S.sk.lungs ? 140 : 100;
-    P.max = this.who().hp + (this.S.lvl - 1) * 4 + (this.S.tonic ? 25 : 0);
+    P.max = this.who().hp + (this.S.lvl - 1) * 4 + (this.S.tonic ? 25 : 0) + (this.S.tn?.heart ? 40 : 0);
   }
   need() {
     return Math.round(90 * Math.pow(this.S.lvl, 1.28));
@@ -574,7 +582,7 @@ export class Game {
   }
   busy() {
     const P = this.P;
-    return P.roll > 0 || P.tw || P.ex || P.dead || P.down || P.useT > 0 || P.thT > 0;
+    return P.lamp || P.roll > 0 || P.tw || P.ex || P.dead || P.down || P.useT > 0 || P.thT > 0;
   }
   axeDmg() {
     const S = this.S;
@@ -586,7 +594,7 @@ export class Game {
     );
   }
   gunDmg() {
-    return (this.S.district?.vault ? 1.15 : 1) * (this.S.sk.steady ? 1.2 : 1) * (1 + (this.S.lvl - 1) * 0.025);
+    return (this.S.district?.vault ? 1.15 : 1) * (this.S.sk.steady ? 1.2 : 1) * (1 + (this.S.lvl - 1) * 0.025) * (this.S.tn?.salt ? 1.2 : 1) * (TEMPER[(this.S.fg?.[this.P.gun] || 0) - 1]?.k || 1);
   }
   noise(r, p = this.P.p) {
     r *= p === this.P.p && this.S.sk.soft ? 0.5 : 1;
@@ -818,6 +826,7 @@ export class Game {
   die(why, all) {
     const P = this.P;
     if (P.dead) return;
+    if (!all && this.breathe()) return;
     if (this.co && !all) return this.co.fell(why);
     if (this.co && !this.co.guest) this.co.send({ t: 'over', gen: this.W.gen.hp <= 0 ? 1 : 0 });
     P.dead = true;
@@ -873,7 +882,7 @@ export class Game {
     const P = this.P,
       I = GUNS[P.gun];
     if (I.power || P.sw || P.reT > 0 || P.mag[P.gun] >= I.mag || !this.count(I.ammo) || this.busy()) return;
-    P.reT = P.reloadDuration = I.load * (this.S.sk.quick ? 0.6 : 1) * (this.pow('speed') ? 0.6 : 1) * (this.red() ? 0.6 : 1) * (this.is('cole') ? 1.15 : 1);
+    P.reT = P.reloadDuration = I.load * (this.S.sk.quick ? 0.6 : 1) * (this.pow('speed') ? 0.6 : 1) * (this.S.tn?.salt ? 0.7 : 1) * (this.red() ? 0.6 : 1) * (this.is('cole') ? 1.15 : 1);
     if (P.gun === 'crossbow') this.a.play('crank', P.p);
   }
   sense() {
@@ -956,6 +965,7 @@ export class Game {
       d = V();
     this.aimRay(o, d);
     if (P.gun === 'flamer') return this.flame(o, d);
+    if (P.gun === 'lance') return this.lance(o, d);
     if (!mini || (P.half = !P.half)) this.co?.send({ t: 'shot', id: this.co.id, g: Object.keys(GUNS).indexOf(P.gun), d: d.toArray(), s: train ? 1 : 0 });
     this.horde.aimed(o, d, sg ? 1 : 0.42);
     if (P.gun === 'crossbow') {
@@ -1078,7 +1088,7 @@ export class Game {
   }
   wish(o) {
     if (this.autoW) return Boolean(o.copy(this.autoW));
-    if (this.movie) return false;
+    if (this.movie || this.P.lamp) return false;
     const K = this.keys;
     let x = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0),
       z = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0);
@@ -1147,7 +1157,7 @@ export class Game {
     if (P.st >= 20) P.winded = false;
     const run = w && K.ShiftLeft && !aim && !P.winded && P.st > 1 && !P.sw && !this.busy();
     if (run) {
-      if (!this.pow('speed')) P.st -= 15 * (this.is('cole') ? 1.25 : 1) * dt;
+      if (!this.pow('speed')) P.st -= 15 * (this.is('cole') ? 1.25 : 1) * (S.tn?.gale ? 0.5 : 1) * dt;
       P.stD = 0.5;
       P.wantC = false;
       if (P.st <= 1) {
@@ -1278,6 +1288,8 @@ export class Game {
     if (this.stick && !run && !this.autoW) sp *= clamp(this.stick.m, 0.3, 1);
     if (this.red()) sp *= 1.12;
     if (this.pow('speed')) sp *= 1.38;
+    if (S.tn?.gale && run) sp *= 1.12;
+    if (S.map && W.wet(P.p)) sp *= 0.82;
     if (P.useT > 0) sp = 1.4;
     let e = 0;
     if (P.sw) {
@@ -1604,7 +1616,9 @@ export class Game {
     this.clearFoes();
     if (this.co?.guest) return;
     const S = this.S;
-    SPAWNS.forEach(([k, x, z, day, feed], i) => {
+    const open = S.map && reach(S.hb.open);
+    (this.W.spawns || SPAWNS).forEach(([k, x, z, day, feed, area], i) => {
+      if (open && !open.has(area)) return;
       if (
         S.dead.includes(i) ||
         day > S.nights ||
@@ -1629,6 +1643,7 @@ export class Game {
     const mine = !this.co || (o.by ?? 0) === this.co.id;
     S.kills++;
     districtKill(this, e, o, mine);
+    if (S.map) this.earn(e, o, mine);
     if (e.id !== undefined) S.dead.push(e.id);
     if (o.silent && mine) S.silent++;
     this.xp(e.D.xp + (o.silent ? 12 : 0), o.silent ? 'silent' : o.head ? 'headshot' : '');
@@ -1636,6 +1651,7 @@ export class Game {
     if (!guest && (!e.wild || this.horde.wave) && (e.st1 === 'siege' || e.st === 'siege' || e.side)) this.siege && this.siege.k++;
     if (mine && !o.ally && (o.type === 'gun' || o.type === 'bolt')) this.award(5, this.atks?.get(o.a));
     if (e.k === 'spitter') this.haz.pool('acid', e.p.x, e.p.z, 1.7, 5, e);
+    if (e.k === 'ferryman') return this.tollPaid(e);
     if (e === this.boss) return e.k === 'warlord' ? this.win() : this.bossDown(e);
     const heavy = e.D.armor || e.D.heavy;
     if (Math.random() < (S.night ? 0.2 : 0.26) * (S.sk.forage ? 2 : 1) + (heavy ? 1 : e.D.xp >= 40 ? 0.2 : 0)) {
@@ -1959,6 +1975,7 @@ export class Game {
       pr = (this.prompts = []);
     this.use = null;
     this.fin = null;
+    if (P.lamp) return this.lampPrompts(pr);
     if (this.busy()) {
       this.holdT = 0;
       return;
@@ -2042,7 +2059,7 @@ export class Game {
               a: V(l.x, l.y0, l.z + Math.cos(l.ry + PI) * 0.35),
               b: V(l.x, l.y1, l.z + 0.2),
               t: 0,
-              d: 1.7,
+              d: Math.max(1.7, (l.y1 - l.y0) * 0.27),
               lin: 1,
               climb: 1,
               done: () => {
@@ -2052,6 +2069,7 @@ export class Game {
           };
         }
       }
+    if (S.map) this.harborPrompts(pr, near, dt);
     this.storyPrompts(pr, near);
     if (this.co?.prompts(pr, near, dt)) this.use = null;
     for (const a of this.allies) {
@@ -2390,12 +2408,12 @@ export class Game {
       this.genW = 0;
       this.W.gen.hp = this.W.gen.max;
       this.clearFoes();
-      const w = told ? {} : nightWave(S.nights),
+      const w = told ? {} : (S.map ? harborWave : nightWave)(S.nights),
         crowd = 1 + (this.co ? this.co.mates.length * 0.55 : 0),
         q = [];
       for (const k in w)
         for (let i = 0; i < Math.round(w[k] * crowd); i++)
-          q.push([k, k === 'thrall' ? rand() * 0.92 : k === 'ripper' ? rand(0.2, 1) : rand(0.4, 1)]);
+          q.push([k, k === 'thrall' ? rand() * 0.92 : k === 'ripper' ? rand(0.2, 1) : k === 'ferryman' ? 0.55 : S.map && k !== 'brute' && k !== 'knight' ? rand(0.05, 1) : rand(0.4, 1)]);
       q.sort((a, b) => a[1] - b[1]);
       // in survival the whole field is coming, not only the ones at the front
       const field = S.mode === 'hold' && !told ? fieldCrowd(S.nights, this.co?.mates.length) : 0;
@@ -2453,8 +2471,9 @@ export class Game {
       if ((s.n - s.q.length) % 6 === 0) s.t += this.S.nights < 3 ? 7 : 4;
       const k = s.q.shift(),
         r = Math.random();
-      const [x, z] =
-        r < 0.5
+      const [x, z] = this.W.mouth
+        ? this.W.mouth(k)
+        : r < 0.5
           ? [rand(-9, 9), rand(41, 46)]
           : r < 0.75
             ? [rand(-54, -46), rand(66, 92)]
@@ -2482,7 +2501,8 @@ export class Game {
           e.st = 'hunt';
           e.hunting = true;
         } else if (e.dist > 14) {
-          e.p.set(rand(-9, 9), 0, rand(41, 46));
+          const at = this.W.mouth ? this.W.mouth(e.k) : [rand(-9, 9), rand(41, 46)];
+          e.p.set(at[0], 0, at[1]);
           e.st = 'siege';
           e.last = 0;
           e.seg = null;
@@ -2505,7 +2525,7 @@ export class Game {
     }
     this.director.onDawn();
     dawnDistrict(this);
-    S.time = S.mode === 'hold' ? 150 : 600;
+    S.time = S.map ? DAY : S.mode === 'hold' ? 150 : 600;
     S.dead = [];
     this.horde.show(false);
     this.W.gen.hp = this.W.gen.max;
@@ -2522,6 +2542,7 @@ export class Game {
       }
       return true;
     });
+    if (S.map) this.harborDawn();
     this.spawnDay();
     if (S.mode === 'story') {
       if (S.nights === 1) {
@@ -2652,7 +2673,8 @@ export class Game {
     let o;
     const hv = (k) => this.count(k) + (S.stash[k] || 0);
     this.bossTriggers();
-    if (S.done) o = { t: '', d: '' };
+    if (S.map) o = this.harborGoal(M);
+    else if (S.done) o = { t: '', d: '' };
     else if (S.fallen) o = { t: 'Go to the altar', d: 'Something under it is still awake', m: [M(0, -147, 'Altar')] };
     else if (this.boss && this.boss.k !== 'warlord') o = { t: 'Kill ' + this.boss.D.name.replace('The', 'the'), d: this.boss.k === 'hangman' ? 'Bait his charge into a wall' : 'Expect her behind you' };
     else if (S.night) {
@@ -2767,7 +2789,7 @@ export class Game {
         m: s.map((q) => M(q.x, q.z, '', q.y + 1.3))
       };
     } else o = { t: 'Kill the Warlord', d: 'Dodge, break his balance, finish him' };
-    if (S.home && !S.night && !S.church && !S.done && !S.distress && !S.district.relay && S.gen) {
+    if (!S.map && S.home && !S.night && !S.church && !S.done && !S.distress && !S.district.relay && S.gen) {
       S.distress = true;
       ui.say('INES', 'Someone is transmitting from the metro. Try the aerial above Fuel. I marked it on your map.', 6);
     }
@@ -2872,17 +2894,17 @@ export class Game {
     storeCheckpoint(this.slot(), null);
   }
   // online games keep their own checkpoints, apart from the solo ones
-  slot(mode = this.S.mode) {
-    return this.co ? (this.co.guest ? 'guest' : 'coop') : mode;
+  slot(mode = this.S.map || this.S.mode) {
+    return !this.co ? mode : this.co.guest ? 'guest' : mode === 'harbor' ? 'coopHarbor' : 'coop';
   }
-  load(mode = this.S.mode) {
+  load(mode = this.S.map || this.S.mode) {
     const d = checkpoint(this.slot(mode));
     if (!d) return this.start(mode);
     const state = structuredClone(d.S);
     // Give players a moment to prepare if the daylight timer expired on the save frame.
     if (state.gen && state.time <= 0) state.time = 30;
     state.who = whoIs(state.who);
-    this.reset({ ...fresh(), ...state, mode, mag: { ...fresh().mag, ...state.mag } }, d.pos, d.yaw);
+    this.reset({ ...fresh(), ...state, mode: mode === 'harbor' ? 'hold' : mode, mag: { ...fresh().mag, ...state.mag } }, d.pos, d.yaw);
     this.play();
     this.co?.restarted();
     if (this.S.fallen) return;
@@ -2891,6 +2913,7 @@ export class Game {
   }
   reset(S, pos, yaw) {
     this.clearInput();
+    changeMap(this, mapOf(S));
     this.movie = this.autoW = this.outro = null;
     this.god = false;
     this.kneel = this.ashUp = 0;
@@ -2956,6 +2979,7 @@ export class Game {
       lock: null
     });
     this.clearWards();
+    this.harborReset();
     this.dress(S.who);
     this.cast(S.lead || S.who);
     P.gun = this.owns(this.who().gun) ? this.who().gun : 'shotgun';
@@ -3072,6 +3096,7 @@ export class Game {
   }
   start(m) {
     this.a.start();
+    if (m === 'harbor') return this.landfall();
     if (m === 'hold') {
       this.reset(this.holdStart(), [0, 0, 74], PI);
       this.play();
@@ -3161,6 +3186,12 @@ export class Game {
       const key = S.done || this.endT > 0 ? 'dawn' : S.night ? 'night' : 'dusk';
       if (g.hdri[key] && g.scene.environment !== g.hdri[key]) g.scene.environment = g.hdri[key];
     }
+    if (S.map) {
+      // sea air: a little clearer than the city, except when the fog comes in
+      const thick = (S.night && omen(S.nights) === 'fog' ? 1.75 : 0.82) * (this.P.lamp ? 0.5 : 1);
+      this.air = lerp(this.air ?? thick, thick, k);
+      g.scene.fog.density *= this.air;
+    }
     if (this.director?.blackoutT > 0) {
       g.hemi.intensity *= 0.35;
       g.sunBaseIntensity = 0;
@@ -3170,6 +3201,7 @@ export class Game {
   }
   camera(dt) {
     if (this.movie) return this.filmCamera();
+    if (this.P.lamp) return this.lampCamera(dt);
     const P = this.P,
       a = P.aim * (this.heavyK = damp(this.heavyK ?? 1, GUNS[P.gun].power ? 0.3 : 1, 9, dt)),
       cam = this.g.cam,
@@ -3287,6 +3319,7 @@ export class Game {
     if (this.movie) this.prompts = [];
     else this.interact(dt);
     this.defences(dt);
+    this.harborTick(dt);
     this.props.update(dt);
     if (!this.movie) {
       this.nests.update(dt, this);
@@ -3399,4 +3432,4 @@ export class Game {
     this.g.tick(dt, this.t, this.movie ? _a.copy(this.g.cam.position).setY(0) : P.p, rdt);
   }
 }
-Object.assign(Game.prototype, orders, powers, arsenal, film, story, hunters, keyboard);
+Object.assign(Game.prototype, blackwater, orders, powers, arsenal, film, story, hunters, keyboard);

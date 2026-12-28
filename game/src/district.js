@@ -51,10 +51,10 @@ export const stage = (S) => Math.min(3, Math.floor((S.corruption || 0) / 25));
 export const bloodLabel = (S) => stages[stage(S)] + ' · ' + Math.floor(S.corruption || 0) + '%';
 export const inCrypt = (p) => p.x > 17 && p.x < 31 && p.z < -100 && p.z > -135;
 export const nextSite = (S) =>
-  !S.district?.relay ? 'relay' : !S.district.rescue ? 'rescue' : !S.district.vault ? 'vault' : null;
+  S.map ? null : !S.district?.relay ? 'relay' : !S.district.rescue ? 'rescue' : !S.district.vault ? 'vault' : null;
 export const sitePin = (S) => points[nextSite(S)];
 export const contract = (S) =>
-  sitePin(S)?.hint || 'The Precentor is dead. His seal grants the crew +15% weapon damage.';
+  S.map ? 'Watch the tide. Buy the gates. Make the light whole.' : sitePin(S)?.hint || 'The Precentor is dead. His seal grants the crew +15% weapon damage.';
 export const epilogue = (S) =>
   [
     'At the gate, Ines counts one more human heartbeat.',
@@ -197,6 +197,7 @@ export function districtUse(G) {
     prompts.push({ k: 'E', t, s });
     G.use = fn;
   };
+  if (S.map) return;
   // An escape always remains available, even if the siege starts underground.
   if (close(P.p, points.exit, 2.6)) return prompt(points.exit.label, () => passage(G, true));
   if (S.night || S.church || !S.home || S.done) return;
@@ -242,7 +243,7 @@ export function districtUse(G) {
 // Corruption, serum use and specializations belong to the individual hunter.
 function encounters(G, dt) {
   const { S, P, foes, districtRun: r } = G;
-  if (G.co?.guest || !S.home || S.church || S.night || G.boss) return;
+  if (S.map || G.co?.guest || !S.home || S.church || S.night || G.boss) return;
   const hunters = [P, ...(G.co?.mates || [])].filter((a) => !a.dead && !a.down);
   if (r.signal > 0 && !S.district.rescue && hunters.some((a) => close(a.p, points.rescue, 9))) {
     r.signal = Math.max(0, r.signal - dt);
@@ -313,7 +314,7 @@ export function districtTick(G, dt) {
   const p = P.p,
     n = stage(S);
   r.delay -= dt;
-  const wet = p.x > 60.5 && p.x < 134 && Math.abs(p.z) < 7.8 && p.y < 0.21;
+  const wet = S.map ? W.wet(p) : p.x > 60.5 && p.x < 134 && Math.abs(p.z) < 7.8 && p.y < 0.21;
   r.wet -= dt;
   if (wet && P.sp > 1 && r.wet <= 0) {
     r.wet = 0.38;

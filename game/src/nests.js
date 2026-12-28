@@ -28,14 +28,14 @@ function nestMaterial() {
 }
 
 export class NestField {
-  constructor(gfx, world) {
+  constructor(gfx, world, sites = SITES) {
     this.g = gfx;
     this.W = world;
     this.scene = gfx.scene;
     this.list = [];
     this.r = rng(741);
     this.material = nestMaterial();
-    SITES.forEach(([x, z], id) => {
+    sites.forEach(([x, z], id) => {
       const R = this.r, group = new THREE.Group();
       const add = (g) => { const m = new THREE.Mesh(g, this.material); m.castShadow = m.receiveShadow = true; group.add(m); };
       // a cluster of egg sacs, the tallest in the middle, on a mat of roots

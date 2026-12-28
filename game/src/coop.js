@@ -524,6 +524,7 @@ export class Coop {
       nests: nests.list.map((n) => [n.active ? 1 : 0, n.dead ? 1 : 0]),
       stash: Object.fromEntries(Object.entries(S.stash).filter(([, n]) => n > 0)),
       props: this.G.props.state(),
+      hb: S.map ? this.G.harborState() : 0,
       orders: this.G.allies.map((a) => (a.order ? [ORDERS.indexOf(a.order.k), a.order.n, r2(a.order.x), r2(a.order.z)] : 0)),
       event: [director.eventKind() || 0, director.blackoutT > 0 ? 1 : 0]
     };
@@ -549,6 +550,7 @@ export class Coop {
       a = G.allies.map((q) => [r2(q.p.x), r2(q.p.y), r2(q.p.z), r2(q.yaw), Math.ceil(q.hp), q.down ? 1 : 0, q.shots || 0, r2(q.gp), r2(q.low), ...pose(q.c)]),
       base = { t: 'n', T, a, g: Math.ceil(G.W.gen.hp), c: Math.round(G.S.time), q: this.sounds, wd: G.wards.map((w) => [w.id, r2(w.x), r2(w.y), r2(w.z), r2(w.t), r2(w.used), w.by]) };
     if (G.siege) base.w = [G.siege.n, G.siege.k];
+    if (G.S.map) base.l = [r2(G.W.spot.x), r2(G.W.spot.z), G.lampBy?.t > G.t ? G.lampBy.id : -1];
     const all = [[0, this.me()], ...this.mates.filter((m) => m.last).map((m) => [m.id, m.last])];
     for (const m of this.mates) {
       const f = rows.filter(([e]) => dist2(e.p, m.p) < (e.st === 'siege' ? 92 : 66)).map((q) => q[1]);
@@ -566,7 +568,7 @@ export class Coop {
   }
   opening(m) {
     const { S, siege } = this.G;
-    return { t: 'start', id: m.id, run: S.run, lead: whoIs(S.who), nights: S.nights, night: S.night ? 1 : 0, time: Math.round(S.time), seed: S.world.seed, siege: siege ? [siege.n, siege.k] : 0, w: this.parts(), who: [[0, this.room.name], ...this.mates.filter((q) => q !== m).map((q) => [q.id, q.name])] };
+    return { t: 'start', id: m.id, run: S.run, map: S.map || 0, lead: whoIs(S.who), nights: S.nights, night: S.night ? 1 : 0, time: Math.round(S.time), seed: S.world.seed, siege: siege ? [siege.n, siege.k] : 0, w: this.parts(), who: [[0, this.room.name], ...this.mates.filter((q) => q !== m).map((q) => [q.id, q.name])] };
   }
   // the host's game was started, loaded or restarted
   restarted() {
@@ -685,6 +687,12 @@ export class Coop {
         G.chat.show(M.id, M.name, s);
         break;
       }
+      case 'hb':
+        if (!G.S.map) break;
+        if (m.a === 'lamp') {
+          if (!(G.lampBy?.t > G.t && G.lampBy.id !== M.id)) G.lampBy = { id: M.id, t: G.t + 0.5, x: num(m.x, -110, 110), z: num(m.z, -20, 200) };
+        } else if (['gate', 'glass', 'fit', 'call', 'leave', 'crane', 'steam', 'fire', 'haul'].includes(m.a)) G.grant(m.a, num(m.i, 0, 9) | 0, M.id);
+        break;
       case 'order':
         if (!M.dead && ORDERS.includes(m.k) && [m.x, m.z, m.yaw].every(Number.isFinite)) G.command(num(m.who, -1, 1), { k: m.k, n: num(m.n, -1, 9), x: num(m.x, -180, 135), z: num(m.z, -150, 150), yaw: m.yaw }, M.id);
         break;
@@ -748,6 +756,10 @@ export class Coop {
         }
         S.time = num(m.c, 0, 9999);
         if (Array.isArray(m.wd)) G.readWards(m.wd);
+        if (S.map && Array.isArray(m.l) && m.l.every(Number.isFinite)) {
+          G.lampAt = [m.l[0], m.l[1]];
+          if (m.l[2] >= 0 && m.l[2] !== this.id) G.lampBy = { id: m.l[2], t: G.t + 0.4, x: m.l[0], z: m.l[1] };
+        }
         if (m.w && G.siege) ((G.siege.n = m.w[0]), (G.siege.k = m.w[1]));
         for (const [k, x, y, z] of m.q || []) if (typeof k === 'string') G.a.play(k, x === undefined ? undefined : V(x, y, z));
         for (const [id, x, z, big, plate] of m.h || []) G.foes.find((e) => e.net === id && !e.dead)?.wound?.({ dir: x || z ? V(x, 0, z) : undefined, big, type: 'axe' }, plate);
@@ -791,6 +803,11 @@ export class Coop {
         G.mode = 'play';
         G.die(m.gen ? 'The generator died, and the dark came over the fence.' : 'No one was left standing.', true);
         break;
+      case 'hb':
+        if (!S.map) break;
+        if (m.a === 'leave') G.castOff();
+        else if (['crane', 'steam', 'fire', 'haul'].includes(m.a)) G.spring(m.a);
+        break;
       case 'shot':
         this.shot(this.mate(m.id), m);
         break;
@@ -820,6 +837,8 @@ export class Coop {
     }
     Object.assign(S, { run: String(m.run).slice(0, 40), nights, night: Boolean(m.night), time: num(m.time, 0, 9999, 150), stash: {}, segs: null, slots: null, partialLoot: S.partialLoot || {} });
     S.lead = whoIs(m.lead);
+    if (m.map === 'harbor') Object.assign(S, { map: 'harbor', marks: S.marks ?? 500 + Math.min(nights, 12) * 400 });
+    else delete S.map;
     S.world = makeWorld(num(m.seed, 0, 1e9, 1897));
     this.id = num(m.id, 1, 3, 1);
     this.snaps = new Stream();
@@ -879,6 +898,7 @@ export class Coop {
         if (s.L && !lvl) s.L.on = false;
       });
     if (w.props) G.props.apply(w.props, quiet);
+    if (w.hb) G.harborSync(w.hb, quiet);
     if (Array.isArray(w.nests))
       w.nests.forEach(([on, dead], i) => {
         const n = G.nests.list[i];

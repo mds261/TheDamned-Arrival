@@ -1,6 +1,7 @@
 import { checkpoint, write } from './checkpoints.js';
 import { rng } from './util.js';
-import { choose } from './select.js';
+import { choose, chooseMap } from './select.js';
+import { MAPS } from './maps.js';
 import { HUNTERS, whoIs } from './hunters.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -85,8 +86,8 @@ export function setupMenu(opt, audio, ui, launch) {
   const buttons = [...menu.querySelectorAll('nav button')];
   const desc = {
     mNew: 'Cross the quarantine bridge and survive the outbreak.',
-    mHold: 'Trace the rooftop signal by day. Hold Saint 09 through endless nights.',
-    mCoop: 'Rescue the metro crew and defend the safehouse with up to three friends.',
+    mHold: 'Two maps, endless nights. Defend Saint 09, or keep the lamp burning at Blackwater Light.',
+    mCoop: 'Hold either map against the night with up to three friends.',
     mKeys: 'Review movement, combat and survival controls.',
     mSet: 'Adjust visuals, sound and controls.'
   };
@@ -110,7 +111,7 @@ export function setupMenu(opt, audio, ui, launch) {
     updateAudio();
   }
   // every new run begins with a choice of hunter
-  const pick = (mode) => choose(opt, ui, mode === 'story' ? 'Who crosses the bridge?' : 'Who holds the line?', () => launch(mode), refresh);
+  const pick = (mode) => choose(opt, ui, mode === 'story' ? 'Who crosses the bridge?' : mode === 'harbor' ? 'Who keeps the light?' : 'Who holds the line?', () => launch(mode), refresh);
   $('#mCont').onclick = () => launch('story', true);
   $('#mNew').onclick = () => {
     if (!checkpoint('story')) return pick('story');
@@ -119,19 +120,20 @@ export function setupMenu(opt, audio, ui, launch) {
       ['Start over', () => pick('story')]
     ]);
   };
-  $('#mHold').onclick = () => {
-    const data = checkpoint('hold');
-    if (!data) return pick('hold');
+  $('#mHold').onclick = () => chooseMap(opt, ui, (map) => {
+    const mode = map === 'city' ? 'hold' : map,
+      data = checkpoint(mode);
+    if (!data) return pick(mode);
     ui.card(
-      'Hold the line',
+      MAPS[map].name,
       `${HUNTERS[whoIs(data.S.who)].name}  ·  Night ${data.S.nights + 1}  ·  ${data.S.kills} kills\nStarting over replaces your siege checkpoint.`,
       [
-        ['Continue', () => launch('hold', true)],
-        ['Start over', () => pick('hold')],
-        ['Back', refresh]
+        ['Continue', () => launch(mode, true)],
+        ['Start over', () => pick(mode)],
+        ['Back', () => $('#mHold').onclick()]
       ]
     );
-  };
+  }, refresh);
   function info(title, content) {
     $('#pT').textContent = title;
     $('#pBody').innerHTML = content;

@@ -64,6 +64,7 @@ export class Horde {
         r = rand(36, 64);
       a.hx = Math.cos(t) * r;
       a.hz = clamp(80 + Math.sin(t) * r * 0.95, 44 + rand(6), 142);
+      if (this.G.W.crowd) [a.hx, a.hz] = this.G.W.crowd();
       if (!this.blocked(a.hx, a.hz) && Math.hypot(a.hx - P.x, a.hz - P.z) > far) break;
     }
     a.x = a.wx = a.hx;

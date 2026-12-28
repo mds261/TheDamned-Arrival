@@ -2,7 +2,7 @@
 import { Room, MAX_PLAYERS, cleanCode, cleanName, makeCode } from './link.js';
 import { checkpoint, write } from './checkpoints.js';
 import { HUNTERS, whoIs } from './hunters.js';
-import { pickRow } from './select.js';
+import { pickRow, mapRow } from './select.js';
 
 const $ = (s) => document.querySelector(s);
 const SITE = 'https://mds261.github.io/TheDamned-Arrival/';
@@ -59,14 +59,18 @@ export function setupLobby({ opt, ui, launch, back }) {
     }
     say(room.live.length ? 'Ready when you are.' : room.board.up ? 'Waiting for someone to join. You can also start now, and they can join while you play.' : 'Opening the room…');
   }
+  const harbor = () => (opt.map || 'harbor') === 'harbor',
+    saved = () => checkpoint(harbor() ? 'coopHarbor' : 'coop');
   $('#cHost').onclick = () => {
     drop();
     room = new Room('host', makeCode(), name());
     room.onstate = roster;
     $('#cShow').textContent = room.code;
-    const d = checkpoint('coop');
-    $('#cGo').textContent = d ? `Continue from night ${d.S.nights + 1} as ${HUNTERS[whoIs(d.S.who)].mid}` : 'Start';
-    $('#cNew').hidden = !d;
+    mapRow($('#cMaps'), opt, () => {
+      const d = saved();
+      $('#cGo').textContent = d ? `Continue from night ${d.S.nights + 1} as ${HUNTERS[whoIs(d.S.who)].mid}` : 'Start';
+      $('#cNew').hidden = !d;
+    });
     screen('room');
     roster();
     $('#cGo').focus();
@@ -77,9 +81,9 @@ export function setupLobby({ opt, ui, launch, back }) {
     room = null;
     r.onstate = null;
     ui.show('#coop', false);
-    launch('hold', resume, r);
+    launch(harbor() ? 'harbor' : 'hold', resume, r);
   };
-  $('#cGo').onclick = () => begin(Boolean(checkpoint('coop')));
+  $('#cGo').onclick = () => begin(Boolean(saved()));
   $('#cNew').onclick = () => begin(false);
   $('#cCopy').onclick = async () => {
     const t = link();

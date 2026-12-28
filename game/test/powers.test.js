@@ -10,7 +10,8 @@ test('a power-up never repeats and repairs only drop when something is broken', 
     }
   const seen = new Set();
   for (let r = 0; r < 1; r += 0.01) seen.add(pickPower(r, undefined, true));
-  assert.equal(seen.size, Object.keys(POWERS).length);
+  assert.equal(seen.size, Object.values(POWERS).filter((p) => p.w).length);
+  assert.ok(!seen.has('lance')); // only the harbour's winch gives that
 });
 
 test('power-up weapons exist, need no ammunition and run out', () => {

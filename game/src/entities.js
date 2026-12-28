@@ -3,6 +3,7 @@ import { V, clamp, damp, turnTo, angDiff, rand, pick, dist2, smooth } from './ut
 import { Character, makeGun, TRACKS } from './characters.js';
 import { errands } from './orders.js';
 import { FOES } from './data.js';
+import { dressFoe, tickKit } from './foekit.js';
 import { HUNTERS } from './hunters.js';
 import { wander, search, loseTrail } from './roam.js';
 const _a = V(),
@@ -96,6 +97,10 @@ export class Foe extends Body {
     this.goal = null;
     this.burn = 0;
     this.phase = 0;
+    if (D.tint) this.c.mat.color.set(D.tint);
+    if (D.iris) this.c.u.uIris.value.set(D.iris);
+    if (D.ember) this.c.u.uGlowC.value.set(D.ember);
+    dressFoe(this.c, k);
     if (k === 'stalker' && !o.side && !o.free) this.cling();
   }
   cling() {
@@ -145,7 +150,7 @@ export class Foe extends Body {
     this.aw = 1;
     if (this.st !== 'cling' && this.st !== 'siege') this.st = 'hunt';
     if (loud) {
-      this.G.a.play({ stalker: 'click', knight: 'knight', brute: 'bellow', hangman: 'bellow', spitter: 'gurgle', matriarch: 'shriek' }[this.k] || 'alert', this.p);
+      this.G.a.play({ stalker: 'click', knight: 'knight', brute: 'bellow', hangman: 'bellow', spitter: 'gurgle', matriarch: 'shriek', ferryman: 'horn', snuffer: 'whisper' }[this.k] || 'alert', this.p);
       for (const e of this.G.foes)
         if (e !== this && !e.dead && !e.hunting && dist2(e.p, this.p) < 11)
           ((e.aw = Math.max(e.aw, 0.7)), (e.wp = this.G.nearest(this.p).p.clone()), e.st === 'idle' && (e.st = 'sus'));
@@ -262,6 +267,7 @@ export class Foe extends Body {
       G.ui.toast('Call interrupted');
     }
     if (G.pow?.('might') && o.type !== 'burn') d *= 2;
+    if (this.k === 'ferryman' && o.head) d *= 1.7;
     let m = 1;
     if (D.armor && this.st !== 'stag' && o.dir) {
       const fr = Math.abs(angDiff(this.yaw, Math.atan2(-o.dir.x, -o.dir.z))) < 1.2;
@@ -342,6 +348,7 @@ export class Foe extends Body {
     this.buff = G.director?.enemyBuff() || 1;
     this.t += dt;
     this.dist = this.p.distanceTo(P.p);
+    if (c.kit) tickKit(c);
     if (this.fl > 0 && (this.fl -= dt) <= 0) c.u.uFlash.value.setRGB(0, 0, 0);
     if (this.dead) {
       this.dt += dt;
@@ -423,7 +430,7 @@ export class Foe extends Body {
         this.cd = 0.5;
         this.v.set(0, 0, 0);
         W.resolve(this.p, this.r);
-        if (this.k === 'warlord' || this.k === 'hangman' || this.k === 'precentor') this.shock(this.k === 'warlord' ? 6.5 : 4.5, D.dmg * 0.9);
+        if (this.k === 'warlord' || this.k === 'hangman' || this.k === 'precentor' || this.k === 'ferryman') this.shock(this.k === 'warlord' ? 6.5 : 4.5, D.dmg * 0.9);
         else {
           G.a.play('step', this.p);
           if (!A.safe)
@@ -566,6 +573,7 @@ export class Foe extends Body {
       this.slow -= dt;
       sp *= 0.4;
     }
+    if (D.tint && W.wet?.(this.p)) sp *= 1.5; // at home in the water
     sp ? this.go(_d, sp, dt, !this.strafe) : this.stop(dt);
     if (this.strafe) {
       this.face(this.strafe, dt);
@@ -632,6 +640,7 @@ export class Foe extends Body {
     if (loseTrail(this, T, d, dt, _d)) return 0;
     if (this.k === 'matriarch') return this.matriarch(dt, T, d);
     if (this.k === 'hangman' && this.hangman(dt, T, d)) return 0;
+    if (this.k === 'ferryman' && G.ferrymanMind(this, dt, T, d)) return 0;
     if (this.k === 'spitter') {
       if (this.clear && d > 4.5 && d < 18 && this.cd <= 0 && G.token(this)) return this.windup(T);
       if (d < 6.5 && this.cd > 0 && d > 2.2) {

@@ -109,7 +109,7 @@ Xbox, PlayStation, Switch Pro and other standard controllers work over USB or Bl
 
 Settings has controller sensitivity, aim help and vibration.
 
-**New game** is the story. **Hold the line** goes straight to endless night sieges. The game saves at checkpoints. If it runs slowly, set Quality to low in Settings.
+**New game** is the story. **Hold the line** goes straight to night sieges, on a choice of two maps: Saint 09 or Blackwater Light. The game saves at checkpoints. If it runs slowly, set Quality to low in Settings.
 
 The source is in `game/src`. After changing it, run this inside `game`:
 

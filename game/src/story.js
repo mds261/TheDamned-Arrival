@@ -130,21 +130,25 @@ export const story = {
       }
     return V(x, 0, z);
   },
-  stage() {
-    const s = this.g.scene,
-      W = this.W,
-      paper = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, emissive: 0x6a5a38, roughness: 0.9, side: 2 });
-    for (const [x, z, t, b, nights] of NOTES) W.notes.push({ x, z, t, b, nights: nights || 0, got: false });
-    W.notes.push(...(W.fieldNotes || []));
-    for (const n of W.notes) {
+  // loose pages lying about, for whichever map is being set
+  pages(list) {
+    const paper = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, emissive: 0x6a5a38, roughness: 0.9, side: 2 });
+    for (const n of list) {
       n.m = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.32).rotateX(-Math.PI / 2 + 0.12), paper);
       const p = this.settle(n.x, n.z);
       n.x = p.x;
       n.z = p.z;
-      n.m.position.set(n.x, 0.07 + W.floor(n.x, n.z, 1), n.z);
+      n.m.position.set(n.x, 0.07 + this.W.floor(n.x, n.z, 1), n.z);
       n.m.rotation.y = n.x * 3;
-      s.add(n.m);
+      this.g.scene.add(n.m);
     }
+  },
+  stage() {
+    const s = this.g.scene,
+      W = this.W;
+    for (const [x, z, t, b, nights] of NOTES) W.notes.push({ x, z, t, b, nights: nights || 0, got: false });
+    W.notes.push(...(W.fieldNotes || []));
+    this.pages(W.notes);
     const iron = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.35, metalness: 0.9 }),
       hot = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.25, 0.12) });
     this.seals = SEALS.map((d, i) => {
@@ -201,6 +205,7 @@ export const story = {
     this.ines = new Npc(this, 'ines', -12.3, 81.5, -Math.PI / 2);
   },
   setVeil(on) {
+    if (this.W.id !== 'city') return void (this.veilL.on = false);
     this.W.restamp(this.veilCol, on);
     this.veilL.on = on;
     this.veilA = on ? 1 : 0;
@@ -210,7 +215,7 @@ export const story = {
     this.guard = [];
     this.metBoss = 0;
     this.setVeil(!S.church && S.seals.length < 3);
-    this.veil.visible = this.veilCol.on;
+    this.veil.visible = this.veilCol.on && this.W.id === 'city';
     this.ines.hide = false;
     this.ines.kneel = 0;
     this.ines.p.set(-12.3, 0, 81.5);
@@ -232,6 +237,10 @@ export const story = {
     u.value += (this.veilA - u.value) * Math.min(1, dt * 0.8);
     this.veil.visible = u.value > 0.03 && P.p.z < 10;
     for (const f of this.finds) f.m.visible = f.on() && dist2(f, P.p) < 60;
+    if (this.W.id !== 'city') {
+      for (const n of this.W.notes) n.m.visible = !n.got && S.nights >= (n.nights || 0) && dist2(n, P.p) < 40;
+      return;
+    }
     for (const n of this.W.notes) n.m.visible = !n.got && S.nights >= (n.nights || 0) && dist2(n, P.p) < 40;
     this.seals.forEach((q, i) => {
       const on = this.sealTime() && !S.seals.includes(i);

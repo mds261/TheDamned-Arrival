@@ -35,6 +35,8 @@ export class Audio {
       case 'shotgun': N({ f: 1800, f2: 180, q: .4, t: .55, g: 1.5, type: 'lowpass', wet: .9 }); T({ f: 130, f2: 32, t: .35, g: 1.2 }); N({ f: 1500, t: .05, g: .3, delay: .42 }); N({ f: 1100, t: .06, g: .3, delay: .56 }); break;
       case 'carbine': N({ f: 3200, f2: 400, q: .5, t: .28, g: 1, type: 'lowpass', wet: .8 }); T({ f: 180, f2: 45, t: .16, g: .7 }); break;
       case 'minigun': N({ f: 3000 * r, f2: 420, q: .5, t: .11, g: .75, type: 'lowpass', wet: .45 }); T({ f: 170, f2: 60, t: .08, g: .55 }); break;
+      case 'lance': N({ f: 5200 * r, f2: 260, q: .8, t: .26, g: .8 }); N({ f: 7400, q: 2, t: .4, g: .14, delay: .05 }); T({ f: 1500 * r, f2: 70, t: .2, g: .3 }); break;
+      case 'horn': for (const [f, g] of [[82, .5], [123, .3], [165.5, .14]]) T({ f, f2: f * .97, t: 3.2, g }); N({ f: 190, q: .7, t: 2.8, g: .3, type: 'lowpass', a: .3 }); break;
       case 'flamer': N({ f: 620 * r, f2: 260, q: .4, t: .3, g: .7, type: 'lowpass', a: .05 }); N({ f: 2400 * r, q: .5, t: .22, g: .16, a: .05 }); break;
       case 'power': [294, 440, 587, 880].forEach((f, i) => T({ f, t: .7, g: .2, type: 'triangle', a: .01, delay: i * .07, wet: .7 })); T({ f: 73, f2: 147, t: .8, g: .5, type: 'sawtooth', a: .04, wet: .6 }); break;
       case 'powerDrop': T({ f: 880, t: .6, g: .16, type: 'triangle', wet: .7 }); T({ f: 1318, t: .9, g: .14, type: 'triangle', delay: .1, wet: .7 }); break;

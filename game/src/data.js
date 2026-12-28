@@ -17,7 +17,12 @@ export const FOES = {
   matriarch: { name: 'The Matriarch', model: 'matron', title: 'She kept the last train waiting.', hp: 2600, sp: 4.1, dmg: 24, poise: 230, reach: 2.5, xp: 500, atk: ['clawR', 'clawL', 'lunge'], cd: 1.3, r: .55, scale: 1.22, heavy: 1, boss: 1 },
   chorister: { name: 'Chorister', model: 'ripper', hp: 92, sp: 5.6, dmg: 12, poise: 31, reach: 1.85, xp: 28, atk: ['clawL', 'lunge'], cd: 1.25, r: .41 },
   gargoyle: { name: 'Roof hunter', model: 'stalker', hp: 210, sp: 5.1, dmg: 20, poise: 65, reach: 2, xp: 82, atk: ['clawR','clawL'], cd: 1.4, r: .47, scale: 1.24 },
-  precentor: { name: 'The Precentor', model: 'warlord', hp: 2100, sp: 3.6, dmg: 27, poise: 235, reach: 3.5, xp: 540, atk: ['sweep','slam','sweepL'], cd: 1.65, r: .94, scale: 1.65, armor: 1, boss: 1 }
+  precentor: { name: 'The Precentor', model: 'warlord', hp: 2100, sp: 3.6, dmg: 27, poise: 235, reach: 3.5, xp: 540, atk: ['sweep','slam','sweepL'], cd: 1.65, r: .94, scale: 1.65, armor: 1, boss: 1 },
+  // the harbour
+  drowned: { name: 'Drowned', model: 'thrall', hp: 80, sp: 2.5, dmg: 13, poise: 34, reach: 1.8, xp: 22, atk: ['clawR', 'clawL'], cd: 1.5, r: .38, scale: 1.04, tint: 0x6f9a94, iris: 0x7dffd0 },
+  skitter: { name: 'Skitter', model: 'stalker', hp: 34, sp: 5.9, dmg: 7, poise: 10, reach: 1.4, xp: 14, atk: ['clawR', 'clawL'], cd: 1, r: .28, scale: .64, tint: 0xb9a08c, iris: 0xffb020 },
+  snuffer: { name: 'Snuffer', model: 'matron', hp: 330, sp: 2.9, dmg: 20, poise: 110, reach: 2.1, xp: 110, atk: ['clawR', 'clawL'], cd: 1.5, r: .44, scale: 1.08, tint: 0x3a3f4a, iris: 0xe8f4ff },
+  ferryman: { name: 'The Ferryman', model: 'warlord', title: 'One fare. Nobody rides back.', hp: 3400, sp: 3.2, dmg: 30, poise: 270, reach: 3.4, xp: 600, atk: ['sweep', 'slam', 'sweepL'], cd: 1.6, r: .9, scale: 1.42, heavy: 1, boss: 1, tint: 0x5f8a78, iris: 0x8affc0, ember: 0x1fd08a }
 };
 export const BUILD = { spikes: ['Spike trap', { wood: 4, scrap: 3 }, 'Cuts and slows anything that crosses it'], sentry: ['Sentry gun', { parts: 3, scrap: 5 }, 'Fires on its own. Needs the generator'], uv: ['Violet lamp', { parts: 2, silver: 1, scrap: 2 }, 'Burns vampires in its beam. Needs the generator'] };
 export const SPAWNS = [['thrall', -139, -2, 0, 1], ['thrall', -111, -.4, 0, 1], ['thrall', -93, 2, 0], ['thrall', -91, 0, 0, 1], ['thrall', -73, 3, 0], ['thrall', 2, -20, 0], ['thrall', -3, 3, 0, 1], ['thrall', 6, 22, 0], ['thrall', -34, 3, 0], ['thrall', 32, 0, 0], ['ripper', 2, -36, 0], ['thrall', -4, -60, 0], ['thrall', -30, 26, 0], ['thrall', -44, 21, 0, 1], ['thrall', -52, 36, 0], ['ripper', -38, 37, 0], ['thrall', 38, 21, 0], ['thrall', 45, 28, 0], ['thrall', 31, 27, 0], ['screamer', 50, 24, 1], ['thrall', 14, 23.7, 0], ['thrall', 20, 18.8, 0],
@@ -36,7 +41,8 @@ export const GUNS = {
   crossbow: { name: 'Crossbow', ammo: 'bolts', mag: 1, rate: .25, load: 1.05, noise: 3, x: 1, hold: { u: .0, v: -.6, lift: .104, a: 3.0, flat: 1, tip: .1 } },
   // power-up weapons: no ammunition, only time
   minigun: { name: 'Minigun', rate: .062, noise: 34, x: 13, auto: 1, power: 1 },
-  flamer: { name: 'Flamethrower', rate: .08, noise: 16, x: 18, auto: 1, power: 1 }
+  flamer: { name: 'Flamethrower', rate: .08, noise: 16, x: 18, auto: 1, power: 1 },
+  lance: { name: 'Storm lance', rate: .46, noise: 30, x: 4, auto: 1, power: 1 }
 };
 // What the vampires of survival drop. `t` seconds, `w` how often, `gun` only for whoever takes it; the rest is shared.
 export const POWERS = {
@@ -47,6 +53,8 @@ export const POWERS = {
   supplies: { name: 'Supply drop', t: 0, w: 4, c: 0x7be08a, d: 'Ammunition, a dressing and something to throw', i: 'M3 9h18v12H3zM2 4h20v4H2zM10 11h4v4h-4z' },
   heart: { name: 'Second heart', t: 15, w: 2, c: 0xff5a78, d: 'Everyone healed and half as easy to hurt', i: 'M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z' },
   mend: { name: 'Mended wire', t: 0, w: 3, c: 0xc9a06a, d: 'Every fence and the generator repaired', i: 'M4 3h11l4 4-4 3h-2v12H9V10H4z' },
+  // only ever comes up in the harbour's net
+  lance: { name: 'Storm lance', t: 28, w: 0, c: 0x8ad4ff, gun: 1, d: 'Lightning that jumps from one to the next', i: 'M13 1 4 14h6l-2 9 10-13h-6z' },
   daybreak: { name: 'Daybreak', t: 0, w: 2, c: 0xffd45a, d: 'Sunlight burns every vampire around you', i: 'M12 7a5 5 0 1 0 .01 0zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4z' }
 };
 // never the same one twice running, and no repairs when nothing is broken

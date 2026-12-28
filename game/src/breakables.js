@@ -86,10 +86,10 @@ const SHAPE = {
 const _m = new THREE.Matrix4();
 
 export class Breakables {
-  constructor(G) {
+  constructor(G, places = PLACES) {
     this.G = G;
     const W = G.W;
-    this.list = PLACES.map(([kind, x, z, y = 0], id) => ({ id, kind, x, z, y, ...KIND[kind], max: KIND[kind].hp, gone: false, lit: 0, yaw: (id * 2.4) % 6.28 }));
+    this.list = places.map(([kind, x, z, y = 0], id) => ({ id, kind, x, z, y, ...KIND[kind], max: KIND[kind].hp, gone: false, lit: 0, yaw: (id * 2.4) % 6.28 }));
     this.sets = {};
     for (const kind in SHAPE) {
       const [mat, parts] = SHAPE[kind](),
