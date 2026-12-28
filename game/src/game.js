@@ -1,3 +1,4 @@
+import { dawnDistrict, districtKill, districtTick, districtUse, resetDistrict, stage, wounded, inCrypt } from './district.js';
 import * as THREE from 'three';
 import { V, clamp, lerp, damp, dampAng, turnTo, angDiff, rand, pick, dist2, smooth, noise2 } from './util.js';
 import { pad, label } from './gamepad.js';
@@ -579,11 +580,13 @@ export class Game {
     const S = this.S;
     return (
       (1 + (S.up.axe1 ? 0.25 : 0) + (S.up.axe2 ? 0.25 : 0)) * (S.sk.edge ? 1.2 : 1) *
-      (this.red() ? 1.5 : 1) * (1 + (S.lvl - 1) * 0.03)
+      (this.red() ? 1.5 : 1) * (1 + (S.lvl - 1) * 0.03) *
+      (S.district?.vault ? 1.15 : 1) * (stage(S) === 3 ? 1.35 : 1) *
+      (S.path === 'berserker' && this.P.hp < this.P.max / 2 ? 1.4 : 1)
     );
   }
   gunDmg() {
-    return (this.S.sk.steady ? 1.2 : 1) * (1 + (this.S.lvl - 1) * 0.025);
+    return (this.S.district?.vault ? 1.15 : 1) * (this.S.sk.steady ? 1.2 : 1) * (1 + (this.S.lvl - 1) * 0.025);
   }
   noise(r, p = this.P.p) {
     r *= p === this.P.p && this.S.sk.soft ? 0.5 : 1;
@@ -792,6 +795,8 @@ export class Game {
     d *= (this.S.up.coat ? 0.8 : 1) * (DIFFICULTY[this.opt?.diff] || DIFFICULTY.hunter)[1] * (this.red() ? 0.6 : 1);
     if (this.pow('heart')) d *= 0.5;
     d = this.shelter(P.p, d);
+    if (this.S.path === 'guardian' && this.inside(P.p)) d *= 0.75;
+    wounded(this, d, e);
     P.hp -= d;
     P.hurtT = 1;
     this.damageAngle = e ? Math.atan2(e.p.x - P.p.x, e.p.z - P.p.z) : null;
@@ -831,7 +836,7 @@ export class Game {
     P.useF = () => {
       if (!this.count('medkit')) return;
       this.S.inv.medkit--;
-      P.hp = Math.min(P.max, P.hp + 55);
+      P.hp = Math.min(P.max, P.hp + (this.S.district.clinic ? 75 : 55));
       this.a.play('heal');
     };
     P.c.play('use');
@@ -873,8 +878,8 @@ export class Game {
   }
   sense() {
     if (this.senseC > 0) return;
-    this.senseT = this.S.sk.hawk ? 10 : 5;
-    this.senseC = 9;
+    this.senseT = (this.S.sk.hawk ? 10 : 5) + (stage(this.S) ? 3 : 0);
+    this.senseC = this.S.path === 'scout' ? 4 : 9;
     this.a.play('sense');
   }
   aimRay(o, d) {
@@ -1052,7 +1057,7 @@ export class Game {
     for (const [e, h] of hits) {
       const hd = h.head >= (sg ? 3 : 1),
         close = sg && this.is('cole') && dist2(P.p, e.p) <= 4;
-      e.hurt(h.d * this.gunDmg(), {
+      e.hurt(h.d * this.gunDmg() * (hd && this.S.path === 'sniper' ? 1.45 : 1), {
         type: 'gun',
         dir: d.clone().setY(0).normalize(),
         at: h.at,
@@ -1096,7 +1101,7 @@ export class Game {
       s = {};
     for (const k of ['fcd', 'comboT', 'stD', 'inv', 'hurtT']) P[k] = Math.max(0, (P[k] || 0) - dt);
     P.parT = (P.parT ?? -1) - dt;
-    if (P.stD <= 0) P.st = Math.min(P.stMax, P.st + 27 * dt);
+    if (P.stD <= 0) P.st = Math.min(P.stMax, P.st + (stage(this.S) ? 34 : 27) * dt);
     if (this.md && !this.aimClick && P.aim < 0.5) {
       this.mdT += dt;
       if (this.mdT > 0.32) {
@@ -1623,6 +1628,7 @@ export class Game {
     if (!guest) this.co?.killed(e, o);
     const mine = !this.co || (o.by ?? 0) === this.co.id;
     S.kills++;
+    districtKill(this, e, o, mine);
     if (e.id !== undefined) S.dead.push(e.id);
     if (o.silent && mine) S.silent++;
     this.xp(e.D.xp + (o.silent ? 12 : 0), o.silent ? 'silent' : o.head ? 'headshot' : '');
@@ -1685,10 +1691,11 @@ export class Game {
     if (!q) this.a.play('fence', V(s.x, 1, s.z));
   }
   segCost(s) {
+    const discount = this.S.path === 'engineer' ? 1 : 0;
     return s.broken
-      ? [{ wood: 3, scrap: 2 }, 'Rebuild the ' + s.n]
+      ? [{ wood: 3 - discount, scrap: 2 }, 'Rebuild the ' + s.n]
       : s.hp < s.max * 0.97
-        ? [{ wood: 1 }, 'Repair the ' + s.n]
+        ? [{ wood: 1 - discount }, 'Repair the ' + s.n]
         : s.lvl < 3
           ? [{ wood: 4, scrap: 1 }, 'Brace the ' + s.n]
           : null;
@@ -2156,6 +2163,7 @@ export class Game {
           }
         }
     }
+    if (!this.use) districtUse(this);
     if (build && this.held('KeyB', build.id, build.d || 0.7, dt)) build.f();
     if (this.holdFrame !== this.t) {
       this.holdT = 0;
@@ -2496,6 +2504,7 @@ export class Game {
       this.nests.onDawn();
     }
     this.director.onDawn();
+    dawnDistrict(this);
     S.time = S.mode === 'hold' ? 150 : 600;
     S.dead = [];
     this.horde.show(false);
@@ -2758,6 +2767,21 @@ export class Game {
         m: s.map((q) => M(q.x, q.z, '', q.y + 1.3))
       };
     } else o = { t: 'Kill the Warlord', d: 'Dodge, break his balance, finish him' };
+    if (S.home && !S.night && !S.church && !S.done && !S.distress && !S.district.relay && S.gen) {
+      S.distress = true;
+      ui.say('INES', 'Someone is transmitting from the metro. Try the aerial above Fuel. I marked it on your map.', 6);
+    }
+    if (!S.night && !S.done && !S.church && !this.boss) {
+      const signal = this.districtRun.signal;
+      if (signal > 0) o = {
+        t: 'Hold platform 04 · ' + Math.ceil(signal) + 's',
+        d: 'Keep one hunter within 9 m of the radio',
+        m: [M(86, -4, 'Radio')]
+      };
+      if (inCrypt(p)) o = S.district.vault
+        ? { t: 'The service tunnel is open', d: 'Return home through the seal', m: [M(24, -133, 'Saint 09')] }
+        : { t: 'Silence the Precentor', d: 'Dodge the slam. Watch your back when the bell rings.', m: [M(24, -102, 'Exit')] };
+    }
     this.obj = o;
     if (S.home && !S.night && !this.noClock() && !S.done && !this.co?.guest) {
       const pt = S.time;
@@ -3013,6 +3037,7 @@ export class Game {
         ])
           this.addFoe(k, x, z, {});
     } else this.spawnDay();
+    resetDistrict(this);
     this.stageReset();
     this.applyLight(1);
     this.ui.show('#hud');
@@ -3053,7 +3078,7 @@ export class Game {
       this.save(this.P.p);
       this.co?.restarted();
       this.ui.hint(
-        'Hold <kbd>B</kbd> at fences and red outlines to build. <kbd>Z</kbd> gives your two hunters orders. Ring the bell when you are ready.',
+        'Hold <kbd>B</kbd> to fortify. <kbd>Tab</kbd> opens facilities and blood choices. <kbd>M</kbd> tracks the rooftop signal. Ring the bell to start the siege.',
         12
       );
       return;
@@ -3266,6 +3291,7 @@ export class Game {
     if (!this.movie) {
       this.nests.update(dt, this);
       this.director.update(dt);
+      districtTick(this, dt);
     }
     if (S.night) this.siegeTick(dt);
     this.horde.update(dt);

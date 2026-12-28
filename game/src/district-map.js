@@ -1,3 +1,4 @@
+import { sitePin, inCrypt } from './district.js';
 import { pad, label } from './gamepad.js';
 import { dist2 } from './util.js';
 
@@ -89,6 +90,12 @@ export function drawMap(game) {
     ctx.fill();
   }
   for (const p of obj.m || []) diamond(p, 9, '#f7be67');
+  const station = sitePin(S);
+  if (S.district?.rescue) box(24, -118, 14, 34, '#684a4c');
+  if (S.home && station && !S.church && !S.night && !inCrypt(P.p)) {
+    diamond(station, 9, '#cb9bfa');
+    text(station.x + 4, station.z + 10, 'Signal');
+  }
   const pin = S.waypoint;
   if (pin) diamond(pin, 9, '#66e3de');
   ctx.save();
@@ -127,6 +134,7 @@ export function drawMap(game) {
     const inside =
       (Math.abs(cz) < 8 && cx > -178 && cx < 133) ||
       (Math.abs(cx) < 61 && cz > -98 && cz < 44) ||
+      (S.district?.rescue && inCrypt({ x: cx, z: cz })) ||
       (Math.abs(cx) < 18 && cz < -98 && cz > -150) ||
       (Math.abs(cx) < 108 && cz > 44 && cz < 149);
     if (!inside || W.blk[col + row * W.nw]) {

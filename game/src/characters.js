@@ -22,14 +22,14 @@ const windVS = 'transformed+=vec3(sin(uT*3.1+position.y*9.+position.x*5.),0.,cos
 const depthMat = new THREE.MeshDepthMaterial();
 depthMat.onBeforeCompile = (s) => { s.uniforms.uT = charUni.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMat; uniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + windVS); };
 export function charMaterial(glow = 0, skin = 'vamp') {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), u = { uDis: { value: 0 }, uGlow: { value: glow }, uFlash: { value: new THREE.Color(0, 0, 0) }, uEye: { value: skin === 'vamp' ? 1 : 0 }, uIris: { value: new THREE.Color(skin === 'vamp' ? 0xff2408 : 0x4a6a78) }, uGore: { value: 0 }, uStone: { value: 0 } };
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), u = { uTaint: { value: 0 }, uDis: { value: 0 }, uGlow: { value: glow }, uFlash: { value: new THREE.Color(0, 0, 0) }, uEye: { value: skin === 'vamp' ? 1 : 0 }, uIris: { value: new THREE.Color(skin === 'vamp' ? 0xff2408 : 0x4a6a78) }, uGore: { value: 0 }, uStone: { value: 0 } };
   m.userData.u = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, charUni, u, { uDet: { value: tex.detail }, uSkC: { value: tex[skin + '_c'] }, uSkH: { value: tex[skin + '_h'] } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMat,aCol; varying vec4 vMat,vCol; varying vec3 vB,vBN; varying vec2 vSk; varying float vLay; uniform float uT;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat=aMat; vCol=aCol; vB=position; vBN=normal; vSk=uv; vLay=floor(floor(aMat.x*255.+.5)/24.); ' + windVS);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vMat,vCol; varying vec3 vB,vBN; varying vec2 vSk; varying float vLay; uniform mediump sampler2DArray uDet; uniform sampler2D uSkC,uSkH; uniform float uDis,uGlow,uT,uWet,uEye,uGore,uStone; uniform vec3 uFlash,uIris;
+      varying vec4 vMat,vCol; varying vec3 vB,vBN; varying vec2 vSk; varying float vLay; uniform mediump sampler2DArray uDet; uniform sampler2D uSkC,uSkH; uniform float uTaint,uDis,uGlow,uT,uWet,uEye,uGore,uStone; uniform vec3 uFlash,uIris;
       vec3 slope; vec2 det3(vec3 p,vec3 w,float l){ vec4 a=texture(uDet,vec3(p.zy,l)),b=texture(uDet,vec3(p.xz,l)),c=texture(uDet,vec3(p.xy,l)); slope=vec3(0.,a.a-.502,a.b-.502)*w.x+vec3(b.b-.502,0.,b.a-.502)*w.y+vec3(c.b-.502,c.a-.502,0.)*w.z; return a.rg*w.x+b.rg*w.y+c.rg*w.z; }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       float lay=floor(vLay+.5); vec3 tw=pow(abs(normalize(vBN)),vec3(5.)); tw/=tw.x+tw.y+tw.z; float isSkin=vCol.a; float isEye=step(4.5,lay)*step(lay,5.5);
@@ -41,6 +41,13 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       if(isSkin>.5) diffuseColor.rgb=skc*vc; else if(isEye>.5){ vec2 e=vSk*2.-1.; float r=length(e), a=atan(e.y,e.x); float iris=smoothstep(.56,.5,r), pup=uEye>.5?smoothstep(.1,.06,abs(e.x))*smoothstep(.5,.4,abs(e.y)):smoothstep(.22,.18,r); float fib=.55+.45*sin(a*23.+sin(a*7.)*3.+r*9.); vec3 white=mix(vec3(.36,.31,.285)*(1.-.45*smoothstep(.1,.9,e.y)),vec3(.42,.06,.04),uEye*.75+smoothstep(.6,1.,r)*.35); diffuseColor.rgb=mix(white,uIris*(.25+.75*fib)*smoothstep(.62,.3,r)*1.4,iris)*(1.-pup*.97); eyeE=uEye*uIris*iris*(1.-pup)*(.35+.65*fib)*2.6; }
       else { diffuseColor.rgb=vc*(.35+1.35*dt.r); }
       float worn=lay==2.?smoothstep(.62,.8,dt.r):0.; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.4,.37),worn*.5);
+      if(uTaint>0. && isSkin>.5){
+        vec3 pallor=vec3(.83,.87,.96)*dot(diffuseColor.rgb,vec3(.3,.56,.14));
+        float vein=1.-smoothstep(.001,.026,abs(det3(vB*vec3(2.3,1.5,2.3),tw,0.).r-.46));
+        diffuseColor.rgb=mix(diffuseColor.rgb,pallor,uTaint*.85);
+        diffuseColor.rgb*=1.-vein*.77*uTaint;
+        eyeE+=vec3(.38,.007,.003)*vein*smoothstep(.6,1.,uTaint)*(.72+.28*sin(uT*5.));
+      }
       if(uGore>0.){ float gg=smoothstep(1.-uGore*.8,1.1-uGore*.8,det3(vB*1.7+3.,tw,0.).r*1.1); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.003,.003),gg*(1.-isEye)); }
       if(uStone>0.){ float up=smoothstep(.2,.9,vBN.y); float lum=dot(vc,vec3(.4)); diffuseColor.rgb=vec3(.27,.262,.24)*(.55+.7*dt.r)*(.8+lum*.5)*mix(1.,.42,smoothstep(.35,.75,det3(vB*vec3(3.,.35,3.),tw,1.).r)*(1.-up)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.045,.018),up*.35); eyeE=vec3(0.); }
       float wetK=uWet*(lay==1.||lay==4.?.34:.16); diffuseColor.rgb*=(1.-wetK)*mix(.32,1.,ao);`)
@@ -49,6 +56,7 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float near=clamp(1.7-length(vViewPosition)*.1,0.,1.); if(near>0.&&isEye<.5){ vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp),r1=cross(sy,normal),r2=cross(normal,sx); float dd=dot(sx,r1); vec2 dh; if(isSkin>.5) dh=vec2(texture2D(uSkH,vSk+gsx).r-skh.r,texture2D(uSkH,vSk+gsy).r-skh.r)*.0062; else dh=-vec2(dot(slp,dFdx(vB)),dot(slp,dFdy(vB)))*(lay==1.?1.1:1.5); vec3 gr=sign(dd)*(dh.x*r1+dh.y*r2); normal=normalize(abs(dd)*normal-gr*near); } }`)
       .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=uFlash*(.1+1.5*pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),2.2))+eyeE;
+      if(uTaint>.9) totalEmissiveRadiance+=vec3(.3,.007,.001)*pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
       if(lay==6. && uStone<.5){
         float grain = abs(dt.r-.47);
         float veins = 1.-smoothstep(.0,.045,grain);

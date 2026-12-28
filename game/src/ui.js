@@ -1,3 +1,4 @@
+import { bloodLabel, contract, inCrypt, nextSite, renderDistrict, sitePin } from './district.js';
 import { logEvent } from './state.js';
 import { drawMap, drawPerimeter } from './district-map.js';
 import { write } from './checkpoints.js';
@@ -121,6 +122,7 @@ export class UI {
     this.txt('#hp', `${Math.max(0, Math.ceil(P.hp))} / ${P.max}`);
     this.txt('#state', P.hid ? 'Hidden' : P.crouch > 0.5 ? 'Crouched' : P.winded ? 'Winded' : '');
     this.txt('#lvl', S.lvl);
+    this.txt('#bloodState', S.corruption ? 'Corruption · ' + bloodLabel(S) : '');
     const threat = clamp(S.world.threat);
     $('#threatFill').style.width = 100 * threat + '%';
     this.txt(
@@ -196,7 +198,8 @@ export class UI {
   navigation() {
     const { P, S, obj, yaw, g, foes, W, nests, boss, senseT } = this.G;
     const distance = (m) => Math.hypot(m.x - P.p.x, m.z - P.p.z);
-    if (S.waypoint && distance(S.waypoint) < 3) {
+    if (S.waypoint?.site && S.waypoint.site !== nextSite(S)) delete S.waypoint;
+    if (S.waypoint && distance(S.waypoint) < 3 && (!S.waypoint.site || Math.abs(P.p.y - S.waypoint.y) < 1.5)) {
       delete S.waypoint;
       this.toast('Waypoint reached');
     }
@@ -227,7 +230,10 @@ export class UI {
       marker(m.p.x, m.p.y + (m.down ? 0.9 : 2.15), m.p.z, m.down ? 'mate warn' : 'mate', `<span style="color:${m.color}">${m.down ? 'Help ' : ''}${m.label}</span>${d > 14 ? ` ${d} m` : ''}`);
     }
     for (const m of goals) marker(m.x, m.y || 2.2, m.z, 'goal', m.l || '');
-    if (S.waypoint) marker(S.waypoint.x, 2, S.waypoint.z, 'goal pin', 'Waypoint');
+    if (S.waypoint) {
+      const m = S.waypoint;
+      marker(m.x, m.site ? m.y + 1.7 : 2, m.z, 'goal pin', m.site ? 'Night service' : 'Waypoint');
+    }
     const prey = this.G.lungeAt();
     if (prey) marker(prey.p.x, prey.p.y + 1.1, prey.p.z, 'enemy warn', `Lunge [${pad.on ? btn('Left click') : noMouse() ? nameOf('Attack') : 'Click'}]`);
     for (const e of foes) {
@@ -315,7 +321,7 @@ export class UI {
         )
         .join('')
     );
-    const b = G.boss;
+    const b = G.boss || (inCrypt(G.P.p) && G.foes.find(e => e.k === 'precentor' && !e.dead));
     $('#boss').style.display = b && !b.dead && !G.movie ? 'block' : 'none';
     if (b) {
       const incoming = b.air || b.chg || b.spitT > 0 || (b.atk && !b.atk.h);
@@ -335,6 +341,7 @@ export class UI {
       home = G.atHome();
     const slots = $('#slots'),
       storage = $('#storage');
+    renderDistrict(G, () => this.bag());
     slots.replaceChildren();
     storage.replaceChildren();
     const transfer = (k, amount, deposit) => {
@@ -385,7 +392,8 @@ export class UI {
     const has = (k) => G.have(k);
     const R = $('#recs');
     R.innerHTML = '';
-    for (const [k, n, c] of RECIPES) {
+    for (const [k, base, c] of RECIPES) {
+      const n = k === 'purge' && S.path === 'demolition' ? base * 2 : base;
       const d = document.createElement('div');
       d.className = 'rec';
       const ok = G.canCraft(k, n, c);
@@ -460,7 +468,30 @@ export class UI {
       `<div class="quest"><b>${G.obj.t || 'Survive the night'}</b><p>${G.obj.d || ''}</p>
       <small>Threat ${Math.round(w.threat * 100)}% · ${active.length} active nests</small>
       <small>${S.kills} kills · ${S.silent} silent · ${S.nights} nights survived</small>
-      <small>Seals ${S.seals.map((i) => SEALS[i].text.match(/([A-Z]{2,})\.$/)?.[1]).join(' ') || 'none'} · Papers ${S.notes.length}/${G.W.notes.length}</small></div>`;
+      <small>Seals ${S.seals.map((i) => SEALS[i].text.match(/([A-Z]{2,})\.$/)?.[1]).join(' ') || 'none'} · Papers ${S.notes.length}/${G.W.notes.length}</small>
+      <small>Corruption · ${bloodLabel(S)} · Open the satchel to manage your blood.</small></div>`;
+    const site = nextSite(S);
+    const field = !S.home ? 'bridge' : S.night || S.church || !site ? 'gate' : site;
+    const [art, heading, detail] = {
+      bridge: ['bridge', 'Quarantine bridge', 'Reach the safehouse to trace the radio signal.'],
+      gate: ['gate', 'Saint 09', site ? 'Search for the signal in daylight.' : contract(S)],
+      relay: ['roof', '01   /   Rooftop relay', contract(S)],
+      rescue: ['metro', '02   /   Platform 04', contract(S)],
+      vault: ['boss', '03   /   The Ossuary', contract(S)]
+    }[field];
+    const intel = $('#intel');
+    intel.innerHTML = `<img src="game/assets/intel/${art}.jpg" alt=""><div><small>Night service</small><b>${heading}</b></div><p>${detail}</p>`;
+    if (field === site && !inCrypt(G.P.p)) {
+      const track = document.createElement('button');
+      track.className = 'btn';
+      track.textContent = 'Mark on compass';
+      track.onclick = () => {
+        const { x, y, z } = sitePin(S);
+        S.waypoint = { x, y, z, site, l: 'Night service' };
+        drawMap(G);
+      };
+      intel.append(track);
+    }
     const docs = $('#papers');
     docs.replaceChildren();
     for (const i of S.notes) {
