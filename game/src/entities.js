@@ -8,6 +8,7 @@ import { FOES } from './data.js';
 import { dressFoe, tickKit } from './foekit.js';
 import { HUNTERS } from './hunters.js';
 import { wander, search, loseTrail } from './roam.js';
+import { feigns, lieStill, sabotage, tactics, track } from './tactics.js';
 const _a = V(),
   _b = V(),
   _d = V();
@@ -338,6 +339,7 @@ export class Foe extends Body {
   die(o = {}) {
     const G = this.G;
     o.by ??= this.by;
+    if (feigns(this, o)) return;
     this.dead = true;
     this.dt = 0;
     this.atk = this.chg = null;
@@ -447,6 +449,7 @@ export class Foe extends Body {
         if (this.k === 'warlord' || this.k === 'hangman' || this.k === 'precentor' || this.k === 'ferryman') this.shock(this.k === 'warlord' ? 6.5 : 4.5, D.dmg * 0.9);
         else {
           G.a.play('step', this.p);
+          if (this.k === 'stalker' && !A.safe && !this.side) this.fade = rand(3.4, 5);
           if (!A.safe)
             for (const q of G.party())
               if (!q.dead && !q.down && q.on !== false && this.p.distanceTo(q.p) < 1.7) {
@@ -459,6 +462,7 @@ export class Foe extends Body {
       c.update(dt, s);
       return;
     }
+    if (this.st === 'feign') return lieStill(this, dt);
     if (this.locked) {
       this.stop(dt);
       s.stag = 1;
@@ -653,6 +657,8 @@ export class Foe extends Body {
     this.path(T, dt);
     if (T.dead || T.down) return 0;
     if (loseTrail(this, T, d, dt, _d)) return 0;
+    const plan = this.tracker ? track(this, T, d, dt, _d) : tactics(this, T, d, dt, _d);
+    if (plan !== null) return plan;
     if (this.k === 'matriarch') return this.matriarch(dt, T, d);
     if (this.k === 'hangman' && this.hangman(dt, T, d)) return 0;
     if (this.k === 'ferryman' && G.ferrymanMind(this, dt, T, d)) return 0;
@@ -990,6 +996,8 @@ export class Foe extends Body {
       }
       if (this.cl2) return this.hunt(dt);
     }
+    const plan = ins ? sabotage(this, dt, _d) : null;
+    if (plan !== null) return plan;
     if (ins) {
       const g = W.gen,
         q = V(g.x, 0, g.z);
@@ -1187,7 +1195,7 @@ export class Ally extends Body {
       bd = 24;
     if (this.on || far < 14)
       for (const e of G.foes) {
-        if (e.dead || !e.vis || !(e.hunting || e.st === 'siege' || e.st === 'stag')) continue;
+        if (e.dead || e.st === 'feign' || !e.vis || !(e.hunting || e.st === 'siege' || e.st === 'stag')) continue;
         const d = this.p.distanceTo(e.p) - (e.st === 'stag' ? -4 : 0) - (e.markT > 0 ? 8 : 0);
         if (d < bd) {
           bd = d;

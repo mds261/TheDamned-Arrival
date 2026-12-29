@@ -26,6 +26,7 @@ import { translate } from './keys.js';
 import { Breakables } from './breakables.js';
 import { Chat } from './chat.js';
 import { story } from './story.js';
+import { trackerTick } from './tactics.js';
 import { ascended, GIFTS } from './ascend.js';
 import { direct } from './staging.js';
 import { NestField } from './nests.js';
@@ -1664,6 +1665,7 @@ export class Game {
     });
   }
   clearFoes() {
+    this.trackRun = { t: 0 };
     this.foes.forEach((e) => e.dispose());
     this.foes = [];
     this.boss = null;
@@ -3393,6 +3395,7 @@ export class Game {
     if (!this.movie) {
       this.nests.update(dt, this);
       this.director.update(dt);
+      trackerTick(this, dt);
       districtTick(this, dt);
     }
     if (S.night) this.siegeTick(dt);
@@ -3488,7 +3491,7 @@ export class Game {
     hu.uWarm.value = Math.max(damp(hu.uWarm.value, S.done ? 1 : 0, S.done ? 0.6 : 2, rdt), this.sunT > 0 ? this.sunT : 0);
     hu.uBlood.value = damp(hu.uBlood.value, this.director?.eventKind() === 'blood_moon' ? 0.85 : 0, 2, rdt);
     this.g.uv = this.senseT > 0 || this.purL.on ? 1 : 0;
-    const near = this.foes.filter((e) => !e.dead && (e.hunting || e.st === 'siege') && e.dist < 32).length;
+    const near = this.foes.filter((e) => !e.dead && (e.hunting || e.st === 'siege') && e.dist < 32 && !(e.tracker && !e.tracker.go)).length;
     // a fight keeps its music for a while after the last enemy drops, so it does not flicker on and off
     this.fightT = near ? 9 : Math.max(0, (this.fightT || 0) - rdt);
     this.a.tick(rdt, {

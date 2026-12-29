@@ -26,7 +26,7 @@ const ACTS = Object.keys(TRACKS),
   num = (n, lo, hi, d = 0) => (Number.isFinite(n) ? clamp(n, lo, hi) : d),
   at = (a) => V(num(a?.[0], -400, 400), num(a?.[1], -50, 60), num(a?.[2], -400, 400)),
   arr = (v) => [r2(v.x), r2(v.y), r2(v.z)];
-const F = { hunting: 1, siege: 2, stag: 4, call: 8, spit: 16, chg: 32, atk: 64, burn: 128, fire: 256, locked: 512, sus: 1024, mark: 2048 };
+const F = { hunting: 1, siege: 2, stag: 4, call: 8, spit: 16, chg: 32, atk: 64, burn: 128, fire: 256, locked: 512, sus: 1024, mark: 2048, sham: 4096 };
 const OTHER = {};
 
 /* ---------- poses on the wire ---------- */
@@ -332,6 +332,7 @@ class Puppet extends Foe {
     const [s] = unpose(c, A, B, k, 12);
     if (this.atk && c.act) this.tell(c.act, this.atk.T);
     if (held) s.stag = 1;
+    if (f & F.sham) ((s.dead = 1), (this.st = 'feign'), (this.healthT = 0));
     if (s.cling) this.st = 'cling';
     this.air = s.air ? OTHER : null;
     this.sync();
@@ -537,7 +538,7 @@ export class Coop {
     const f =
       (e.hunting ? F.hunting : 0) | (e.st === 'siege' ? F.siege : 0) | (e.st === 'stag' ? F.stag : 0) | (e.callT > 0 ? F.call : 0) |
       (e.spitT > 0 ? F.spit : 0) | (e.chg && e.chg.t < 0.9 ? F.chg : 0) | (e.atk && !e.atk.h && !e.atk.T.structure ? F.atk : 0) |
-      (e.burn > 0 ? F.burn : 0) | (e.fireT > 0 ? F.fire : 0) | (e.locked ? F.locked : 0) | (e.st === 'sus' ? F.sus : 0) | (e.markT > 0 ? F.mark : 0);
+      (e.burn > 0 ? F.burn : 0) | (e.fireT > 0 ? F.fire : 0) | (e.locked ? F.locked : 0) | (e.st === 'sus' ? F.sus : 0) | (e.markT > 0 ? F.mark : 0) | (e.st === 'feign' ? F.sham : 0);
     const T = e.atk?.T,
       who = T === this.G.P ? 0 : T instanceof Mate ? T.id : -1;
     return [(e.net ||= 1 + (this.next = ((this.next || 0) + 1) % 60000) + 1000), KINDS.indexOf(e.k), e.c.v % 3, Math.round((e.c.scale / (e.D.scale || 1)) * 100), Math.ceil((1000 * Math.max(0, e.hp)) / e.maxHp), f, who, Math.round(clamp(e.aw) * 100), r2(e.p.x), r2(e.p.y), r2(e.p.z), r2(e.yaw), ...pose(e.c)];
@@ -786,6 +787,9 @@ export class Coop {
         if (q) G.chat.show(q.id, q.name, m.s);
         break;
       }
+      case 'toast':
+        G.ui.toast(String(m.m).slice(0, 90));
+        break;
       case 'stag':
         G.reeled({ a: m.a, by: this.id });
         break;

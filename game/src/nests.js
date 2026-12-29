@@ -128,7 +128,7 @@ export class NestField {
       if (n.spawnT <= 0 && n.spawned < 5 && d < 48 && G.foes.length < 38) {
         n.spawnT = (G.S.night ? 8 : 14) + this.r() * 7;
         n.spawned++;
-        const a = this.r() * Math.PI * 2, x = n.x + Math.sin(a) * 2, z = n.z + Math.cos(a) * 2;
+        const a = this.r() * Math.PI * 2, { x, z } = G.settle(n.x + Math.sin(a) * 2, n.z + Math.cos(a) * 2);
         const e = G.addFoe(this.r() < .18 ? 'screamer' : 'thrall', x, z, { hunt: 1 });
         e.home.set(n.x, 0, n.z);
         e.nest = n.id;
