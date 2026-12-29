@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { V, clamp, lerp, damp, angDiff, rand, dist2, smooth } from './util.js';
 import { Body, Foe } from './entities.js';
 import { Character, TRACKS, makeAxe, makeGun, makeCleaver } from './characters.js';
-import { backRig, sling } from './rig.js';
+import { backRig, seat, sling } from './rig.js';
 import { FOES, GUNS, POWERS } from './data.js';
 import { KINDS as ORDERS } from './orders.js';
 import { HUNTERS, WHO, whoIs } from './hunters.js';
@@ -135,6 +135,7 @@ class Mate extends Body {
     });
     b.handR.add(this.big);
     b.chest.add(this.back);
+    seat(this.back, HUNTERS[this.who]?.pack);
     b.armL.add(this.bands[0]);
     b.armR.add(this.bands[1]);
   }

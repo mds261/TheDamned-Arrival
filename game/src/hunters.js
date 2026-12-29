@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { V, clamp, dist2, angDiff, smooth } from './util.js';
 import { Character } from './characters.js';
+import { seat } from './rig.js';
 
 export const HUNTERS = {
   hunter: {
@@ -11,13 +12,13 @@ export const HUNTERS = {
     fury: 'Red Harvest', time: 9, power: 'Roar, hit 50% harder and heal with each swing. Finish an enemy to lunge at the next one.'
   },
   mara: {
-    name: 'Mara', mid: 'Mara', tag: 'MARA', model: 'mara', role: 'Precision shooting', hp: 85, gun: 'carbine', color: '#6ce0cf',
+    name: 'Mara', mid: 'Mara', tag: 'MARA', model: 'mara', pack: 0.07, role: 'Precision shooting', hp: 85, gun: 'carbine', color: '#6ce0cf',
     kit: 'Carbine and twin axes', quote: 'I drove the last train in. I know where they all get off.',
     strong: 'Half a second of steady aim cuts carbine recoil by 30%.', weak: 'Heavy swings stagger 20% less.',
     fury: 'Last Train', time: 10, power: 'Six rounds that each pass through three enemies. Headshots mark the target for your team.'
   },
   cole: {
-    name: 'Cole', mid: 'Cole', tag: 'COLE', model: 'cole', role: 'Area defense', hp: 120, gun: 'shotgun', color: '#f7be67',
+    name: 'Cole', mid: 'Cole', tag: 'COLE', model: 'cole', pack: 0.105, role: 'Area defense', hp: 120, gun: 'shotgun', color: '#f7be67',
     kit: 'Pump shotgun and cleaver', quote: 'I used to dig graves for the prison. Tonight I pick the spot.',
     strong: 'Repairs fences 25% faster. Close shotgun hits stagger 30% harder.', weak: 'Sprinting tires him faster, and reloads take 15% longer.',
     fury: 'Graveyard Shift', time: 12, power: 'Plant a marker. Hunters, fences and the generator near it take 40% less damage, then it bursts.'
@@ -89,6 +90,7 @@ export const hunters = {
     });
     c.b.handR.add(this.cleaver.h);
     c.b.chest.add(this.back);
+    seat(this.back, HUNTERS[who].pack);
     P.c = c;
   },
   cast(lead) {

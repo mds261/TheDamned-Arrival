@@ -35,7 +35,7 @@ export function backRig() {
   plate.quadraticCurveTo(0, -0.54, -0.085, -0.5);
   plate.lineTo(-0.125, -0.2);
   const geo = new THREE.ExtrudeGeometry(plate, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.008, bevelSegments: 2 });
-  add(geo, hide, 0, 0, -0.062);
+  g.userData.plate = add(geo, hide, 0, 0, -0.062);
   // two loops that hold the guns down
   for (const [x, y, w] of [[0.012, -0.12, 0.27], [-0.03, -0.33, 0.25]]) {
     add(new THREE.BoxGeometry(w, 0.032, 0.006), edge, x, y, 0.083, -0.44);
@@ -47,6 +47,11 @@ export function backRig() {
     add(new THREE.BoxGeometry(0.036, 0.042, 0.006), iron, x + 0.07, y - 0.033, 0.087, -0.44);
   }
   return g;
+}
+// a hunter who carries a pack has the weapons strapped to the outside of it, so the plate stays off
+export function seat(rig, pack = 0) {
+  rig.userData.plate.visible = !pack;
+  rig.position.set(0, 0.4, -0.128 - pack);
 }
 // u, v: where the grip lies; lift: distance from the leather; a: lean of the barrel from straight down; flat: top side out; tip: butt leans in
 export function sling(rig, o, { u, v, lift, a, flat, tip = 0 }) {

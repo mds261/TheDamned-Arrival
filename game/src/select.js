@@ -80,7 +80,7 @@ export function mapRow(box, opt, changed) {
 }
 
 export function pickRow(box, opt) {
-  box.innerHTML = WHO.map((k) => `<button class="btn" data-k="${k}" style="--c:${HUNTERS[k].color}"><img src="${art(k)}" alt="" /><span>${HUNTERS[k].name}<small>${HUNTERS[k].role}</small></span></button>`).join('');
+  box.innerHTML = WHO.map((k) => `<button class="btn" data-k="${k}" style="--c:${HUNTERS[k].color}"><i class="face"><img src="${art(k)}" alt="" /></i><span>${HUNTERS[k].name}<small>${HUNTERS[k].role}</small></span></button>`).join('');
   const show = () => {
     for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.k === whoIs(opt.who));
   };
