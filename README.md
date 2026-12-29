@@ -95,6 +95,8 @@ The game can also be opened from `index.html`, but a local server is recommended
 
 Quality can be changed in Settings. Changing quality reloads from the last checkpoint.
 
+For optional performance diagnostics, open the game with `?perf=1`. See [Measuring the opening](docs/PERFORMANCE.md) for the frame counter, startup timings and baseline runs.
+
 ## Controls
 
 | Action | Key |

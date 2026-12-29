@@ -20,8 +20,9 @@ const bytes = (b) => { const s = atob(b), o = new Uint8Array(s.length); for (let
 async function picture(name) { const im = new Image(); im.src = 'data:image/jpeg;base64,' + raw.get(name).data; await im.decode(); raw.delete(name); return im; }
 
 export const tex = {};
-export async function loadActorTextures(root = ACTOR_ROOT, size = 2048) {
+export async function loadActorTextures(root = ACTOR_ROOT, size = 2048, meter) {
   const names = SHEETS; await Promise.all(fetchSkins(root));
+  const decoded = meter?.time('skinDecodeMs');
   for (const n of names) {
     const im = await picture('tex_' + n);
     if (n === 'detail') { const w = im.width, l = im.height / w, c = document.createElement('canvas'); c.width = w; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const s = x.getImageData(0, 0, w, im.height).data, d = new Uint8Array(s.length), str = [5, 3.2, 4.5, 4, 6, 3]; // R albedo, G roughness, BA surface slope
@@ -30,6 +31,7 @@ export async function loadActorTextures(root = ACTOR_ROOT, size = 2048) {
     let src = im; if (size < im.width) { const c = document.createElement('canvas'); c.width = c.height = size; c.getContext('2d').drawImage(im, 0, 0, size, size); src = c; }
     const t = new THREE.Texture(src); if (n.endsWith('_c')) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; tex[n] = t;
   }
+  decoded?.();
 }
 const cache = new Map();
 export const loadActor = (name, root = ACTOR_ROOT) => fetchScript(name, root);

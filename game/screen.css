@@ -1932,3 +1932,18 @@ kbd.pad.ps.Y {
   font-style: normal;
   color: #ffd46a;
 }
+
+/* Local diagnostics, enabled with ?perf=1. Keep clear of the compass and siege map. */
+#perf {
+  position: fixed;
+  left: var(--edge);
+  top: 43%;
+  z-index: 20;
+  pointer-events: none;
+  white-space: pre;
+  font: 500 clamp(10px, 1vw, 13px)/1.6 monospace;
+  padding: 0.45em 0.8em;
+  color: #e7f4f3;
+  border-left: 2px solid #e0a03a;
+  background: #070c10de;
+}

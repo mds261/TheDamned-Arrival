@@ -12,7 +12,8 @@ Mark a box complete only with evidence against the stated check. Record the task
 
 ## 1. Performance, loading and stability
 
-- [ ] **P1 — Reproduce and measure.** In `game/src/main.js`, time downloads, texture decoding, world construction, first render and first controllable frame separately. Add an opt-in display for FPS, frame time, internal render resolution and draw calls. Record cold and warm starts, Continue, a bridge traversal and a crowded siege. Include hardware, browser, quality preset, output resolution, median and 95th-percentile frame times. Keep diagnostics off by default. A remote browser previously timed out while loading. Establish whether this reproduces on a real GPU.
+- [x] **P1 — Instrument and measure the opening.** [Performance diagnostics and baseline](PERFORMANCE.md) cover menu downloads, HDR preparation, texture decoding, world construction, first render and first playable frame. Use `?perf=1` for FPS, median and p95 intervals, render resolution and draw calls. The panel is off by default.
+- [ ] **P1 hardware check — Pending a physical GPU.** Repeat cold and cached Story, Continue, bridge traversal and a crowded Saint 09 siege on a hardware-accelerated browser. Record hardware, browser, preset, output and internal resolutions, frame intervals, FPS and draws using the [capture steps](PERFORMANCE.md). Determine whether the remote timeout or early stalls reproduce. Continue with P2 profiling when only software rendering is available.
 - [ ] **P2 — Reduce startup stalls.** Profile `actor-assets.js`, `assets.js`, `main.js` and `maps.js`. Prioritize the selected map and essential actors. Test deferring distant districts and optional scenery, background decoding, compressed textures and lighter meshes where measurements justify them. Check whether starting Blackwater builds an unused city. Keep progress accurate through initialization, make failures recoverable and preserve fallback assets. Compare startup and checkpoint times with P1 on the same machine.
 - [ ] **P3 — Stabilize frame times.** Tune existing `Gfx.perf`, dynamic resolution, character detail levels, distant enemy updates and shadows. Add automatic preset selection while respecting manual choices. Target 60 FPS at 1080p output on a documented midrange PC and 30 FPS on a documented lower-end PC on Low. Report actual internal resolution, frame-time spikes and visual compromises. Verify that distant AI, inputs and collisions remain correct.
 
@@ -68,4 +69,6 @@ Mark a box complete only with evidence against the stated check. Record the task
 
 ## Current handoff
 
-**Next up — P1.** Establish the baseline on the current build. The existing renderer already changes resolution and the menu starts asset downloads. No measured hardware baseline has been recorded here yet.
+**P1 — Local diagnostics and software baseline.** The rebuilt game passed 73 tests, including five diagnostics tests. A fresh Hunter launch and a cached Continue both reached gameplay in headless Chromium using CPU rendering. See [measurements and limitations](PERFORMANCE.md). No hardware FPS conclusion yet.
+
+**Next up — P2.** Profile city construction and the stall after first render submission separately. Check which work can wait for the selected map or for the player to leave the bridge. Preserve the current fallback assets and compare the same route before and after. Keep the physical GPU check open until hardware results are available.

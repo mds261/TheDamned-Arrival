@@ -1,3 +1,4 @@
+import { enableDiagnostics } from './performance.js';
 import { Gfx, buildSurfaces, mats } from './gfx.js';
 import { World } from './world.js';
 import { claim, mapOf, MAPS } from './maps.js';
@@ -26,6 +27,7 @@ const opt = {
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   ...read('damnedOpt')
 };
+const meter = enableDiagnostics();
 const audio = new Audio();
 audio.vol = opt.vol;
 const ui = new UI({ opt, a: audio });
@@ -57,6 +59,7 @@ const track = (p) => {
 let files;
 function download() {
   if (files) return files;
+  const fetched = meter?.time('downloadsMs');
   let seen = 0;
   DefaultLoadingManager.onProgress = (url, done, total) => {
     net.done += done - seen;
@@ -70,6 +73,7 @@ function download() {
     surfaces: applyPhotoSurfaces(),
     models: loadPhotoModels()
   };
+  if (fetched) Promise.allSettled(Object.values(files)).then(fetched);
   for (const p of Object.values(files)) p.catch(() => {});
   return files;
 }
@@ -100,10 +104,12 @@ async function prepare() {
     $('#retry').onclick = () => location.reload();
     if (stuck) $('#load span').textContent = 'The connection has gone quiet. Wait, or reload to try again.';
   }, 1000);
-  const skins = loadActorTextures(undefined, opt.q === 'low' ? 1024 : 2048);
+  const skins = loadActorTextures(undefined, opt.q === 'low' ? 1024 : 2048, meter);
+  const hdr = meter?.time('lightingMs');
   const lighting = Promise.allSettled(
     ['overcast', 'night', 'dusk'].map((name) => loadHdri(gfx.r, `game/assets/hdri/${name}_1k.hdr`))
   );
+  if (hdr) lighting.then(hdr);
   await optional(get.surfaces);
   const props = await optional(get.models, {});
   await get.actors;
@@ -111,6 +117,7 @@ async function prepare() {
   net.show = false;
   $('#retry').hidden = true;
   await progress(0.69, 'Weathering the streets');
+  const materials = meter?.time('materialsMs');
   buildSurfaces();
   mats();
   for (const name of KIND_NAMES) for (let v = 0; v < 3; v++) kind(name, v);
@@ -120,13 +127,18 @@ async function prepare() {
   if (detail.fine) bake(gfx.r);
   charUni.uRimD.value = gfx.rimD;
   charUni.uRimC.value = gfx.rimC;
+  materials?.();
   const [dusk, night, dawn] = await optional(lighting, [{}, {}, {}]);
   gfx.hdri = { dusk: dusk.value, night: night.value, dawn: dawn.value };
   await progress(0.73, 'Raising the barricades');
+  const built = meter?.time('cityBuildMs');
   const world = new World(gfx);
   claim(gfx, world, () => world.build(props));
+  built?.();
   await progress(0.89, 'Lighting the fires');
+  const initialized = meter?.time('sessionInitMs');
   const session = new Game(gfx, world, audio, opt);
+  initialized?.();
   session.models = props;
   session.returnToMenu = menu;
   session.rejoin = (code, name) => {
@@ -151,6 +163,7 @@ async function prepare() {
 }
 
 async function launch(mode, resume = false, room = null) {
+  meter?.begin(mode, resume, opt.q, Boolean(game));
   ui.show('#menu', false);
   ui.show('#load');
   audio.start();
@@ -179,8 +192,10 @@ async function launch(mode, resume = false, room = null) {
       return;
     }
     if (mode === 'harbor' && !game.worlds.harbor) await progress(0.94, 'Rowing out to Blackwater');
+    const buildHarbor = mode === 'harbor' && !game.worlds.harbor ? meter?.time('harborSetupMs') : null;
     if (resume) game.load(mode);
     else game.start(mode);
+    buildHarbor?.();
     ui.load(1, 'Entering the district');
     ui.show('#load', false);
   } catch (error) {
@@ -205,7 +220,10 @@ ticker.onmessage = () => document.hidden && game?.co && frame(performance.now(),
 function frame(now, draw) {
   const ms = last === undefined ? 16 : Math.max(0, now - last);
   last = now;
-  if (game.manual || !running()) return;
+  if (game.manual || !running()) {
+    if (meter && draw) meter.pause();
+    return;
+  }
   const gfx = game.g;
   // Subdivide slow frames so input windows and collisions survive frame drops.
   let remaining = Math.min(0.1, ms / 1000);
@@ -218,6 +236,7 @@ function frame(now, draw) {
   charUni.uT.value = game.t;
   charUni.uWet.value = gfx.rainU.uAmt.value;
   gfx.render();
+  meter?.frame(now, game, !document.hidden);
   gfx.perf(ms);
 }
 
