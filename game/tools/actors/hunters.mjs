@@ -135,7 +135,7 @@ export const HUNTERS = {
     pouch(A, [0.205, w - 0.11, 0.03], [0.055, 0.075, 0.032], 0x544a2c, 'hips', 1.3); pouch(A, [-0.14, w - 0.08, 0.135], [0.034, 0.042, 0.022], 0x3a281a, 'hips', -0.6);
     // blessed water and red phosphor at the hip
     for (const [x, c] of [[0.1, 0x7fa6b0], [0.135, 0x8c1a12]]) { const y = w - 0.075, z = face(A, x, y, 0.05); A.solid('vial', 'hips', (p) => smin(cap(p, [x, y - 0.024, z], [x, y + 0.016, z], 0.0125, 0.0115), cap(p, [x, y + 0.02, z], [x, y + 0.036, z], 0.006, 0.006), 0.006), [x, y, z], [0.02, 0.05, 0.02], 220, c, [L.metal, 0.1, 0.2, 0], 0.003); A.solid('cork', 'hips', (p) => box(p, [x, y + 0.04, z], [0.0065, 0.006, 0.0065], 0.002), [x, y + 0.04, z], [0.012, 0.012, 0.012], 40, 0x6b5030, hide, 0.003); }
-    return { A, skinKeep: (p) => p[1] > s.neck[1] - 0.05 && Math.abs(p[0]) < 0.16, skin: 'hero', face: 1, bodyTris: 9000,
+    return { A, skinKeep: (p) => p[1] > s.neck[1] - 0.05 && Math.abs(p[0]) < 0.16, skin: 'hero', face: 1, bodyTris: 6000, lods: [0.7, 0.26, 0.1, 0.03],
       cards: [{ file: asset('hair/short02/short02'), uv: HAIR, keep: (p) => A._in(p) < 0.004, w: () => ({ head: 1 }) }, lashes('eyelashes01')] };
   },
 
@@ -166,7 +166,7 @@ export const HUNTERS = {
     pack(A, 0x44442f, 0.96); hairCap(A, 0x1a120d, { off: 0.012 }); A.parts.at(-1).from = 2;
     // goggles pushed up on the hair
     { const h = s.head, y = A.eyeY + 0.079; for (const k of [-1, 1]) { const x = k * 0.034, z = face(A, x, y, 0.028) - 0.002, n = v3.nrm([k * 0.22, 0.62, 1]); const c = [x, y, z], e = v3.add(c, v3.mul(n, 0.016)); A.solid('goggle', 'head', (p) => Math.max(cap(p, c, e, 0.027, 0.0265), v3.dot(v3.sub(p, e), n) - 0.003, -Math.max(cap(p, c, v3.add(e, v3.mul(n, 0.02)), 0.021, 0.021), 0.012 - v3.dot(v3.sub(p, c), n))), v3.add(c, v3.mul(n, 0.008)), [0.045, 0.045, 0.045], 520, 0x6e5a34, [L.metal, 0.35, 0.8, 0], 0.003); A.solid('lens', 'head', (p) => Math.max(v3.len(v3.sub(p, c)) - 0.021, 0.008 - v3.dot(v3.sub(p, c), n), v3.dot(v3.sub(p, c), n) - 0.0135), c, [0.03, 0.03, 0.03], 120, 0x1c3a3c, [L.metal, 0.06, 0.5, 0], 0.003); } A.solid('gstrap', 'head', (p) => { const q = p[1] - y - 0.02 + 0.32 * (p[2] - A.eyeZ) * -1 + 0.0; return Math.max(smax(A.d(p) - 0.027, Math.abs(p[1] - y - 0.004 - 0.12 * (A.eyeZ - p[2])) - 0.0115, 0.002), 0.016 - A.d(p), -q - 1); }, [0, y, h[2] + 0.02], [0.13, 0.06, 0.17], 500, 0x2a1f16, hide, 0.004); }
-    return { A, skinKeep: (p) => p[1] > s.neck[1] - 0.03 && Math.abs(p[0]) < 0.14, skin: 'mara', face: 1, bodyTris: 9000,
+    return { A, skinKeep: (p) => p[1] > s.neck[1] - 0.03 && Math.abs(p[0]) < 0.14, skin: 'mara', face: 1, bodyTris: 6000, lods: [0.7, 0.26, 0.1, 0.03],
       cards: [{ file: asset('hair/braid01/braid01'), uv: HAIR, move: (p) => { let d = A.d(p); if (p[1] < s.neck[1] + 0.02 && d < 0.05) p[2] -= 0.05 - d; if (p[1] < s.neck[1] - 0.05) p[2] = Math.min(p[2], -0.14 - 0.03); return p; }, w: (p) => { const t = smooth(s.neck[1] + 0.05, s.neck[1] - 0.1, p[1]); return { head: 1 - t, chest: t }; }, flex: (p) => 0.75 * smooth(s.neck[1] + 0.02, s.neck[1] - 0.3, p[1]) }, lashes('eyelashes02')] };
   },
 
@@ -198,7 +198,7 @@ export const HUNTERS = {
     pouch(A, [-0.21, w - 0.1, 0.02], [0.044, 0.055, 0.03], 0x3a2a1c, 'hips', -1.3); pouch(A, [0.2, w - 0.1, 0.03], [0.04, 0.05, 0.028], 0x3f321f, 'hips', 1.3);
     // three sticks of powder on the belt
     for (let i = 0; i < 3; i++) { const x = 0.085 + i * 0.024, y = w - 0.06, z = face(A, x, y, 0.056); A.solid('stick', 'hips', (p) => box([p[0], p[1], p[2]], [x, y, z], [0.0102, 0.046, 0.0102], 0.0098), [x, y, z], [0.02, 0.06, 0.02], 150, 0x8a2a1c, [L.leather, 0.7, 0, 0], 0.0034); A.solid('fuse', 'hips', (p) => cap(p, [x, y + 0.045, z], [x + 0.008, y + 0.074, z + 0.006], 0.0024, 0.0018), [x, y + 0.06, z], [0.02, 0.024, 0.02], 36, 0xb0a582, weave, 0.0024); }
-    return { A, skinKeep: (p) => p[1] > s.neck[1] - 0.04 && Math.abs(p[0]) < 0.16, skin: 'cole', face: 1, bodyTris: 9000,
+    return { A, skinKeep: (p) => p[1] > s.neck[1] - 0.04 && Math.abs(p[0]) < 0.16, skin: 'cole', face: 1, bodyTris: 6000, lods: [0.7, 0.26, 0.1, 0.03],
       cards: [{ file: asset('hair/short01/short01'), uv: HAIR, keep: (p) => p[1] < A.eyeY + 0.045 + 0.3 * (p[2] - A.eyeZ) && p[2] < A.eyeZ - 0.02, w: () => ({ head: 1 }) }, lashes('eyelashes01')] };
   }
 };

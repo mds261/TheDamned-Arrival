@@ -141,7 +141,7 @@ function contactShadow() {
 }
 // Level of detail is picked per draw, so every instance shares one geometry.
 export const detail = { bias: 1, shadow: 1, fine: 1 };
-function pickLod(mesh, d) { const L = mesh.userData.lod, i = d < 9 * detail.bias ? 0 : d < 24 * detail.bias ? 1 : 2, r = L[Math.min(i, L.length - 1)]; mesh.geometry.setDrawRange(r[0], r[1]); }
+function pickLod(mesh, d) { const L = mesh.userData.lod, i = d < (L[0][1] > 120000 ? 5.5 : 9) * detail.bias ? 0 : d < 24 * detail.bias ? 1 : 2, r = L[Math.min(i, L.length - 1)]; mesh.geometry.setDrawRange(r[0], r[1]); }
 
 let serial = 0, acts = 0;
 const ARMS = ['armL', 'foreL', 'handL', 'armR', 'foreR', 'handR'];
