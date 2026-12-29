@@ -13,7 +13,7 @@ import { EVENT_INFO, logEvent, makeWorld } from './state.js';
 import { cleanName } from './link.js';
 import { Pace, cleanText } from './chat.js';
 import { checkpoint } from './checkpoints.js';
-import { packCues, readCues, rollAngle } from './motion.js';
+import { give, packCues, readCues, rollAngle } from './motion.js';
 
 const ACTS = Object.keys(TRACKS),
   KINDS = Object.keys(FOES),
@@ -292,7 +292,7 @@ class Puppet extends Foe {
       G.g.blood(at, o.dir, o.big ? 34 : 16);
       this.c.u.uGore.value = Math.min(0.62, 0.7 * (1 - this.hp / this.maxHp));
     }
-    this.c.jolt(o.big ? 1.1 : 0.6, rand(-1, 1));
+    this.c.jolt(o.big ? 1.1 : 0.6, ...(o.dir ? give(this.yaw, o.dir) : [rand(-1, 1)]));
   }
   read(A, B, k) {
     this.A = A;
@@ -328,6 +328,7 @@ class Puppet extends Foe {
     this.chg = f & F.chg ? { t: 0 } : null;
     this.atk = f & F.atk ? { h: 0, T: B[6] === G.co.id ? P : OTHER } : null;
     const [s] = unpose(c, A, B, k, 12);
+    if (this.atk && c.act) this.tell(c.act, this.atk.T);
     if (held) s.stag = 1;
     if (s.cling) this.st = 'cling';
     this.air = s.air ? OTHER : null;

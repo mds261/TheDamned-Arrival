@@ -46,6 +46,23 @@ export function dodgeSpeed(r, kind, exit, sprint) {
 }
 export const rollAngle = (r) => (r + 0.055 * Math.sin(r * Math.PI * 2 - Math.PI)) * Math.PI * 2;
 
+// How a body gives to a blow travelling along `dir`: x to its side, z back (1) or forward (-1).
+export function give(yaw, dir) {
+  if (!dir) return [0, 1];
+  const l = Math.hypot(dir.x, dir.z) || 1,
+    s = Math.sin(yaw),
+    c = Math.cos(yaw);
+  return [(dir.x * c - dir.z * s) / l, -(dir.x * s + dir.z * c) / l];
+}
+
+// The finishing move for the moment: who, from where, with what, and how much room there is. `last` keeps it from repeating.
+export function finisher({ silent, heavy, cleaver, tight }, last) {
+  if (silent) return 'execB';
+  if (cleaver && !tight) return 'execC';
+  const fit = heavy ? ['execH', 'execT'] : tight ? ['execT'] : ['exec', 'execT', 'execH'];
+  return fit.find((k) => k !== last) || fit[0];
+}
+
 // The finer cues travel in the unused high bits of the pose flags, so older versions still read the rest.
 const CUES = [['brake', 7, 8], ['pivot', 15, 11], ['guard', 3, 15], ['tired', 3, 17], ['hurt', 3, 19]];
 export function packCues(s) {

@@ -5,7 +5,7 @@ import { blackwater, harborWave, omen, DAY, TEMPER, reach } from './blackwater.j
 import { V, clamp, lerp, damp, dampAng, turnTo, angDiff, rand, pick, dist2, smooth, noise2 } from './util.js';
 import { pad, label } from './gamepad.js';
 import { U, flat } from './gfx.js';
-import { Character, makeAxe, makeGun, makeCleaver, TRACKS } from './characters.js';
+import { Character, makeAxe, makeGun, makeCleaver } from './characters.js';
 import { Foe, Ally, Npc } from './entities.js';
 import { UI, cost } from './ui.js';
 import { ITEMS, UPGRADES, LOOT, FORCED, BUILD, SPAWNS, GUNS, DIFFICULTY, nightWave, fieldCrowd } from './data.js';
@@ -16,7 +16,7 @@ import { orders } from './orders.js';
 import { makePickup } from './pickups.js';
 import { Hazards } from './hazards.js';
 import { Coop } from './coop.js';
-import { ROLL_TIME, dodgeKind, dodgeSpeed, drive, heading, rollAngle, steer, travel } from './motion.js';
+import { ROLL_TIME, finisher, dodgeKind, dodgeSpeed, drive, heading, rollAngle, steer, travel } from './motion.js';
 import { Wounds } from './wounds.js';
 import { arsenal, BLADES } from './arsenal.js';
 import { film } from './film.js';
@@ -653,7 +653,7 @@ export class Game {
     }
     P.lock = b;
     P.face = b ? null : mv;
-    this.a.play('swing', P.p);
+    if (k !== 'heavy') this.a.play('swing', P.p);
     this.noise(4.5);
   }
   swingHit() {
@@ -708,8 +708,19 @@ export class Game {
     if (n) {
       this.hitT = 0.12;
       this.hitKind = 'hit';
-      this.stop = k === 'heavy' ? 0.085 : 0.05;
+      this.stop = (k === 'heavy' ? 0.085 : 0.05) + Math.min(3, n - 1) * 0.012;
       this.shake = Math.max(this.shake, k === 'heavy' ? 0.28 : 0.14);
+    } else {
+      // nothing there but a wall: the blade says so
+      const from = _a.copy(P.p).setY(P.p.y + 1.2),
+        to = _b.set(P.p.x + Math.sin(P.yaw) * (R - 0.3), from.y, P.p.z + Math.cos(P.yaw) * (R - 0.3)),
+        f = this.W.ray(from, to);
+      if (f >= 1) return;
+      this.g.sparks(from.lerp(to, f), 9);
+      this.a.play('clang', P.p);
+      this.shake = Math.max(this.shake, 0.12);
+      this.stop = 0.035;
+      this.noise(9);
     }
   }
   dodge() {
@@ -802,6 +813,7 @@ export class Game {
       this.xp(4, 'parry');
       return;
     }
+    if (e && !un && P.parT <= 0 && P.parT > -0.22) this.ui.toast('Parried too early');
     d *= (this.S.up.coat ? 0.8 : 1) * (DIFFICULTY[this.opt?.diff] || DIFFICULTY.hunter)[1] * (this.red() ? 0.6 : 1);
     if (this.pow('heart')) d *= 0.5;
     d = this.shelter(P.p, d);
@@ -982,7 +994,9 @@ export class Game {
     P.kick = 1;
     // Steady hand: Mara settles the carbine after half a second of aiming
     const calm = this.is('mara') && P.gun === 'carbine' && P.steadyT >= 0.5 ? 0.7 : 1;
-    this.pitch = Math.min(1, this.pitch + (sg ? 0.045 : mini ? 0.0022 : 0.012) * calm);
+    const up = (sg ? 0.06 : mini ? 0.0022 : 0.014) * calm;
+    this.pitch = Math.min(1, this.pitch + up);
+    this.recoil = (this.recoil || 0) + up * 0.6; // most of it settles by itself
     this.yaw += rand(-0.008, 0.008) * calm;
     this.shake = Math.max(this.shake, sg ? 0.22 : mini ? 0.13 : 0.08);
     this.noise(I.noise);
@@ -1084,6 +1098,7 @@ export class Game {
       this.hitT = 0.16;
       this.hitKind = e.dead ? 'kill' : hd ? 'head' : 'hit';
     }
+    if (sg && [...hits.keys()].some((e) => dist2(P.p, e.p) < 5)) this.stop = Math.max(this.stop, 0.045);
     if (!train) return;
     if (P.train === 1) this.a.play('chime');
     if (!P.train) this.endFury();
@@ -1230,7 +1245,7 @@ export class Game {
       const a = c.act;
       if (a)
         for (let i = 0; i < 2; i++)
-          if (X.n === i && a.t > TRACKS.exec.hit[i]) {
+          if (X.n === i && a.t > a.tr.hit[i]) {
             X.n++;
             const at = X.e.c.world(i ? 'neck' : 'chest'),
               dir = V(Math.sin(P.yaw), 0, Math.cos(P.yaw));
@@ -1242,7 +1257,7 @@ export class Game {
               X.kill();
             }
           }
-      if (!a || X.t > 1.5) {
+      if (!a || X.t > 1.9) {
         if (X.n < 2) X.kill();
         X.e.locked = false;
         P.ex = null;
@@ -1313,6 +1328,11 @@ export class Game {
           q = A.t < h + 0.03 && d > 0.75 ? A.tr.push * (P.lock ? clamp(d / 1.5, 0.4, 1.7) : 0.5) : 0;
         P.v.x = damp(P.v.x, Math.sin(P.yaw) * q, 16, dt);
         P.v.z = damp(P.v.z, Math.cos(P.yaw) * q, 16, dt);
+        // a heavy blow is heard as it falls, not while it is still being raised
+        if (P.sw.k === 'heavy' && !P.sw.heard && A.t >= h - 0.15) {
+          P.sw.heard = true;
+          this.a.play('swing', P.p);
+        }
         if (!P.sw.hit && A.t >= h) {
           P.sw.hit = true;
           this.swingHit();
@@ -2268,11 +2288,18 @@ export class Game {
     }
     P.yaw = Math.atan2(e.p.x - P.p.x, e.p.z - P.p.z);
     if (!big) {
-      e.p.x = P.p.x + Math.sin(P.yaw) * (e.r + 0.62);
-      e.p.z = P.p.z + Math.cos(P.yaw) * (e.r + 0.62);
+      const gap = e.r + (k === 'silent' ? 0.42 : 0.62);
+      e.p.x = P.p.x + Math.sin(P.yaw) * gap;
+      e.p.z = P.p.z + Math.cos(P.yaw) * gap;
+      this.W.resolve(e.p, 0.2);
+      e.p.y = this.W.floor(e.p.x, e.p.z, e.p.y + 0.3);
     }
     e.locked = true;
-    P.c.play('exec', { speed: k === 'silent' ? 1.25 : 1.1 });
+    // room for a wide swing on both sides?
+    const mid = _a.copy(P.p).setY(P.p.y + 1.2),
+      tight = [1, -1].some((s) => this.W.ray(mid, _b.set(mid.x + Math.cos(P.yaw) * s * 1.1, mid.y, mid.z - Math.sin(P.yaw) * s * 1.1)) < 1);
+    P.last = finisher({ silent: k === 'silent', heavy: big || e.D.armor || e.D.heavy, cleaver: this.bigBlade(), tight }, P.last);
+    P.c.play(P.last, { speed: k === 'silent' ? 1.25 : 1.1 });
     P.ex = { e, t: 0, n: 0, back: k === 'silent' || big, kill: () => fin(k === 'silent') };
     if (big)
       P.ex.e = {
@@ -2921,6 +2948,7 @@ export class Game {
   }
   reset(S, pos, yaw) {
     this.clearInput();
+    this.recoil = 0;
     changeMap(this, mapOf(S));
     this.staged?.();
     this.movie = this.autoW = this.outro = null;
@@ -3406,6 +3434,11 @@ export class Game {
       if (l.g.visible) l.mark.position.y = l.my + Math.sin(this.t * 2.2 + l.x) * 0.04;
     }
     this.applyLight(1 - Math.exp(-1.6 * rdt));
+    if (this.recoil > 1e-4) {
+      const q = this.recoil * (1 - Math.exp(-9 * rdt));
+      this.recoil -= q;
+      this.pitch -= q;
+    }
     this.camera(rdt);
     const auto = this.md && this.aimClick && (this.rd || GUNS[P.gun].power) && GUNS[P.gun].auto;
     if ((auto || this.shotBuffer > 0) && P.aim >= 0.6 && !P.fcd && !this.busy()) {

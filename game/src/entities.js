@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { V, clamp, damp, turnTo, angDiff, rand, pick, dist2, smooth } from './util.js';
 import { Character, makeGun, TRACKS } from './characters.js';
 import { errands } from './orders.js';
+import { give } from './motion.js';
 import { FOES } from './data.js';
 import { dressFoe, tickKit } from './foekit.js';
 import { HUNTERS } from './hunters.js';
@@ -208,6 +209,15 @@ export class Foe extends Body {
     this.st0 = this.st;
     if (Math.random() < 0.5) this.G.a.play(this.D.armor ? 'knight' : 'growl', this.p);
   }
+  // A glint and a click 0.42 s before a blow that can be parried: time enough to see it and answer.
+  tell(a, T) {
+    if (this.told === a.id || T !== this.G.P || this.k === 'warlord') return;
+    const h = a.tr.hit[0];
+    if (!a.tr.front || a.n === 'slam' || a.t >= h || (h - a.t) / a.sp > 0.42) return;
+    this.told = a.id;
+    this.G.a.play('tell', this.p);
+    this.G.g.puff(this.c.world(/L$/.test(a.n) ? 'handL' : 'handR'), 7, { c: [3.2, 2.3, 1.2], a: 0, sp: 1.6, s: 0.016, life: 0.22, g: 0 });
+  }
   strike(n, T) {
     const G = this.G,
       D = this.D;
@@ -297,7 +307,9 @@ export class Foe extends Body {
       return this.die(o);
     }
     if (!this.hunting && this.st !== 'siege') this.alert();
-    if (o.type !== 'burn') this.c.jolt(o.big ? 1.1 : 0.6, rand(-1, 1));
+    const [side, back] = give(this.yaw, o.dir),
+      reel = back < -0.35 ? 'hitB' : 'hit';
+    if (o.type !== 'burn') this.c.jolt(o.big ? 1.1 : 0.6, o.dir ? side : rand(-1, 1), back);
     if (this.poise <= 0 && this.st !== 'stag' && !this.air) {
       this.poise = D.poise;
       G.reeled?.(o);
@@ -313,11 +325,12 @@ export class Foe extends Body {
       if (o.dir) this.v.addScaledVector(o.dir, D.boss ? 0.8 : D.armor || D.heavy ? 1.8 : 4.6);
     } else if (!D.armor && !D.heavy && o.type !== 'burn' && !this.atk) {
       if (this.spitT > 0) this.spitT = 0;
-      this.c.play('hit');
-      this.v.addScaledVector(o.dir || V(), 2.2);
+      this.c.play(reel);
+      // a full load of shot shoves harder than one bullet
+      this.v.addScaledVector(o.dir || V(), o.type === 'gun' ? clamp(d / 16, 1.8, 6) : o.type === 'heavy' ? 4 : 2.2);
     } else if (!D.armor && !D.heavy && (o.type === 'axe' || o.type === 'bolt') && this.atk && (d > 60 || Math.random() < 0.3)) {
       this.atk = null;
-      this.c.play('hit');
+      this.c.play(reel);
       this.cd = 0.7;
     }
   }
@@ -496,6 +509,7 @@ export class Foe extends Body {
         this.cd = D.cd * rand(0.7, 1.3);
       } else {
         const h = A.tr.hit[0];
+        this.tell(a, T);
         if (a.t < h - 0.12) this.face(T.p, dt, D.armor || D.heavy ? 2.6 : 5);
         if (a.t > h - 0.25 && a.t < h && !T.structure && dist2(this.p, T.p) > D.reach * 0.55) {
           this.v.x = Math.sin(this.yaw) * (A.tr.push || 2) * (c.scale > 2 ? 1.8 : 1);
