@@ -1,4 +1,4 @@
-import { enableDiagnostics } from './performance.js';
+import { enableDiagnostics, presetFor, chipName } from './performance.js';
 import { Gfx, buildSurfaces, mats } from './gfx.js';
 import { claim, raise, mapOf, MAPS } from './maps.js';
 import { Audio } from './audio.js';
@@ -17,7 +17,7 @@ import { Controller } from './gamepad.js';
 
 const $ = (selector) => document.querySelector(selector);
 const opt = {
-  q: 'medium',
+  q: 'auto',
   sens: 1,
   vol: 0.8,
   br: 1,
@@ -26,6 +26,7 @@ const opt = {
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   ...read('damnedOpt')
 };
+const quality = opt.q === 'auto' ? presetFor(chipName()) : opt.q;
 const meter = enableDiagnostics();
 const audio = new Audio();
 audio.vol = opt.vol;
@@ -95,7 +96,7 @@ async function prepare(map) {
   net.moved = performance.now();
   await progress(0.04, 'Loading the district');
   moved();
-  const gfx = new Gfx($('#view'), opt.q);
+  const gfx = new Gfx($('#view'), quality);
   const get = download();
   const quiet = setInterval(() => {
     if (!net.show) return clearInterval(quiet);
@@ -104,8 +105,8 @@ async function prepare(map) {
     $('#retry').onclick = () => location.reload();
     if (stuck) $('#load span').textContent = 'The connection has gone quiet. Wait, or reload to try again.';
   }, 1000);
-  relief = opt.q === 'low' ? null : bake(gfx.r);
-  const skins = loadActorTextures(undefined, opt.q === 'low' ? 1024 : 2048, meter);
+  relief = quality === 'low' ? null : bake(gfx.r);
+  const skins = loadActorTextures(undefined, quality === 'low' ? 1024 : 2048, meter);
   const hdr = meter?.time('lightingMs');
   const lighting = Promise.allSettled(
     ['overcast', 'night', 'dusk'].map((name) => loadHdri(gfx.r, `game/assets/hdri/${name}_1k.hdr`))
@@ -122,9 +123,9 @@ async function prepare(map) {
   buildSurfaces();
   mats();
   for (const name of KIND_NAMES) for (let v = 0; v < 3; v++) kind(name, v);
-  detail.bias = { low: 0.6, medium: 1, high: 1.6 }[opt.q] || 1;
-  detail.shadow = opt.q === 'high' ? 1 : 2;
-  detail.fine = opt.q === 'low' ? 0 : 1;
+  detail.bias = { low: 0.6, medium: 1, high: 1.6 }[quality] || 1;
+  detail.shadow = quality === 'high' ? 1 : 2;
+  detail.fine = quality === 'low' ? 0 : 1;
   charUni.uRimD.value = gfx.rimD;
   charUni.uRimC.value = gfx.rimC;
   materials?.();
@@ -185,7 +186,7 @@ async function settle(session) {
 }
 
 async function launch(mode, resume = false, room = null) {
-  meter?.begin(mode, resume, opt.q, Boolean(game));
+  meter?.begin(mode, resume, quality, Boolean(game));
   ui.show('#menu', false);
   ui.show('#load');
   audio.start();

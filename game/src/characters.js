@@ -141,7 +141,7 @@ function contactShadow() {
 }
 // Level of detail is picked per draw, so every instance shares one geometry.
 export const detail = { bias: 1, shadow: 1, fine: 1 };
-function pickLod(mesh, d) { const L = mesh.userData.lod, i = d < (L[0][1] > 120000 ? 5.5 : 9) * detail.bias ? 0 : d < 24 * detail.bias ? 1 : 2, r = L[Math.min(i, L.length - 1)]; mesh.geometry.setDrawRange(r[0], r[1]); }
+function pickLod(mesh, d, mirror) { const L = mesh.userData.lod, i = mirror ? 2 : d < (L[0][1] > 120000 ? 5.5 : 9) * detail.bias ? 0 : d < 24 * detail.bias ? 1 : 2, r = L[Math.min(i, L.length - 1)]; mesh.geometry.setDrawRange(r[0], r[1]); }
 
 let serial = 0, acts = 0;
 const ARMS = ['armL', 'foreL', 'handL', 'armR', 'foreR', 'handR'];
@@ -154,7 +154,7 @@ export class Character {
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.contact = contactShadow(); this.root.add(this.body, this.contact); this.root.scale.setScalar(scale);
     this.bones = RIG.map(([n], i) => { const b = new THREE.Bone(); b.name = n; b.position.fromArray(K.A.off[i]); return b; }); RIG.forEach(([, p], i) => { if (p) this.bones[BI[p]].add(this.bones[i]); }); this.b = Object.fromEntries(RIG.map(([n], i) => [n, this.bones[i]]));
     this.mat = charMaterial(K.glow || 0, K.A.skin); this.u = this.mat.userData.u; this.u.uEyeP.value.fromArray(K.A.eye); if (K.flesh) { this.u.uFlesh.value = K.flesh[0]; this.u.uFleshC.value.set(K.flesh[1]); } const mesh = (this.mesh = new THREE.SkinnedMesh(K.g, this.mat)); mesh.userData.lod = K.A.lod; mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = depthMat; mesh.frustumCulled = false;
-    mesh.onBeforeRender = (r, s, cam) => pickLod(mesh, _g.setFromMatrixPosition(cam.matrixWorld).distanceTo(this.root.position)); mesh.onBeforeShadow = () => { const r = K.A.lod[Math.min(detail.shadow, K.A.lod.length - 1)]; mesh.geometry.setDrawRange(r[0], r[1]); };
+    mesh.onBeforeRender = (r, s, cam) => pickLod(mesh, _g.setFromMatrixPosition(cam.matrixWorld).distanceTo(this.root.position), cam.mirror); mesh.onBeforeShadow = () => { const r = K.A.lod[Math.min(detail.shadow, K.A.lod.length - 1)]; mesh.geometry.setDrawRange(r[0], r[1]); };
     this.body.add(this.bones[0], mesh); mesh.bind(new THREE.Skeleton(this.bones, K.A.inv), new THREE.Matrix4());
     this.cur = new Float32Array(NF); this.tgt = new Float32Array(NF); this.ph = Math.random(); this.act = null; this.fall = 0; this.fallDir = 1; this.t = Math.random() * 10; this.aimW = 0; this.gripL = this.gripR = 0; this.sw = new Float32Array(16); this.py = 0; this.pv = V(); this.lp = V(); this.lag = V(); this.hx = 0; this.flinch = 0; this.fx = 0; this.run = 0; this.go = 0; this.ox = new Float32Array(NF); this.ov = new Float32Array(NF); this.last = new Float32Array(NF); this.key = ''; this.vel = V(); this.acc = V(); this.lr = 0; this.lp2 = V(NaN, 0, 0); this.feet = [0, 1].map(() => ({ on: 0, x: 0, z: 0, ox: 0, oz: 0 })); this.live = false; this.jog = 0; this.top = 0;
   }

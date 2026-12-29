@@ -95,3 +95,17 @@ export function enableDiagnostics() {
   window.__arrivalPerf = { snapshot: meter.snapshot, reset: meter.reset };
   return meter;
 }
+
+// Automatic quality, from the name the browser gives the graphics chip. Chips that share the computer's own memory
+// start on Low, cards of their own on Medium. High is always the player's choice.
+export function presetFor(chip = '') {
+  if (/swiftshader|llvmpipe|basic render|intel|mali|adreno|powervr|videocore|radeon(\(tm\))?( vega \d+| \d{3}m)? graphics/i.test(chip) && !/\barc\b.*\b[ab]\d{3}\b/i.test(chip)) return 'low';
+  return 'medium';
+}
+export function chipName() {
+  const gl = document.createElement('canvas').getContext('webgl2'),
+    info = gl?.getExtension('WEBGL_debug_renderer_info'),
+    name = gl ? gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return name;
+}

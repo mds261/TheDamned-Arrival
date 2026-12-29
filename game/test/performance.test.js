@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diagnostics, FrameSample, summarize } from '../src/performance.js';
+import { diagnostics, FrameSample, summarize, presetFor } from '../src/performance.js';
 
 test('reports wall-time FPS, median, nearest-rank p95 and worst frame without reordering input', () => {
   assert.deepEqual(summarize([]), { samples: 0 });
@@ -99,4 +99,19 @@ test('normal play and online invites never opt in or touch the DOM', async () =>
   } finally {
     delete globalThis.location;
   }
+});
+
+test('automatic quality starts shared-memory chips on Low and separate cards on Medium', () => {
+  for (const chip of [
+    'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'ANGLE (AMD, AMD Radeon 780M Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'Mali-G78', 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)'
+  ]) assert.equal(presetFor(chip), 'low', chip);
+  for (const chip of [
+    'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002503) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'ANGLE (AMD, AMD Radeon RX 6600 XT (0x000073FF) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics (0x000056A0) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)', ''
+  ]) assert.equal(presetFor(chip), 'medium', chip);
 });
