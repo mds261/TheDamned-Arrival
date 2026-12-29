@@ -29,3 +29,9 @@ Most of the cost so far came from a few large outputs, which stay in context and
     rtk test node --test
 
 Rebuild the bundle after every source change. Add `< /dev/null` to node and esbuild commands run from Bash.
+
+## Shared Immersion Update
+
+@AGENTS.md
+
+Use the shared task list in [docs/IMMERSION.md](docs/IMMERSION.md) for implementation and handoffs. Preserve the workflow above.

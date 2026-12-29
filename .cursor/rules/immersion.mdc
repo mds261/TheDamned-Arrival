@@ -1,0 +1,6 @@
+---
+description: Shared project workflow and Immersion Update priorities for The Damned
+alwaysApply: true
+---
+
+Follow the root AGENTS.md for project work. When asked to implement or continue the Immersion Update, read docs/IMMERSION.md, choose the next unblocked task within scope, and update that same checklist with verification and handoff notes. Keep reviews read-only. Preserve the existing build, saves and co-op behavior.
