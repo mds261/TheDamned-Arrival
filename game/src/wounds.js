@@ -35,7 +35,7 @@ function limbGeometry(c, bone) {
     mid.add(_a.fromBufferAttribute(P, a));
   }
   const G = new THREE.BufferGeometry();
-  for (const n of ['position', 'normal', 'uv', 'aCol', 'aMat']) if (g.attributes[n]) G.setAttribute(n, g.attributes[n]);
+  for (const n of ['position', 'normal', 'uv', 'aCol', 'aMat', 'aCrv']) if (g.attributes[n]) G.setAttribute(n, g.attributes[n]);
   G.setIndex(out);
   mid.multiplyScalar(3 / Math.max(3, out.length));
   return (store[bone] = { g: G, mid, n: out.length });

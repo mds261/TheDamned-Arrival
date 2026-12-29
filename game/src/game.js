@@ -1588,6 +1588,12 @@ export class Game {
   party() {
     return this.co ? [this.P, ...this.co.mates, ...this.allies] : [this.P, ...this.allies];
   }
+  // the shadows lamps throw behind whoever stands on the ground
+  throwShades() {
+    const L = [];
+    for (const b of [this.P, ...(this.co?.mates || []), ...this.allies, ...this.foes]) if (b.p && b.c?.root.visible && !b.dead && !b.down && !(b.air > 0) && !(b.c.fall > 0.1)) L.push({ p: b.p, h: b.c.h });
+    this.g.shades.update(L, this.g.pool, this.g.cam.position);
+  }
   // the closest player still on their feet
   nearest(p) {
     let b = this.P;
@@ -3430,6 +3436,7 @@ export class Game {
     });
     this.ui.tick(rdt);
     this.g.tick(dt, this.t, this.movie ? _a.copy(this.g.cam.position).setY(0) : P.p, rdt);
+    this.throwShades();
   }
 }
 Object.assign(Game.prototype, blackwater, orders, powers, arsenal, film, story, hunters, keyboard);

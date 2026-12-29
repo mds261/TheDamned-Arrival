@@ -3,6 +3,7 @@ import { World } from './world.js';
 import { claim, mapOf, MAPS } from './maps.js';
 import { Audio } from './audio.js';
 import { Game } from './game.js';
+import { bake } from './flesh.js';
 import { kind, KIND_NAMES, ACTOR_FILES, charUni, detail } from './characters.js';
 import { loadActor, loadActorTextures, fetchSkins } from './actor-assets.js';
 import { applyPhotoSurfaces, loadHdri, loadPhotoModels } from './assets.js';
@@ -115,6 +116,10 @@ async function prepare() {
   for (const name of KIND_NAMES) for (let v = 0; v < 3; v++) kind(name, v);
   detail.bias = { low: 0.6, medium: 1, high: 1.6 }[opt.q] || 1;
   detail.shadow = opt.q === 'high' ? 1 : 2;
+  detail.fine = opt.q === 'low' ? 0 : 1;
+  if (detail.fine) bake(gfx.r);
+  charUni.uRimD.value = gfx.rimD;
+  charUni.uRimC.value = gfx.rimC;
   const [dusk, night, dawn] = await optional(lighting, [{}, {}, {}]);
   gfx.hdri = { dusk: dusk.value, night: night.value, dawn: dawn.value };
   await progress(0.73, 'Raising the barricades');

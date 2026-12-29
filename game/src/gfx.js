@@ -2,6 +2,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import * as THREE from 'three';
 import { Storm } from './storm.js';
+import { Shades } from './shade.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -181,13 +182,15 @@ export class Gfx {
     this.rim = new THREE.DirectionalLight(0x7a9ab4, .48);
     this.rim.position.set(-18, 12, -22);
     this.rim.target = this.sun.target;
+    this.rimD = V(.7, .6, -.3);
+    this.rimC = new THREE.Color();
     this.scene.add(this.rim);
     this.pool = []; for (let i = 0; i < this.q.lights; i++) { const l = new THREE.PointLight(0xffffff, 0, 14, 1.8); this.scene.add(l); this.pool.push({ l, e: null, w: 0 }); } this.emit = [];
     this.flash = new THREE.PointLight(0xffc070, 0, 18, 1.6); this.scene.add(this.flash); this.torch = new THREE.SpotLight(0xffeccc, 0, 34, .46, .55, 1.3); this.torch.castShadow = q === 'high'; this.torch.shadow.mapSize.setScalar(1024); this.torch.shadow.bias = -.00045; this.torch.shadow.normalBias = .018; this.torch.shadow.camera.near = .5; this.scene.add(this.torch, this.torch.target);
     const depthTexture = new THREE.DepthTexture(4, 4); depthTexture.type = THREE.UnsignedIntType;
     this.rt = new THREE.WebGLRenderTarget(4, 4, { ...HDR, samples: this.q.msaa, depthTexture }); this.comp = new EffectComposer(r, this.rt); this.comp.addPass(new RenderPass(this.scene, this.cam));
-    this.ao = new ShaderPass({ uniforms: { tDiffuse: { value: null }, tDepth: { value: depthTexture }, uCamNear: { value: .08 }, uCamFar: { value: 700 }, uProj: { value: new THREE.Matrix4() }, uInvProj: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2(1, 1) }, uAmt: { value: this.q.ao ? .72 : 0 }, uSun: { value: new THREE.Vector2(.5, .72) }, uRay: { value: 0 }, uFlash: U.uFlash, uDof: { value: 0 }, uFoc: { value: 5 } }, vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `
-      uniform sampler2D tDiffuse,tDepth; uniform vec2 uSun; uniform float uCamNear,uCamFar,uAmt,uRay,uFlash,uDof,uFoc; uniform mat4 uProj,uInvProj; uniform vec2 uRes; varying vec2 v;
+    this.ao = new ShaderPass({ uniforms: { tDiffuse: { value: null }, tDepth: { value: depthTexture }, uCamNear: { value: .08 }, uCamFar: { value: 700 }, uProj: { value: new THREE.Matrix4() }, uInvProj: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2(1, 1) }, uAmt: { value: this.q.ao ? .72 : 0 }, uSunV: { value: V(0, 1, 0) }, uCon: { value: 0 }, uSun: { value: new THREE.Vector2(.5, .72) }, uRay: { value: 0 }, uFlash: U.uFlash, uDof: { value: 0 }, uFoc: { value: 5 } }, vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `
+      uniform sampler2D tDiffuse,tDepth; uniform vec2 uSun; uniform float uCamNear,uCamFar,uAmt,uRay,uFlash,uDof,uFoc; uniform mat4 uProj,uInvProj; uniform vec2 uRes; uniform vec3 uSunV; uniform float uCon; varying vec2 v;
       float depth(vec2 uv){ return texture2D(tDepth,uv).x; }
       vec3 viewPos(vec2 uv,float d){ vec4 c=uInvProj*vec4(uv*2.-1.,d*2.-1.,1.); return c.xyz/c.w; }
       vec3 shafts(){ if(uRay<.01) return vec3(0.); vec2 d=uSun-v; vec3 acc=vec3(0.); float j=fract(sin(dot(v,vec2(12.9898,78.233)))*43758.5453); for(int i=0;i<8;i++){ vec3 s=texture2D(tDiffuse,v+d*(float(i)+j)*.106).rgb; acc+=s*smoothstep(.55,1.4,dot(s,vec3(.3,.5,.2))); } return acc*.125*uRay*(.55+uFlash*.8); }
@@ -196,9 +199,12 @@ export class Gfx {
       vec3 lens(vec2 u){ float c0=coc(u), z0=lin(depth(u)); vec3 s=texture2D(tDiffuse,u).rgb; float w=1.; float j=fract(sin(dot(u,vec2(12.9898,78.233)))*43758.5453)*6.28; for(int i=1;i<29;i++){ float f=float(i), r=sqrt(f/28.); vec2 o=vec2(cos(f*2.39996+j*.25),sin(f*2.39996+j*.25))*r*uDof*vec2(uRes.y/uRes.x,1.)*.016; float c=coc(u+o), z=lin(depth(u+o)); float k=smoothstep(r*uDof-.12,r*uDof+.02,z<z0-.2?c:min(c,max(c0,.0)+.001*c)); vec3 q=min(texture2D(tDiffuse,u+o).rgb,vec3(6.)); k*=1.+dot(q,vec3(.2)); s+=q*k; w+=k; } return s/w; }
       void main(){ vec3 col=uDof>.01?lens(v):texture2D(tDiffuse,v).rgb; vec3 ray=shafts(); float d=depth(v); if(uAmt<.01||d>=.999){ gl_FragColor=vec4(col+ray,1.); return; }
         vec3 p=viewPos(v,d); vec3 dx=viewPos(v+vec2(1./uRes.x,0.),depth(v+vec2(1./uRes.x,0.)))-p; vec3 dy=viewPos(v+vec2(0.,1./uRes.y),depth(v+vec2(0.,1./uRes.y)))-p; vec3 n=normalize(cross(dx,dy));
+        float ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), con=0.;
+        // short shadows the shadow map is too coarse for: under a chin, a strap, a boot
+        if(uCon>0.&&-p.z<24.&&dot(n,uSunV)>-.1){ vec3 o=p+n*(.012-p.z*.0012); for(int i=0;i<9;i++){ float t=(float(i)+ign)/9.; vec3 s=o+uSunV*(.015+.38*t*t); vec4 c=uProj*vec4(s,1.); vec2 u=c.xy/c.w*.5+.5; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.) break; float z=lin(depth(u)), k=-s.z-z; if(k>.012-p.z*.0012&&k<.3){ con=1.-t*.75; break; } } con*=smoothstep(24.,14.,-p.z); }
         float occ=0., rad=clamp(.065*uRes.y*uProj[1][1]/max(.2,-p.z),1.6,13.);
-        for(int i=0;i<8;i++){ float a=float(i)*2.39996; vec2 off=vec2(cos(a),sin(a))*(.6+float(i)*.18)*rad/uRes; float sd=depth(v+off); vec3 sp=viewPos(v+off,sd); vec3 dir=sp-p; float dist=length(dir); float nd=max(dot(n,dir/max(dist,1e-4))-.085,0.); occ+=nd*(1.-smoothstep(.015,.55,dist)); }
-        occ=clamp(1.-occ/8.*1.55,0.,1.); col*=mix(1.,occ,uAmt); gl_FragColor=vec4(col+ray,1.); }` }); this.ao.enabled = !!this.q.ao; this.comp.addPass(this.ao); { const ao = this.ao, base = ao.render.bind(ao); ao.render = (renderer, writeBuffer, readBuffer, dt, maskActive) => { ao.uniforms.tDepth.value = readBuffer.depthTexture || depthTexture; base(renderer, writeBuffer, readBuffer, dt, maskActive); }; }
+        for(int i=0;i<10;i++){ float a=float(i)*2.39996+ign*1.6; vec2 off=vec2(cos(a),sin(a))*(.45+float(i)*.17)*rad/uRes; float sd=depth(v+off); vec3 sp=viewPos(v+off,sd); vec3 dir=sp-p; float dist=length(dir); float nd=max(dot(n,dir/max(dist,1e-4))-.085,0.); occ+=nd*(1.-smoothstep(.015,.55,dist)); }
+        occ=clamp(1.-occ/10.*1.7,0.,1.); float hot=smoothstep(.7,2.2,dot(col,vec3(.3,.5,.2))); col*=mix(1.,occ,uAmt*(1.-hot))*(1.-con*uCon*(1.-hot)); gl_FragColor=vec4(col+ray,1.); }` }); this.ao.enabled = !!this.q.ao; this.comp.addPass(this.ao); { const ao = this.ao, base = ao.render.bind(ao); ao.render = (renderer, writeBuffer, readBuffer, dt, maskActive) => { ao.uniforms.tDepth.value = readBuffer.depthTexture || depthTexture; base(renderer, writeBuffer, readBuffer, dt, maskActive); }; }
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .28, .42, 1.28); const bs = this.bloom.setSize.bind(this.bloom); this.bloom.setSize = (w, h) => bs(w * .5 | 0, h * .5 | 0); for (const t of [this.bloom.renderTargetBright, ...this.bloom.renderTargetsHorizontal, ...this.bloom.renderTargetsVertical]) Object.assign(t.texture, HDR); this.comp.addPass(this.bloom);
     s.autoUpdate = false; s.needsUpdate = true;
     this.grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uT: U.uT, uHurt: { value: 0 }, uSense: { value: 0 }, uFade: { value: 0 }, uExp: { value: 1.25 }, uAsp: { value: 1.7 }, uLow: { value: 0 }, uWarm: { value: 0 }, uBlood: { value: 0 }, uRain: { value: 1 }, uWv: { value: new THREE.Vector4() }, uRage: { value: 0 } }, vertexShader: 'varying vec2 vv; void main(){vv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `
@@ -211,7 +217,7 @@ export class Gfx {
         if(uRage>.01){ float e=smoothstep(.06,.5,r)*(.75+.25*sin(uT*7.)); x=mix(x,x*vec3(1.3,.88,.82),uRage*.6); x+=vec3(.36,.02,.0)*e*uRage*(.3+l); } float drop=0.; if(uRain>.01) for(int i=0;i<4;i++){ float fi=float(i); vec2 p=vec2(h(vec2(fi,2.1)), fract(h(vec2(fi,7.7))+uT*(.08+h(vec2(fi,3.3))*.12))); p.x=p.x*.92+.04; vec2 d=(v-p)*vec2(uAsp,1.); float m=smoothstep(.045,.0,length(d*vec2(1.,1.6))); drop=max(drop,m); }
         x+=drop*uRain*.08; x+=(h(v*vec2(911.,577.)+fract(uT)*13.)-.5)*.024; x=mix(x,vec3(l)*.7+vec3(.18,.012,.02),uBlood*.42); gl_FragColor=vec4(x*(1.-uFade),1.); }` }); this.comp.addPass(this.grade);
     if (this.q.smaa) { this.smaa = new SMAAPass(); this.comp.addPass(this.smaa); } else if (!this.q.msaa) { this.fx = new ShaderPass(FXAAShader); this.comp.addPass(this.fx); }
-    this.ref = new THREE.WebGLRenderTarget(4, 4, HDR); U.uRef.value = this.ref.texture; this.sky(); this.rain(); this.particles(); this.decals(); this.env(); this.resize(); addEventListener('resize', () => this.resize());
+    this.ref = new THREE.WebGLRenderTarget(4, 4, HDR); U.uRef.value = this.ref.texture; this.shades = new Shades(this.scene); this.sky(); this.rain(); this.particles(); this.decals(); this.env(); this.resize(); addEventListener('resize', () => this.resize());
   }
   // Bake static footprints once so vehicles and walls sit firmly on wet ground.
   bakeContact(colliders) {
@@ -342,6 +348,7 @@ export class Gfx {
     const r = this.r, c = this.cam; r.info.reset(); c.updateMatrixWorld(); this.fn = (this.fn || 0) + 1; if (this.q.sh > 2048 || this.fn % 2 === 0) this.sun.shadow.needsUpdate = true;
     if (this.detail) { const far = { 0.75: 52, 1: 72 }[this.q.px] || 110, p = c.position; for (const o of this.detail) { const s = o.geometry.boundingSphere; o.visible = s.center.distanceTo(p) - s.radius < far; } }
     if (this.q.refl) { const R = this.refCam, p = V().setFromMatrixPosition(c.matrixWorld), d = c.getWorldDirection(V()), up = V(0, 1, 0).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion())); R.position.set(p.x, -p.y, p.z); R.up.set(up.x, -up.y, up.z); R.lookAt(p.x + d.x, -(p.y + d.y), p.z + d.z); R.projectionMatrix.copy(c.projectionMatrix); R.projectionMatrixInverse.copy(c.projectionMatrixInverse); R.near = c.near; R.far = c.far; R.layers.set(0); R.updateMatrixWorld(); R.matrixWorldInverse.copy(R.matrixWorld).invert(); U.uRefM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(R.projectionMatrix).multiply(R.matrixWorldInverse); r.setRenderTarget(this.ref); r.clear(); r.render(this.scene, R); r.setRenderTarget(null); }
+    { const d = this.rimD.copy(this.shadowDirection).transformDirection(c.matrixWorldInverse), s = d.x < 0 ? -1 : 1; if (this.ao) { this.ao.uniforms.uSunV.value.copy(d); this.ao.uniforms.uCon.value = this.q.ao ? .46 : 0; } this.rimD.set(s * Math.max(.62, Math.abs(d.x)), .62, -.28).normalize(); this.rimC.copy(this.skyU.uHor.value).lerp(this.rim.color, .55).multiplyScalar(.55 + this.rim.intensity * 1.3); }
     if (this.ao) { this.ao.uniforms.uProj.value.copy(c.projectionMatrix); this.ao.uniforms.uInvProj.value.copy(c.projectionMatrixInverse); this.ao.uniforms.uCamNear.value = c.near; this.ao.uniforms.uCamFar.value = c.far; }
     if (this.q.rays) { const sp = this.shadowDirection.clone().multiplyScalar(80).add(c.position); sp.project(c); this.ao.uniforms.uSun.value.set(sp.x * .5 + .5, sp.y * .5 + .5); this.ao.uniforms.uRay.value = sp.z < 1 ? .22 + U.uFlash.value * .2 : 0; }
     this.comp.render();

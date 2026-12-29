@@ -39,15 +39,19 @@ export function adorn(A, name, joints) {
     return vertices.length / 3 - 1;
   }
   // Tapered rings along a curved horn, with a darker root and a polished point.
-  function spur(path, r, tip, metal = false) {
-    const n = 6,
-      axis = path.at(-1).clone().sub(path[0]).normalize();
-    const ref = Math.abs(axis.z) < 0.9 ? V(0, 0, 1) : V(0, 1, 0);
-    const u = V().crossVectors(axis, ref).normalize(),
-      v = V().crossVectors(axis, u);
+  function spur(key, r, tip, metal = false, rings = 13, n = 8) {
+    const line = new THREE.CatmullRomCurve3(key),
+      path = line.getPoints(rings - 1);
+    const u = V(),
+      v = V();
     path.forEach((p, i) => {
       const t = i / (path.length - 1),
-        radius = r * (1 - 0.985 * t);
+        // growth ridges, fading toward the point
+        radius = r * Math.pow(1 - 0.985 * t, 0.82) * (1 + (rings > 8 ? (i % 2 ? 0.075 : -0.075) * (1 - t) : 0));
+      const axis = line.getTangent(t);
+      if (!i) u.crossVectors(axis, Math.abs(axis.z) < 0.9 ? V(0, 0, 1) : V(0, 1, 0));
+      u.addScaledVector(axis, -u.dot(axis)).normalize();
+      v.crossVectors(axis, u);
       const color = tip.map((a, k) => Math.round(ebony[k] * (1 - t) + a * t));
       const base = vertices.length / 3;
       for (let j = 0; j < n; j++) {
@@ -67,6 +71,33 @@ export function adorn(A, name, joints) {
         }
       }
     });
+  }
+  // Spines that break through the skin: grown from the body's own surface, so they follow every muscle.
+  function spines(names, pick, gap, length, r) {
+    const P = A.g.attributes.position,
+      N = A.g.attributes.normal,
+      J = A.g.attributes.skinIndex,
+      C = A.g.attributes.aCol,
+      set = new Set(names.map((b) => joints[b])),
+      taken = [];
+    for (let i = 0; i < P.count; i++) {
+      const j = J.getX(i);
+      if (!set.has(j) || C.getW(i) < 0.5) continue;
+      const p = V().fromBufferAttribute(P, i),
+        d = V(N.getX(i), N.getY(i), N.getZ(i));
+      if (!pick(p, d) || taken.some((q) => q.distanceTo(p) < gap)) continue;
+      taken.push(p);
+      joint = j;
+      const k = length * (0.7 + 0.5 * Math.abs(Math.sin(i * 12.9)));
+      spur(
+        [p.clone().addScaledVector(d, -0.012), p.clone().addScaledVector(d, k * 0.5).add(V(0, k * 0.1, 0)), p.clone().addScaledVector(d, k * 0.85).add(V(0, k * 0.55, 0))],
+        r,
+        bone,
+        false,
+        4,
+        5
+      );
+    }
   }
   function wing() {
     const scale = lord ? 1 : pale ? 0.83 : 0.38;
@@ -130,19 +161,19 @@ export function adorn(A, name, joints) {
     at('neck', s);
     joint = joints.chest;
     if (winged) wing();
-    if (lord || knight || name === 'brute' || name === 'ripper' || name === 'stalker') {
-      const width = name === 'brute' ? 0.31 : 0.216;
+    if (lord || knight || name === 'ripper' || name === 'stalker') {
+      const width = 0.216;
       for (let i = 0; i < 4; i++) {
         const x = width - 0.045 * i,
           y = -0.13 - 0.087 * i,
-          reach = (name === 'brute' ? 0.385 : 0.26) - i * 0.03;
+          reach = 0.26 - i * 0.03;
         spur(
           [
             point(x, y, -0.035),
             point(x + 0.09, y + 0.075, -0.19),
             point(x + reach, y + reach, -0.24 - i * 0.044)
           ],
-          name === 'brute' ? 0.105 : 0.066,
+          knight || lord ? 0.062 : 0.04,
           knight || lord ? iron : bone,
           knight || lord
         );
@@ -158,6 +189,12 @@ export function adorn(A, name, joints) {
         !pale
       );
       spur([point(0.05, 0.1, 0.04), point(0.076, 0.19, 0), point(0.09, h * 0.81, 0.06)], 0.044, iron, true);
+    } else if (name === 'brute') {
+      // a bull's horns: out, forward, then up
+      spur([point(0.055, 0.115, 0.02), point(0.14, 0.15, -0.02), point(0.235, 0.135, -0.005), point(0.3, 0.17, 0.065), point(0.315, 0.26, 0.115), point(0.28, 0.35, 0.115)], 0.058, bone, false, 25, 10);
+      for (let i = 0; i < 3; i++) spur([point(0.035 + i * 0.012, 0.165 - i * 0.03, 0.05 - i * 0.055), point(0.05 + i * 0.016, 0.21 - i * 0.03, 0.03 - i * 0.07), point(0.055 + i * 0.02, 0.245 - i * 0.03, -0.01 - i * 0.09)], 0.017, bone, false, 5, 6);
+      spines(s < 0 ? ['armR', 'foreR'] : ['armL', 'foreL'], (p, d) => d.x * Math.sign(p.x) > 0.35 && d.z < 0.1 && d.z > -0.9, 0.07, 0.085, 0.017);
+      if (s < 0) spines(['chest', 'spine', 'neck', 'clavL', 'clavR'], (p, d) => d.z < -0.35 && (Math.abs(p.x) < 0.03 || Math.abs(Math.abs(p.x) - 0.17) < 0.03), 0.085, 0.13, 0.024);
     } else if (name === 'spitter') {
       for (let i = 0; i < 4; i++)
         spur(
@@ -169,6 +206,7 @@ export function adorn(A, name, joints) {
       spur([point(0.071, 0.035, 0.004), point(0.115, 0.065, -0.025), point(0.168, 0.135, -0.091)], 0.038, bone);
     }
   }
+  if (name === 'stalker' || name === 'ripper') spines(['chest', 'spine', 'neck', 'hips'], (p, d) => d.z < -0.4 && Math.abs(p.x) < 0.02, 0.055, 0.09, 0.015);
   const g = A.g,
     start = g.attributes.position.count;
   const addition = new THREE.BufferGeometry();
