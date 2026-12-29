@@ -1,12 +1,18 @@
 import { clamp, V, dist2 } from './util.js';
 
-const stages = ['Human', 'Quickened', 'Half-blood', 'Turned'];
+const stages = ['Human', 'Quickened', 'Half-blood', 'Turned', 'Ascended'];
 const effects = [
-  'Vampire wounds spread corruption.',
-  'Faster stamina recovery and longer senses.',
+  'Dressings heal 15 more. The crew trusts you and hits 15% harder. Vampire wounds spread corruption.',
+  'Faster stamina recovery and longer senses. The crew no longer goes the extra mile.',
   'Regenerate outside combat. UV burns.',
-  'Stronger axes and rapid healing. UV sears. The crew keeps its distance.'
+  'Blades hit 35% harder and you heal fast. Hunger grows: feed with finishers. Dressings half work, UV sears, the crew keeps its distance.',
+  'All of Turned, claws do 30% less, blades drink, and N leaps, climbs or turns you to mist. Every gift costs hunger. UV burns worst of all.'
 ];
+// Hunger only belongs to the Turned and the Ascended: full in about six minutes, never deadly by itself.
+export const HUNGER = { rate: 100 / 360, slow: 60, fed: 45 };
+export const hungry = (S) => stage(S) >= 3 && (S.hunger || 0) >= HUNGER.slow;
+export const dressing = (S) => Math.round((55 + (stage(S) ? 0 : 15) + (S.district?.clinic && stage(S) < 3 ? 20 : 0)) * (stage(S) >= 3 ? 0.5 : 1));
+export const trust = (S) => (stage(S) >= 3 ? 0.85 : stage(S) ? 1 : 1.15);
 const facilities = {
   clinic: ['Infirmary', 'Medkits heal 20 more. Cheaper suppression.', { cloth: 4, alcohol: 2 }],
   works: ['Foundry', 'Reload 8 shells and 16 rounds each dawn.', { scrap: 7, parts: 2 }],
@@ -47,8 +53,17 @@ const points = {
   vault: { x: 28, y: 0, z: -90, label: 'Enter the Ossuary', hint: 'Find the red seal east of the cathedral doors.' },
   exit: { x: 24, y: 0, z: -101.6, label: 'Return to the plaza' }
 };
-export const stage = (S) => Math.min(3, Math.floor((S.corruption || 0) / 25));
+// Reaching 100% is not enough to ascend. It takes a choice, so saves from before it existed stay Turned.
+export const stage = (S) => (S.ascended && S.corruption >= 100 ? 4 : Math.min(3, Math.floor((S.corruption || 0) / 25)));
 export const bloodLabel = (S) => stages[stage(S)] + ' · ' + Math.floor(S.corruption || 0) + '%';
+export const bloodLine = (S) => (stage(S) >= 3 ? bloodLabel(S) + ' · Hunger ' + Math.floor(S.hunger || 0) + '%' : 'Corruption · ' + bloodLabel(S));
+// what a dose would do, said before it is taken
+export function foretell(S, amount) {
+  const to = { ...S, corruption: clamp((S.corruption || 0) + amount, 0, 100) };
+  return stage(to) === stage(S)
+    ? `Stays ${stages[stage(S)]} at ${Math.floor(to.corruption)}%.`
+    : `Becomes ${stages[stage(to)]} at ${Math.floor(to.corruption)}%: ${effects[stage(to)]}`;
+}
 export const inCrypt = (p) => p.x > 17 && p.x < 31 && p.z < -100 && p.z > -135;
 export const nextSite = (S) =>
   S.map ? null : !S.district?.relay ? 'relay' : !S.district.rescue ? 'rescue' : !S.district.vault ? 'vault' : null;
@@ -60,7 +75,8 @@ export const epilogue = (S) =>
     'At the gate, Ines counts one more human heartbeat.',
     'You hear the next convoy long before its lights reach the bridge.',
     'Your wounds close before Ines can bind them. She hides the bandages.',
-    'The gate stays shut. From the roofs, you guard the people who fear you.'
+    'The gate stays shut. From the roofs, you guard the people who fear you.',
+    'No one opens the gate, and nothing that hunts dares come near it. You are why, on both counts.'
   ][stage(S)] + (S.district?.rescue ? ' Two survivors from the metro answer roll call.' : '');
 const flags = ['clinic', 'works', 'garden', 'relay', 'rescue', 'vault'];
 export const packDistrict = (S) => flags.map((k) => (S.district?.[k] ? 1 : 0));
@@ -72,14 +88,18 @@ export function applyDistrict(S, row) {
 export function bloodSkin(c, n) {
   if (!c?.u || c.bloodStage === n) return;
   c.bloodStage = n;
-  c.u.uTaint.value = n / 3;
+  c.u.uTaint.value = Math.min(1, n / 3);
   c.u.uEye.value = n >= 2 ? 1 : 0;
-  c.u.uIris.value.set(n >= 2 ? 0xff2308 : 0x4a6a78);
+  c.u.uIris.value.set(n === 4 ? 0xb040ff : n >= 2 ? 0xff2308 : 0x4a6a78);
 }
 export function resetDistrict(G) {
   const S = G.S;
   applyDistrict(S, packDistrict(S));
   S.corruption = Number.isFinite(S.corruption) ? clamp(S.corruption, 0, 100) : 0;
+  S.ascended = S.ascended === true;
+  S.hunger = Number.isFinite(S.hunger) ? clamp(S.hunger, 0, 100) : 0;
+  S.fed = Number.isInteger(S.fed) ? clamp(S.fed, 0, 999) : 0;
+  G.P.mist = G.P.giftT = 0;
   S.samples = Number.isInteger(S.samples) ? clamp(S.samples, 0, 12) : 0;
   if (!paths[S.who]?.some(([k]) => k === S.path)) S.path = null;
   G.districtRun = { delay: 0, wet: 0, uv: 0, pack: 0, ward: false, radio: false, signal: 0 };
@@ -96,6 +116,7 @@ export function infect(G, amount) {
   const S = G.S,
     before = stage(S);
   S.corruption = clamp(S.corruption + amount, 0, 100);
+  if (stage(S) < 3) S.hunger = 0;
   if (stage(S) !== before) {
     bloodSkin(G.P.c, stage(S));
     G.ui.news(bloodLabel(S));
@@ -131,6 +152,12 @@ export function districtKill(G, e, o, mine) {
   const { S, P } = G;
   if (mine && !o.ally && ['gun', 'bolt', 'axe', 'heavy', 'exec'].includes(o.type)) {
     S.samples = Math.min(12, S.samples + 1);
+    if (o.type === 'exec' && stage(S) >= 3) {
+      S.hunger = Math.max(0, (S.hunger || 0) - HUNGER.fed);
+      P.hp = Math.min(P.max, P.hp + 25);
+      if (stage(S) === 4) S.fed = (S.fed || 0) + 1;
+      G.ui.toast(stage(S) < 4 ? 'Fed' : S.fed === 3 ? 'Fed · you can turn to mist' : S.fed === 6 ? 'Fed · you can climb low roofs' : 'Fed');
+    }
     if (S.path === 'executioner' && ['axe', 'heavy'].includes(o.type)) P.hp = Math.min(P.max, P.hp + 12);
   }
   if (mine && o.silent && S.path === 'assassin') G.award(20);
@@ -331,12 +358,39 @@ export function districtTick(G, dt) {
     if (r.uv <= 0) {
       r.uv = 1;
       G.ui.toast('UV burn · leave the beam');
-      G.hurtP(n === 3 ? 8 : 4, null, true);
+      G.hurtP(n === 4 ? 12 : n === 3 ? 8 : 4, null, true);
     }
   } else {
     r.uv = 0;
-    if (n >= 2 && r.delay <= 0) P.hp = Math.min(P.max, P.hp + dt * (n === 3 ? 2.6 : 1.3));
+    if (n >= 2 && r.delay <= 0 && !hungry(S)) P.hp = Math.min(P.max, P.hp + dt * (n >= 3 ? 2.6 : 1.3));
   }
+  if (n >= 3) {
+    const was = S.hunger || 0;
+    S.hunger = Math.min(100, was + HUNGER.rate * dt);
+    if (was < HUNGER.slow && S.hunger >= HUNGER.slow) G.ui.toast('Hungry · healing and stamina slow until you feed');
+    if (was < 100 && S.hunger >= 100) G.ui.toast('Starving · finish a vampire, or suppress the blood');
+    // starving wears you down to a third, never to death
+    if (S.hunger >= 100 && P.hp > P.max * 0.34) P.hp = Math.max(P.max * 0.34, P.hp - 1.2 * dt);
+  }
+  greet(G, n);
+}
+// Saint 09 looks at your eyes first. One greeting for each day and each change.
+const GREET = [
+  [['INES', 'Still warm. Good. Sit down, there is tea, and nobody here is going to count your teeth.'], ['INES', 'You could have taken the easy way. Everyone in here knows you did not.']],
+  [['INES', 'Your eyes caught the lamp just now. Do not tell the others. Do not make it worse.']],
+  [['INES', 'Stay on the left of the lights, please. I know what they do to you.'], ['INES', 'There is cloth and spirits in the stash. That is not a hint. Yes, it is.']],
+  [['INES', 'That is close enough. Your bed is by the gate now. The infirmary stays locked.'], ['INES', 'They sleep in shifts when you are home. I told them it is for the horde.']],
+  [['INES', 'I can hear every dead thing in the street go quiet when you come home. I will keep the lamps on. Forgive me.']]
+];
+function greet(G, n) {
+  const { S } = G,
+    key = (S.nights || 0) + ':' + n;
+  if (S.map || S.night || !S.gen || S.greet === key || !G.atHome() || (!n && !S.nights)) return;
+  // people notice a change at once, and good news only once
+  const first = !S.greet || S.greet.split(':')[1] !== String(n);
+  S.greet = key;
+  const L = GREET[n];
+  if (first || n >= 2) G.ui.say(...L[first ? 0 : L.length - 1]);
 }
 
 export function construction(G, key) {
@@ -383,11 +437,11 @@ export function renderDistrict(G, refresh) {
   };
   title(
     'Corruption · ' + bloodLabel(S),
-    effects[stage(S)] + ' 25% senses · 50% regeneration and UV risk · 75% transformation.'
+    effects[stage(S)] + (stage(S) >= 3 ? ` Hunger ${Math.floor(S.hunger || 0)}%.` : '') + ' Stages change at 25, 50 and 75%.'
   );
   option(
     'Embrace · +25%',
-    S.samples + ' / 4 blood samples from kills',
+    S.samples + ' / 4 blood samples from kills. ' + foretell(S, 25),
     'Drink',
     S.samples >= 4 && S.corruption < 100,
     () => {
@@ -400,7 +454,7 @@ export function renderDistrict(G, refresh) {
   const cure = D.clinic ? { cloth: 1 } : { cloth: 1, alcohol: 1 };
   option(
     'Suppress · −30%',
-    D.clinic ? '1 cloth' : '1 cloth + 1 spirits',
+    (D.clinic ? '1 cloth' : '1 cloth + 1 spirits') + '. ' + foretell(S, -30),
     'Treat',
     S.corruption > 0 && G.can(cure),
     () => {
@@ -410,6 +464,23 @@ export function renderDistrict(G, refresh) {
       }
     }
   );
+  if (stage(S) === 3 && !S.ascended)
+    option(
+      'Ascend',
+      `At 100%, with 8 samples and one night survived. ${S.samples} / 8. ${effects[4]} Suppress at any time to come back.`,
+      'Ascend',
+      S.corruption >= 100 && S.samples >= 8 && S.nights > 0,
+      () => {
+        if (S.corruption < 100 || S.samples < 8 || !S.nights || S.ascended) return;
+        S.samples -= 8;
+        S.ascended = true;
+        S.hunger = 0;
+        infect(G, 0);
+        bloodSkin(G.P.c, 4);
+        G.ui.news(bloodLabel(S));
+        G.a.play('growl', G.P.p);
+      }
+    );
   title('Specialization', S.path ? 'Active for this run.' : 'Choose one for 1 skill point this run.');
   for (const [id, name, desc] of paths[S.who] || paths.hunter) {
     if (!S.path || S.path === id)

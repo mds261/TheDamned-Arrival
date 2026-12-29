@@ -8,7 +8,7 @@ const COMMON = [
   ['KeyQ', 'Parry'], ['KeyR', 'Reload'], ['Digit1', 'Shotgun'], ['Digit2', 'Carbine'], ['Digit3', 'Crossbow'],
   ['Digit4', 'Axes or cleaver'], ['Digit5', 'Purge charge or fire bottle'], ['KeyY', 'Fury, when the bar is full'],
   ['KeyF', 'Finish, silent kill, leap'], ['KeyE', 'Use, loot, revive'], ['KeyB', 'Build or repair, hold'],
-  ['KeyG', 'Throw'], ['KeyH', 'Use dressing'], ['KeyX', 'Hunter sense'], ['KeyT', 'Flashlight'],
+  ['KeyG', 'Throw'], ['KeyH', 'Use dressing'], ['KeyX', 'Hunter sense'], ['KeyN', 'Blood gift, once Ascended'], ['KeyT', 'Flashlight'],
   ['Tab', 'Satchel, craft, skills'], ['KeyZ', 'Orders for your allies'], ['KeyM', 'Map and journal'], ['Chat', 'Chat in online games'], ['KeyP', 'Pause']
 ];
 // second keys for the same action, given up when the action or the key is changed
@@ -18,7 +18,7 @@ const SPARE = { ShiftRight: 'ShiftLeft', KeyI: 'Tab', KeyJ: 'KeyM' },
 // the names used in hints and prompts
 const SAID = {
   SHIFT: 'ShiftLeft', SPACE: 'Space', TAB: 'Tab', J: 'KeyM', 1: 'Digit1', 2: 'Digit2', 3: 'Digit3', 4: 'Digit4', 5: 'Digit5',
-  ...Object.fromEntries([...'CEFRQVBHGTZXYMP'].map((c) => [c, 'Key' + c]))
+  ...Object.fromEntries([...'CEFRQVBHGTZXYMPN'].map((c) => [c, 'Key' + c]))
 };
 const NAMES = {
   ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', AltLeft: 'Alt', AltRight: 'Right Alt',

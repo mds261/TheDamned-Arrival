@@ -1,4 +1,4 @@
-import { bloodLabel, contract, inCrypt, nextSite, renderDistrict, sitePin } from './district.js';
+import { bloodLabel, bloodLine, contract, inCrypt, nextSite, renderDistrict, sitePin } from './district.js';
 import { logEvent } from './state.js';
 import { TONICS, TEMPER, omen, OMEN } from './blackwater.js';
 import { drawMap, drawPerimeter } from './district-map.js';
@@ -123,7 +123,7 @@ export class UI {
     this.txt('#hp', `${Math.max(0, Math.ceil(P.hp))} / ${P.max}`);
     this.txt('#state', P.hid ? 'Hidden' : P.crouch > 0.5 ? 'Crouched' : P.winded ? 'Winded' : '');
     this.txt('#lvl', S.lvl);
-    this.txt('#bloodState', S.corruption ? 'Corruption · ' + bloodLabel(S) : '');
+    this.txt('#bloodState', S.corruption ? bloodLine(S) : '');
     const threat = clamp(S.world.threat);
     $('#threatFill').style.width = 100 * threat + '%';
     this.txt(

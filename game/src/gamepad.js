@@ -188,6 +188,12 @@ export class Controller {
       this.sprint = false;
       G.rage();
     }
+    // held a moment, the right stick is the blood gift instead
+    this.r3 = now.R3 && !this.both ? (this.r3 || 0) + dt : 0;
+    if (this.r3 > 0.32 && G.ascendedNow()) {
+      this.both = true;
+      G.key('KeyN');
+    }
     if (this.up('R3') && !this.both) G.key('KeyX');
     if (!now.L3 && !now.R3) this.both = false;
     // aim and attack behave exactly like the two mouse buttons

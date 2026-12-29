@@ -173,7 +173,8 @@ class Mate extends Body {
     this.gunK = ARMS[v[7]] || 'shotgun';
     this.fury = clamp(v[9], 0, 20);
     this.become(WHO[v[8]] || 'hunter');
-    bloodSkin(this.c, (f >> 6) & 3);
+    bloodSkin(this.c, f & 256 ? 4 : (f >> 6) & 3);
+    this.mist = Boolean(f & 512);
     return true;
   }
   update(dt) {
@@ -314,7 +315,8 @@ class Puppet extends Foe {
     }
     this.dist = this.p.distanceTo(P.p);
     this.vis = this.dist < 58;
-    c.root.visible = this.dist < 80;
+    c.root.visible = this.dist < 80 && !this.mist;
+    if (this.mist && this.dist < 40 && Math.random() < dt * 60) G.g.puff(this.p.clone().setY(this.p.y + Math.random() * 1.6), 1, { c: [0.2, 0.09, 0.32], a: 0.6, sp: 0.5, s: 0.32, life: 0.8, g: -0.2, grow: 0.6, j: 0.4 });
     this.t += dt;
     this.healthT -= dt;
     if (this.fl > 0 && (this.fl -= dt) <= 0) c.u.uFlash.value.setRGB(0, 0, 0);
@@ -461,7 +463,7 @@ export class Coop {
   }
   me() {
     const { P, S } = this.G,
-      f = (P.down ? 1 : 0) | (P.dead ? 2 : 0) | (P.torch ? 4 : 0) | (P.hid ? 8 : 0) | (this.G.bigBlade() ? 16 : 0) | (P.rage > 0 ? 32 : 0) | (stage(S) << 6);
+      f = (P.down ? 1 : 0) | (P.dead ? 2 : 0) | (P.torch ? 4 : 0) | (P.hid ? 8 : 0) | (this.G.bigBlade() ? 16 : 0) | (P.rage > 0 ? 32 : 0) | (Math.min(3, stage(S)) << 6) | (stage(S) === 4 ? 256 : 0) | (P.mist > 0 ? 512 : 0);
     return [r2(P.p.x), r2(P.p.y), r2(P.p.z), r2(P.yaw), Math.ceil(P.hp), P.max, f, Math.max(0, ARMS.indexOf(P.gun)), WHO.indexOf(whoIs(S.who)), Math.max(0, r2(P.rage)), ...pose(P.c)];
   }
 

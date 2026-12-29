@@ -1,4 +1,4 @@
-import { dawnDistrict, districtKill, districtTick, districtUse, resetDistrict, stage, wounded, inCrypt } from './district.js';
+import { dawnDistrict, districtKill, districtTick, districtUse, resetDistrict, stage, hungry, dressing, wounded, inCrypt } from './district.js';
 import * as THREE from 'three';
 import { changeMap, claim, mapOf, rain } from './maps.js';
 import { blackwater, harborWave, omen, DAY, TEMPER, reach } from './blackwater.js';
@@ -26,6 +26,7 @@ import { translate } from './keys.js';
 import { Breakables } from './breakables.js';
 import { Chat } from './chat.js';
 import { story } from './story.js';
+import { ascended, GIFTS } from './ascend.js';
 import { direct } from './staging.js';
 import { NestField } from './nests.js';
 import { ThreatDirector } from './director.js';
@@ -439,6 +440,7 @@ export class Game {
     if (k === 'KeyH') this.soon('heal');
     if (k === 'KeyG') this.soon('throwP');
     if (k === 'KeyX') this.sense();
+    if (k === 'KeyN') this.bloodGift();
     if (k === 'Space') this.dodge();
     if (k === 'KeyQ') this.parry();
     if (this.keyDown(k)) return;
@@ -592,7 +594,7 @@ export class Game {
     return (
       (1 + (S.up.axe1 ? 0.25 : 0) + (S.up.axe2 ? 0.25 : 0)) * (S.sk.edge ? 1.2 : 1) *
       (this.red() ? 1.5 : 1) * (1 + (S.lvl - 1) * 0.03) *
-      (S.district?.vault ? 1.15 : 1) * (stage(S) === 3 ? 1.35 : 1) *
+      (S.district?.vault ? 1.15 : 1) * (stage(S) >= 3 ? 1.35 : 1) *
       (S.path === 'berserker' && this.P.hp < this.P.max / 2 ? 1.4 : 1)
     );
   }
@@ -617,7 +619,7 @@ export class Game {
   swing(k) {
     const P = this.P;
     if (P.roll > 0 || P.ex) return this.later('swing', k);
-    if (this.busy() || P.aim > 0.5) return;
+    if (this.busy() || P.aim > 0.5 || P.mist > 0) return;
     const prey = k === 'light' && this.lungeAt();
     if (prey) return this.lunge(prey);
     const A = P.c.act;
@@ -706,6 +708,7 @@ export class Game {
         n++;
       }
     if (this.props.swing(P, R, third ? B.wide : B.arc, k === 'heavy' ? 30 : 14)) n++;
+    this.siphon(n);
     if (n) {
       this.hitT = 0.12;
       this.hitKind = 'hit';
@@ -782,7 +785,7 @@ export class Game {
   }
   hurtP(d, e, un) {
     const P = this.P;
-    if (P.dead || P.down || P.ex || this.god || (this.co && P.inv > 0)) return;
+    if (P.dead || P.down || P.ex || this.god || P.mist > 0 || (this.co && P.inv > 0)) return;
     if (P.tw && P.tw.kill) return;
     if (P.roll > 0 && P.roll < 0.75) {
       if (e && !P.pd) {
@@ -817,6 +820,7 @@ export class Game {
     if (e && !un && P.parT <= 0 && P.parT > -0.22) this.ui.toast('Parried too early');
     d *= (this.S.up.coat ? 0.8 : 1) * (DIFFICULTY[this.opt?.diff] || DIFFICULTY.hunter)[1] * (this.red() ? 0.6 : 1);
     if (this.pow('heart')) d *= 0.5;
+    if (e && this.ascendedNow()) d *= 0.7;
     d = this.shelter(P.p, d);
     if (this.S.path === 'guardian' && this.inside(P.p)) d *= 0.75;
     wounded(this, d, e);
@@ -860,7 +864,7 @@ export class Game {
     P.useF = () => {
       if (!this.count('medkit')) return;
       this.S.inv.medkit--;
-      P.hp = Math.min(P.max, P.hp + (this.S.district.clinic ? 75 : 55));
+      P.hp = Math.min(P.max, P.hp + dressing(this.S));
       this.a.play('heal');
     };
     P.c.play('use');
@@ -902,7 +906,7 @@ export class Game {
   }
   sense() {
     if (this.senseC > 0) return;
-    this.senseT = (this.S.sk.hawk ? 10 : 5) + (stage(this.S) ? 3 : 0);
+    this.senseT = (this.S.sk.hawk ? 10 : 5) + [0, 3, 3, 3, 7][stage(this.S)];
     this.senseC = this.S.path === 'scout' ? 4 : 9;
     this.a.play('sense');
   }
@@ -961,7 +965,7 @@ export class Game {
       mini = P.gun === 'minigun',
       train = P.gun === 'carbine' && P.train > 0,
       I = GUNS[P.gun];
-    if (P.aim < 0.6 || P.fcd > 0 || this.busy() || P.thT > 0) return;
+    if (P.aim < 0.6 || P.fcd > 0 || P.mist > 0 || this.busy() || P.thT > 0) return;
     if (!I.power && P.mag[P.gun] <= 0 && !train) {
       this.a.play('dry');
       if (this.count(I.ammo)) this.reload();
@@ -1129,7 +1133,7 @@ export class Game {
       s = {};
     for (const k of ['fcd', 'comboT', 'stD', 'inv', 'hurtT']) P[k] = Math.max(0, (P[k] || 0) - dt);
     P.parT = (P.parT ?? -1) - dt;
-    if (P.stD <= 0) P.st = Math.min(P.stMax, P.st + (stage(this.S) ? 34 : 27) * dt);
+    if (P.stD <= 0) P.st = Math.min(P.stMax, P.st + (stage(this.S) && !hungry(this.S) ? 34 : 27) * dt);
     if (this.md && !this.aimClick && P.aim < 0.5) {
       this.mdT += dt;
       if (this.mdT > 0.32) {
@@ -1306,6 +1310,7 @@ export class Game {
     if (this.stick && !run && !this.autoW) sp *= clamp(this.stick.m, 0.3, 1);
     if (this.red()) sp *= 1.12;
     if (this.pow('speed')) sp *= 1.38;
+    if (P.mist > 0) sp *= 1.5;
     if (S.tn?.gale && run) sp *= 1.12;
     if (S.map && W.wet(P.p)) sp *= 0.82;
     if (P.useT > 0) sp = 1.4;
@@ -2100,6 +2105,8 @@ export class Game {
       }
     if (S.map) this.harborPrompts(pr, near, dt);
     this.storyPrompts(pr, near);
+    const gift = this.gift();
+    if (gift && !(P.giftT > 0)) pr.push({ k: 'N', t: GIFTS[gift[0]].name, s: `+${GIFTS[gift[0]].cost} hunger`, no: (S.hunger || 0) + GIFTS[gift[0]].cost > 100 });
     if (this.co?.prompts(pr, near, dt)) this.use = null;
     for (const a of this.allies) {
       if (a.show === false) continue;
@@ -3314,7 +3321,7 @@ export class Game {
       cam.fov = fov;
       cam.updateProjectionMatrix();
     }
-    P.c.root.visible = this.cd > 0.55;
+    P.c.root.visible = this.cd > 0.55 && !(P.mist > 0);
     const L = this.g.torch;
     L.intensity = damp(L.intensity, P.torch ? 230 : 0, 14, dt);
     L.position
@@ -3342,6 +3349,7 @@ export class Game {
     S.t += rdt;
     this.filmTick(rdt);
     this.rageTick(dt);
+    this.ascendTick(dt);
     this.wardTick(dt);
     this.keyLook(rdt);
     this.hitT -= rdt;
@@ -3500,4 +3508,4 @@ export class Game {
     this.throwShades();
   }
 }
-Object.assign(Game.prototype, blackwater, orders, powers, arsenal, film, story, hunters, keyboard);
+Object.assign(Game.prototype, blackwater, orders, powers, arsenal, film, story, hunters, keyboard, ascended);

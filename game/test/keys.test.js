@@ -18,12 +18,12 @@ test('a taken key swaps, hints follow, and a reset restores everything', () => {
   assert.equal(assign('KeyR', 'KeyQ'), 'KeyQ');
   assert.deepEqual([translate('KeyQ'), translate('KeyR')], ['KeyR', 'KeyQ']);
   assert.equal(glyphs('<kbd>R</kbd><kbd>Q</kbd>'), '<kbd>Q</kbd><kbd>R</kbd>');
-  assert.equal(assign('KeyC', 'KeyN'), null);
+  assert.equal(assign('KeyC', 'KeyL'), null);
   assert.equal(translate('KeyC'), '');
-  assert.equal(nameOf('KeyC'), 'N');
+  assert.equal(nameOf('KeyC'), 'L');
   // survives saving
   useKeys(JSON.parse(JSON.stringify(opt)));
-  assert.equal(translate('KeyN'), 'KeyC');
+  assert.equal(translate('KeyL'), 'KeyC');
   resetKeys();
   for (const [id] of actions()) assert.equal(keyFor(id), id === 'Chat' ? 'Enter' : id);
 });

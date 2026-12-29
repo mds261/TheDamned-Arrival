@@ -10,13 +10,17 @@ import {
   districtKill,
   districtTick,
   districtUse,
+  bloodLine,
+  dressing,
   epilogue,
+  foretell,
   infect,
   nextSite,
   packDistrict,
   resetDistrict,
   stage,
   takeSite,
+  trust,
   wounded
 } from '../src/district.js';
 
@@ -196,4 +200,45 @@ test('the pack responds to loud streets with a cooldown and stays out of the saf
   districtTick(G, 1);
   districtTick(G, 2);
   assert.equal(G.foes.length, 2);
+});
+
+test('ascending is a choice: old saves at 100% stay Turned, and every boundary works both ways', () => {
+  const G = session(),
+    S = G.S;
+  S.corruption = 100;
+  resetDistrict(G);
+  assert.equal(stage(S), 3);
+  S.ascended = 'yes';
+  resetDistrict(G);
+  assert.equal(stage(S), 3);
+  S.ascended = true;
+  resetDistrict(G);
+  for (const [value, expected] of [[24, 0], [25, 1], [49, 1], [50, 2], [74, 2], [75, 3], [99, 3], [100, 4], [99, 3], [75, 3], [74, 2], [50, 2], [49, 1], [25, 1], [24, 0]]) {
+    infect(G, value - S.corruption);
+    assert.equal(stage(S), expected, `at ${value}`);
+  }
+  assert.match(foretell({ corruption: 60 }, 25), /Becomes Turned at 85%/);
+  assert.match(foretell({ corruption: 60 }, -5), /Stays Half-blood/);
+});
+test('hunger grows only in the Turned, feeding lowers it, and starving never kills', () => {
+  const G = session(),
+    S = G.S;
+  G.atHome = () => false;
+  S.corruption = 60;
+  districtTick(G, 60);
+  assert.equal(S.hunger, 0);
+  S.corruption = 80;
+  for (let i = 0; i < 8000; i++) districtTick(G, 0.05);
+  assert.equal(S.hunger, 100);
+  assert.ok(G.P.hp >= G.P.max * 0.34 - 1e-6);
+  districtKill(G, { k: 'thrall' }, { type: 'exec' }, true);
+  assert.equal(S.hunger, 55);
+  assert.match(bloodLine(S), /Turned · 80% · Hunger 55%/);
+  infect(G, -30);
+  assert.equal(S.hunger, 0);
+});
+test('staying human pays: better dressings and a crew that trusts you', () => {
+  const at = (corruption, clinic) => ({ corruption, district: { clinic } });
+  assert.deepEqual([at(0), at(30), at(80), at(0, true), at(80, true)].map(dressing), [70, 55, 28, 90, 28]);
+  assert.ok(trust(at(0)) > trust(at(30)) && trust(at(30)) > trust(at(80)));
 });

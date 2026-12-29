@@ -1,3 +1,4 @@
+import { trust } from './district.js';
 import * as THREE from 'three';
 import { V, clamp, damp, turnTo, angDiff, rand, pick, dist2, smooth } from './util.js';
 import { Character, makeGun, TRACKS } from './characters.js';
@@ -1286,7 +1287,7 @@ export class Ally extends Body {
           const dir = V().subVectors(q, _a).normalize();
           G.muzzle(this.gun, dir);
           if (Math.random() < 0.82)
-            T.hurt(sg ? 30 * clamp(1.3 - bd / 14, 0.3, 1) : 13, {
+            T.hurt((sg ? 30 * clamp(1.3 - bd / 14, 0.3, 1) : 13) * trust(G.S), {
               type: 'gun',
               dir,
               at: q.clone(),
