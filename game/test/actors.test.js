@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const dir = new URL('../assets/actors/', import.meta.url);
+const read = (n) => {
+  let got;
+  new Function('ACTOR', fs.readFileSync(new URL(n + '.js', dir), 'utf8'))((name, head, data) => (got = { name, head, data }));
+  return got;
+};
+
+for (const k of ['hero', 'mara', 'cole']) {
+  test(k + ' has a body the graphics card can index, four levels of detail and a face sheet', () => {
+    const { head } = read(k);
+    assert.ok(head.n > 20000 && head.n < 65536, 'vertices ' + head.n);
+    assert.equal(head.idx.length, 4);
+    for (let i = 1; i < 4; i++) assert.ok(head.idx[i] < head.idx[i - 1] * 0.75, 'level ' + i + ' is lighter');
+    assert.equal(head.skin, k);
+    for (const s of ['_c', '_h']) {
+      const t = read('tex_' + k + s);
+      assert.equal(t.name, 'tex_' + k + s);
+      assert.equal(Buffer.from(t.data, 'base64').readUInt16BE(0), 0xffd8, 'a JPEG picture');
+    }
+  });
+}
+
+test('every skin a character asks for is loaded', () => {
+  const src = fs.readFileSync(new URL('../src/actor-assets.js', import.meta.url), 'utf8'), list = src.match(/SHEETS = \[([^\]]+)\]/)[1];
+  for (const f of fs.readdirSync(dir)) {
+    if (f.startsWith('tex_')) continue;
+    const { head } = read(f.slice(0, -3));
+    if (head?.skin) assert.ok(list.includes(`'${head.skin}_c'`), f + ' wears ' + head.skin);
+  }
+});

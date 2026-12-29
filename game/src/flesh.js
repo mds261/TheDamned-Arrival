@@ -68,7 +68,7 @@ export const fleshUni = { uRel: { value: null }, uRimD: { value: new THREE.Vecto
 
 export const VS = { head: 'attribute vec2 aCrv; varying vec2 vCrv;', body: 'vCrv=aCrv;' };
 export const HEAD = `
-  varying vec2 vCrv; uniform vec3 uRimD,uRimC,uFleshC; uniform float uFlesh; float gSk=0.,gCl=0.,gWet=0.; vec3 gSheen=vec3(0.); vec3 grain=vec3(0.);
+  varying vec2 vCrv; uniform vec3 uRimD,uRimC,uFleshC; uniform float uFlesh; float gSk=0.,gCl=0.,gWet=0.,gHr=0.; vec3 gHT=vec3(0.,1.,0.); vec3 gSheen=vec3(0.); vec3 grain=vec3(0.);
   uniform mediump sampler2DArray uRel; vec3 slope; vec2 rel3(vec3 p,vec3 w,float l){ vec4 a=texture(uRel,vec3(p.zy,l)),b=texture(uRel,vec3(p.xz,l)),c=texture(uRel,vec3(p.xy,l)); slope=vec3(0.,a.a-.502,a.b-.502)*w.x+vec3(b.b-.502,0.,b.a-.502)*w.y+vec3(c.b-.502,c.a-.502,0.)*w.z; return a.rg*w.x+b.rg*w.y+c.rg*w.z; }`;
 // after the base color is known
 export const COLOR = `
@@ -79,37 +79,40 @@ export const COLOR = `
       if(fn>0.){
         if(isSkin>.5){
           vec2 ff=rel3(vB*2.3,tw,0.); float f=ff.r; vec3 g1=slope; diffuseColor.rgb*=1.-uFlesh*uFlesh*.62*smoothstep(.42,.78,ff.g+(.5-f)*.5)*fn; float pore=rel3(vB*8.5,tw,2.).r; vec3 g3=slope;
-          float m=(.22+.78*uFlesh)*fn; grain=-(g1*1.7*m+g3*(.1+.1*uEye)*fn);
+          float m=(mix(.03,.22,uEye)+.78*uFlesh)*fn; grain=-(g1*1.7*m+g3*(.045+.155*uEye)*fn);
           float groove=1.-smoothstep(.22,.62,f);
-          diffuseColor.rgb*=1.-groove*vec3(.5,.7,.7)*m; diffuseColor.rgb*=1.+(pore-.62)*(.12+.1*uEye)*fn;
+          diffuseColor.rgb*=1.-groove*vec3(.5,.7,.7)*m; diffuseColor.rgb*=1.+(pore-.62)*(.05+.17*uEye)*fn;
         } else if(lay==1.){
           vec2 f=rel3(vB*1.7+vCol.r*3.,tw,1.); grain=-slope*1.75*fn;
           diffuseColor.rgb*=mix(1.,.55+1.15*f.r,fn)*(.75+.5*f.g);
-        } else if(lay==3.){ float f=rel3(vB*3.4,tw,2.).r; grain=-slope*.6*fn; diffuseColor.rgb*=1.+(f-.6)*.7*fn; }
-        else if(lay==2.){ float f=rel3(vB*2.6,tw,3.).r; grain=-slope*.75*fn; diffuseColor.rgb*=.62+.65*f; }
+        } else if(lay==0.){ float f=rel3(vB*4.6,tw,2.).r; grain=-slope*.5*fn; diffuseColor.rgb*=1.+(f-.6)*.55*fn; }
+        else if(lay==3.){ float f=rel3(vB*3.4,tw,2.).r; grain=-slope*.6*fn; diffuseColor.rgb*=1.+(f-.6)*.7*fn; }
+        else if(lay==2.){ float f=rel3(vB*2.6,tw,3.).r; grain=-slope*mix(.4,.75,uEye)*fn; diffuseColor.rgb*=mix(.8,.62,uEye)+mix(.35,.65,uEye)*f; }
       }
       #endif
       if(isSkin>.5){
         float lum=dot(diffuseColor.rgb,vec3(.3,.56,.14)); diffuseColor.rgb=mix(diffuseColor.rgb,uFleshC*(.35+lum*2.1),uFlesh);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.2,.19),min(1.,cav*1.1)); diffuseColor.rgb*=mix(vec3(1.),vec3(1.12,1.04,1.),min(1.,cvx)); diffuseColor.rgb*=clamp(1.06+vCrv.y*.6,.6,1.35);
       } else if(lay==2.){
-        float wear=smoothstep(.2,.75,cvx+(dt.r-.5)*.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.56,.52),wear*.7); diffuseColor.rgb*=1.-min(1.,cav*1.7)*.75;
+        float wear=smoothstep(.2,.75,cvx+(dt.r-.5)*.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.56,.52)*mix(.42,1.,uEye),wear*.7); diffuseColor.rgb*=1.-min(1.,cav*1.7)*.75;
       } else {
         diffuseColor.rgb*=1.-min(1.,cav*1.5)*.6; diffuseColor.rgb*=1.+cvx*.55;
-        float mud=smoothstep(.62,.02,vB.y+(dt.r-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.036,.028),mud*.55);
+        float mud=smoothstep(.62,.02,vB.y+(dt.r-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.036,.028),mud*(lay==0.?.28:.55));
       }
     }
     diffuseColor.rgb*=diffuse; gSheen=gCl*(diffuseColor.rgb*.6+.035); gWet=uWet; }`;
 export const ROUGH = `
-  if(uStone<.5&&isEye<.5){ if(isSkin>.5) roughnessFactor=clamp(roughnessFactor*mix(1.,.82,uFlesh)+max(vCrv.x,0.)*.12,.2,1.); else if(lay==2.) roughnessFactor=clamp(roughnessFactor-max(vCrv.x,0.)*.22+max(-vCrv.x,0.)*.35,.14,1.); }`;
+  if(uStone<.5&&isEye<.5){ if(isSkin>.5) roughnessFactor=clamp(roughnessFactor*mix(1.,.82,uFlesh)+max(vCrv.x,0.)*.12,.2,1.); else if(lay==2.) roughnessFactor=clamp(roughnessFactor-max(vCrv.x,0.)*.22*uEye+max(-vCrv.x,0.)*.35,.14,1.); }`;
 // light by light
 export const LIGHT = `
   void RE_Direct_Actor( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
     float raw=dot(geometryNormal,directLight.direction), nl=saturate(raw); vec3 lit=vec3(nl);
     if(gSk>.5){ vec3 w=vec3(.46,.15,.1); vec3 s=clamp((raw+w)/(1.+w),0.,1.); lit=mix(s*s*vec3(1.05,1.,1.),vec3(nl),.28); }
+    if(gHr>.5){ float s=saturate((raw+.35)/1.35); lit=vec3(s*s); }
     vec3 E=directLight.color*lit;
     reflectedLight.directDiffuse+=E*BRDF_Lambert(material.diffuseColor);
     vec3 S=directLight.color*nl;
+    if(gHr>.5){ vec3 h=normalize(directLight.direction+geometryViewDir); float a=dot(normalize(gHT+geometryNormal*.12),h),b=dot(normalize(gHT-geometryNormal*.1),h); float vis=saturate(raw*.8+.35); reflectedLight.directSpecular+=directLight.color*vis*(pow(sqrt(max(0.,1.-a*a)),110.)*.05+pow(sqrt(max(0.,1.-b*b)),22.)*(material.diffuseColor*.55+.004)); return; }
     if(nl>0.){
       reflectedLight.directSpecular+=S*BRDF_GGX(directLight.direction,geometryViewDir,geometryNormal,material);
       if(gSk>.5){ vec3 h=normalize(directLight.direction+geometryViewDir); float nh=saturate(dot(geometryNormal,h)); reflectedLight.directSpecular+=S*(pow(nh,90.)*(.10+.22*gWet)+pow(nh,14.)*.035); }

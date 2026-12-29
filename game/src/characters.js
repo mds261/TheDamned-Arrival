@@ -22,25 +22,31 @@ export const charUni = { uT: { value: 0 }, uWet: { value: 1 }, ...F.fleshUni };
 const windVS = 'transformed+=vec3(sin(uT*3.1+position.y*9.+position.x*5.),0.,cos(uT*2.4+position.y*8.+position.x*7.))*mod(floor(aMat.x*255.+.5),24.)/15.*.022;';
 const depthMat = new THREE.MeshDepthMaterial();
 depthMat.onBeforeCompile = (s) => { s.uniforms.uT = charUni.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMat; uniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + windVS); };
+const IRIS = { vamp: 0xff2408, human: 0x4a6a78, hero: 0x50646b, mara: 0x5e3a1c, cole: 0x4c5a49 };
+// eyelids close by sliding the skin (and lashes) above each eye down over the ball
+const lidVS = `{ float fx=mod(floor(aMat.x*255.+.5),24.)/15.; transformed+=uTrail*fx*fx; }
+  if(uLid>0.&&aCol.a>.5&&uEyeP.w>0.){ vec3 e=vec3(position.x>0.?uEyeP.x:-uEyeP.x,uEyeP.yz),d=position-e; float R=uEyeP.w,k=smoothstep(R*1.9,R*.8,abs(d.x))*smoothstep(R*1.7,R*.3,d.y)*smoothstep(-R*.2,R*.02,d.y)*step(0.,d.z)*uLid; if(k>.01){ transformed.y-=k*R*.66; vec2 q=vec2(d.x,transformed.y-e.y); transformed.z=max(transformed.z,mix(transformed.z,e.z+sqrt(max(0.,R*R*1.1-dot(q,q))),min(1.,k*3.))); } }`;
 export function charMaterial(glow = 0, skin = 'vamp') {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), u = { uTaint: { value: 0 }, uDis: { value: 0 }, uGlow: { value: glow }, uGlowC: { value: new THREE.Color(1, .2, .03) }, uFlash: { value: new THREE.Color(0, 0, 0) }, uEye: { value: skin === 'vamp' ? 1 : 0 }, uIris: { value: new THREE.Color(skin === 'vamp' ? 0xff2408 : 0x4a6a78) }, uGore: { value: 0 }, uStone: { value: 0 }, uFlesh: { value: 0 }, uFleshC: { value: new THREE.Color(1, 1, 1) } };
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), u = { uTaint: { value: 0 }, uDis: { value: 0 }, uGlow: { value: glow }, uGlowC: { value: new THREE.Color(1, .2, .03) }, uFlash: { value: new THREE.Color(0, 0, 0) }, uEye: { value: skin === 'vamp' ? 1 : 0 }, uIris: { value: new THREE.Color(IRIS[skin] ?? IRIS.human) }, uLid: { value: 0 }, uEyeP: { value: new THREE.Vector4() }, uGaze: { value: new THREE.Vector2() }, uTrail: { value: new THREE.Vector3() }, uGore: { value: 0 }, uStone: { value: 0 }, uFlesh: { value: 0 }, uFleshC: { value: new THREE.Color(1, 1, 1) } };
   if (detail.fine) m.defines = { ...m.defines, FINE: 1 };
   m.userData.u = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, charUni, u, { uDet: { value: tex.detail }, uSkC: { value: tex[skin + '_c'] }, uSkH: { value: tex[skin + '_h'] } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMat,aCol; varying vec4 vMat,vCol; varying vec3 vB,vBN; varying vec2 vSk; varying float vLay; uniform float uT; ' + F.VS.head)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat=aMat; vCol=aCol; vB=position; vBN=normal; vSk=uv; vLay=floor(floor(aMat.x*255.+.5)/24.); ' + F.VS.body + windVS);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMat,aCol; varying vec4 vMat,vCol; varying vec3 vB,vBN; varying vec2 vSk; varying float vLay; uniform float uT,uLid; uniform vec4 uEyeP; uniform vec3 uTrail; ' + F.VS.head)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat=aMat; vCol=aCol; vB=position; vBN=normal; vSk=uv; vLay=floor(floor(aMat.x*255.+.5)/24.); ' + F.VS.body + windVS + lidVS);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vMat,vCol; varying vec3 vB,vBN; varying vec2 vSk; varying float vLay; uniform mediump sampler2DArray uDet; uniform sampler2D uSkC,uSkH; uniform vec3 uGlowC; uniform float uTaint,uDis,uGlow,uT,uWet,uEye,uGore,uStone; uniform vec3 uFlash,uIris;${F.HEAD}
+      varying vec4 vMat,vCol; varying vec3 vB,vBN; varying vec2 vSk; varying float vLay; uniform mediump sampler2DArray uDet; uniform sampler2D uSkC,uSkH; uniform vec3 uGlowC; uniform float uTaint,uDis,uGlow,uT,uWet,uEye,uGore,uStone; uniform vec3 uFlash,uIris; uniform vec2 uGaze;${F.HEAD}
       vec2 det3(vec3 p,vec3 w,float l){ vec4 a=texture(uDet,vec3(p.zy,l)),b=texture(uDet,vec3(p.xz,l)),c=texture(uDet,vec3(p.xy,l)); slope=vec3(0.,a.a-.502,a.b-.502)*w.x+vec3(b.b-.502,0.,b.a-.502)*w.y+vec3(c.b-.502,c.a-.502,0.)*w.z; return a.rg*w.x+b.rg*w.y+c.rg*w.z; }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       float lay=floor(vLay+.5); vec3 tw=pow(abs(normalize(vBN)),vec3(5.)); tw/=tw.x+tw.y+tw.z; float isSkin=vCol.a; float isEye=step(4.5,lay)*step(lay,5.5);
       float dl=lay==6.?4.:lay<4.5?lay:5.; float ds=0.; vec2 dt=det3(vB*(lay==1.?4.2:lay==4.?3.4:2.7),tw,dl); vec3 slp=slope;
       if(uDis>0.){ ds=det3(vB*1.3,tw,0.).r*.6+det3(vB*3.1,tw,2.).g*.55; if(ds<uDis*1.05) discard; }
-      vec3 skc=vec3(0.),skh=vec3(.5); vec2 gsx=dFdx(vSk),gsy=dFdy(vSk); if(isSkin>.5){ skc=texture2D(uSkC,vSk).rgb; skh=texture2D(uSkH,vSk).rgb; }`)
+      vec3 skc=vec3(0.),skh=vec3(.5); vec2 gsx=dFdx(vSk),gsy=dFdy(vSk); if(isSkin>.5){ skc=texture2D(uSkC,vSk).rgb; skh=texture2D(uSkH,vSk).rgb; }
+      // hair and lashes: strands cut out of strips
+      float isHair=(lay==4.&&isSkin>.5)?1.:0.; if(isHair>.5){ float ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(skh.b<.24+.4*ign) discard; isSkin=0.; gHr=1.; vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 tv=py*gsx.x-px*gsy.x; gHT=dot(tv,tv)>1e-20?normalize(tv):vec3(0.,1.,0.); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       vec3 vc=vCol.rgb*vCol.rgb; float ao=vMat.w; float glowE=0.; vec3 eyeE=vec3(0.);
-      if(isSkin>.5) diffuseColor.rgb=skc*vc; else if(isEye>.5){ vec2 e=vSk*2.-1.; float r=length(e), a=atan(e.y,e.x); float iris=smoothstep(.56,.5,r), pup=uEye>.5?smoothstep(.1,.06,abs(e.x))*smoothstep(.5,.4,abs(e.y)):smoothstep(.22,.18,r); float fib=.55+.45*sin(a*23.+sin(a*7.)*3.+r*9.); vec3 white=mix(vec3(.36,.31,.285)*(1.-.45*smoothstep(.1,.9,e.y)),vec3(.42,.06,.04),uEye*.75+smoothstep(.6,1.,r)*.35); diffuseColor.rgb=mix(white,uIris*(.25+.75*fib)*smoothstep(.62,.3,r)*1.4,iris)*(1.-pup*.97); eyeE=uEye*uIris*iris*(1.-pup)*(.35+.65*fib)*2.6; }
+      if(isSkin>.5) diffuseColor.rgb=skc*vc; else if(isHair>.5) diffuseColor.rgb=skc*vc*(1.7+1.7*skh.r); else if(isEye>.5){ vec2 e=vSk*2.-1.-uGaze; float r=length(e), a=atan(e.y,e.x); float iris=smoothstep(.56,.5,r), pup=uEye>.5?smoothstep(.1,.06,abs(e.x))*smoothstep(.5,.4,abs(e.y)):smoothstep(.22,.18,r); float fib=.55+.45*sin(a*23.+sin(a*7.)*3.+r*9.); vec3 white=mix(vec3(.34,.31,.29)*(1.-.6*smoothstep(.02,.6,vSk.y*2.-1.))*(1.-.4*smoothstep(.45,.95,abs(vSk.x*2.-1.))),vec3(.42,.06,.04),uEye*.75+smoothstep(.6,1.,r)*.22); diffuseColor.rgb=mix(white,uIris*(.25+.75*fib)*smoothstep(.62,.3,r)*mix(1.-.7*smoothstep(.42,.54,r)+.5*smoothstep(.1,-.4,e.y),1.4,uEye),iris)*(1.-pup*.97); eyeE=uEye*uIris*iris*(1.-pup)*(.35+.65*fib)*2.6; }
       else { diffuseColor.rgb=vc*(.35+1.35*dt.r); }
       float worn=lay==2.?smoothstep(.62,.8,dt.r):0.; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.4,.37),worn*.5);
       if(uTaint>0. && isSkin>.5){
@@ -53,10 +59,12 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       if(uGore>0.){ float gg=smoothstep(1.-uGore*.8,1.1-uGore*.8,det3(vB*1.7+3.,tw,0.).r*1.1); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.003,.003),gg*(1.-isEye)); }
       if(uStone>0.){ float up=smoothstep(.2,.9,vBN.y); float lum=dot(vc,vec3(.4)); diffuseColor.rgb=vec3(.27,.262,.24)*(.55+.7*dt.r)*(.8+lum*.5)*mix(1.,.42,smoothstep(.35,.75,det3(vB*vec3(3.,.35,3.),tw,1.).r)*(1.-up)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.045,.018),up*.35); eyeE=vec3(0.); }
       float wetK=uWet*(lay==1.||lay==4.?.34:.16); diffuseColor.rgb*=(1.-wetK)*mix(.32,1.,ao);${F.COLOR}`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=isSkin>.5?clamp(skh.g+.06-uWet*.2,.16,1.):isEye>.5?.08:clamp(vMat.y+(dt.g-.5)*.55-uWet*(lay==1.||lay==4.?.12:.2),.12,1.); if(uStone>0.) roughnessFactor=.72;' + F.ROUGH)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=isSkin>.5?clamp(skh.g+.06-uWet*.2,.16,1.):isEye>.5?.08:isHair>.5?.5:clamp(vMat.y+(dt.g-.5)*(lay==0.?.3:.55)-uWet*(lay==1.||lay==4.?.12:lay==0.?.07:.2),.12,1.); if(uStone>0.) roughnessFactor=.72;' + F.ROUGH)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=(1.-uStone)*vMat.z*(1.-smoothstep(.5,.72,dt.g)*.6);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { float near=clamp(1.7-length(vViewPosition)*.1,0.,1.); if(near>0.&&isEye<.5){ vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp),r1=cross(sy,normal),r2=cross(normal,sx); float dd=dot(sx,r1); vec2 dh; if(isSkin>.5) dh=vec2(texture2D(uSkH,vSk+gsx).r-skh.r,texture2D(uSkH,vSk+gsy).r-skh.r)*.0062; else dh=-vec2(dot(slp,dFdx(vB)),dot(slp,dFdy(vB)))*(lay==1.?1.1:1.5); dh-=vec2(dot(grain,dFdx(vB)),dot(grain,dFdy(vB))); vec3 gr=sign(dd)*(dh.x*r1+dh.y*r2); normal=normalize(abs(dd)*normal-gr*near); } }`)
+      { float near=clamp(1.7-length(vViewPosition)*.1,0.,1.); if(near>0.&&isEye<.5){ vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp),r1=cross(sy,normal),r2=cross(normal,sx); float dd=dot(sx,r1); vec2 dh; if(isSkin>.5) dh=vec2(texture2D(uSkH,vSk+gsx).r-skh.r,texture2D(uSkH,vSk+gsy).r-skh.r)*mix(.0026,.0062,uEye); else if(isHair>.5) dh=vec2(texture2D(uSkH,vSk+gsx).r-skh.r,texture2D(uSkH,vSk+gsy).r-skh.r)*.004; else dh=-vec2(dot(slp,dFdx(vB)),dot(slp,dFdy(vB)))*(lay==1.?1.1:lay==0.?.6:1.5); dh-=vec2(dot(grain,dFdx(vB)),dot(grain,dFdy(vB))); vec3 gr=sign(dd)*(dh.x*r1+dh.y*r2); normal=normalize(abs(dd)*normal-gr*near); } }
+      // fine relief smaller than a pixel turns into roughness instead of sparkle
+      { vec3 nx=dFdx(normal),ny=dFdy(normal); float va=min(.35,.6*(dot(nx,nx)+dot(ny,ny))); roughnessFactor=sqrt(min(1.,roughnessFactor*roughnessFactor+va*(1.-isEye))); }`)
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + F.LIGHT)
       .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=uFlash*(.1+1.5*pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),2.2))+eyeE;
       if(uTaint>.9) totalEmissiveRadiance+=vec3(.3,.007,.001)*pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
@@ -71,13 +79,14 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       .replace('#include <opaque_fragment>', `{ vec3 vd=normalize(vViewPosition); float fr=pow(1.-saturate(dot(normal,vd)),3.); outgoingLight+=reflectedLight.indirectDiffuse*fr*(isSkin>.5?.6:.3); if(isSkin>.5) outgoingLight+=vec3(.2,.05,.03)*reflectedLight.directDiffuse*.5*(1.-fr); }${F.FINISH}
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'actor7' + (detail.fine ? 'f' : '') + skin + (glow > 0); return m;
+  m.customProgramCacheKey = () => 'actor8' + (detail.fine ? 'f' : '') + skin + (glow > 0); return m;
 }
 
 /* ---------- cast ---------- */
 const U = (o) => ({ und: true, hunch: 0.1, bend: 0.08, armW: 0.22, sway: 1, reach: 0.55, curl: 0.5, stride: 1, ...o });
 const CAST = {
-  hero: { arms: 1 }, mara: { arms: 1 }, cole: { arms: 1 }, ines: {},
+  // how each hunter carries themselves: hip sway, stance width, arm swing, elbows held out, shoulder roll, spring in the step
+  hero: { arms: 1, hunch: 0.035, step: { wide: 0, swing: 1, out: 0.02, roll: 1, bounce: 1 } }, mara: { arms: 1, sway: 1.35, step: { wide: -0.022, swing: 0.9, out: -0.05, roll: 0.75, bounce: 1.35 } }, cole: { arms: 1, sway: 1.4, hunch: 0.06, step: { wide: 0.035, swing: 1.08, out: 0.09, roll: 1.7, bounce: 0.7 } }, ines: {},
   thrall: U({ v: ['thrall', 'thrallb', 'thrallc'], hunch: 0.26, bend: 0.15, limp: 0.55, reach: 1.1, sway: 2.4, curl: 0.35 }),
   screamer: U({ hunch: 0.16, bend: 0.1, armW: 0.34, sway: 1.8, curl: 0.45, twitch: 1 }),
   ripper: U({ carve: 1.2, flesh: [0.5, 0x9a5a4c], hunch: 0.42, bend: 0.35, armW: 0.42, curl: 0.5 }), stalker: U({ carve: 1.2, flesh: [0.55, 0x76616c], hunch: 0.66, bend: 0.62, armW: 0.3, curl: 0.55, twitch: 0.6 }),
@@ -88,12 +97,14 @@ const CAST = {
 export const KIND_NAMES = Object.keys(CAST);
 export const ACTOR_FILES = [...new Set(KIND_NAMES.flatMap((k) => CAST[k].v || [k]))];
 const made = {};
+// middle and radius of the left eyeball, for blinking
+function eyeOf(g) { const p = g.attributes.position, m = g.attributes.aMat, lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = 0; i < p.count; i++) { if (Math.floor(Math.floor(m.getX(i) * 255 + 0.5) / 24) !== 5 || p.getX(i) < 0) continue; const q = [p.getX(i), p.getY(i), p.getZ(i)]; for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], q[a]); hi[a] = Math.max(hi[a], q[a]); } } return lo[0] > 8 ? [0, 0, 0, 0] : [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, (hi[1] - lo[1]) / 2]; }
 export function kind(k, i = 0) {
   const C = CAST[k], f = C.v ? C.v[i % C.v.length] : k; if (made[k + f]) return made[k + f];
   const A = actor(f), len = (n) => Math.hypot(...A.off[BI[n]]); const p = { ul: len('shinL'), ll: len('footL'), ua: len('foreL'), fa: len('handL'), ankle: A.bind[BI.footL][10] };
   if (C.carve && !A.carved) { F.carve(A.g, A.lod, C.carve, { [BI.head]: 0.18, [BI.handL]: 0.3, [BI.handR]: 0.3 }); A.carved = true; }
   if (C.und && k !== 'husk' && !A.adorned) { adorn(A, k, BI); A.adorned = true; }
-  F.curve(A.g);
+  F.curve(A.g); if (!A.eye) A.eye = eyeOf(A.g);
   return (made[k + f] = { ...C, A, p, h: A.h, g: A.g });
 }
 
@@ -136,12 +147,13 @@ let serial = 0, acts = 0;
 const ARMS = ['armL', 'foreL', 'handL', 'armR', 'foreR', 'handR'];
 // weight in an attack: -1 loaded on the back foot, 1 driven onto the front foot
 function stance(a) { const T = a.tr; if (!T.front) return 0; const h = T.hit[0], t = a.t + 0.05; return t < h * 0.62 ? -0.55 * smooth(0, h * 0.55, t) : t < h + 0.05 ? lerp(-0.55, 1, smooth(h * 0.62, h + 0.03, t)) : 1 - smooth(h + (T.dur - h) * 0.3, T.dur, t); }
+const STEP = { wide: 0, swing: 1, out: 0, roll: 1, bounce: 1 };
 export class Character {
   constructor(k, scale = 1, variant) {
     const K = (this.K = kind(k, (this.v = variant ?? serial++))); this.kind = this.style = k; this.scale = scale; this.h = K.h * scale;
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.contact = contactShadow(); this.root.add(this.body, this.contact); this.root.scale.setScalar(scale);
     this.bones = RIG.map(([n], i) => { const b = new THREE.Bone(); b.name = n; b.position.fromArray(K.A.off[i]); return b; }); RIG.forEach(([, p], i) => { if (p) this.bones[BI[p]].add(this.bones[i]); }); this.b = Object.fromEntries(RIG.map(([n], i) => [n, this.bones[i]]));
-    this.mat = charMaterial(K.glow || 0, K.A.skin); this.u = this.mat.userData.u; if (K.flesh) { this.u.uFlesh.value = K.flesh[0]; this.u.uFleshC.value.set(K.flesh[1]); } const mesh = (this.mesh = new THREE.SkinnedMesh(K.g, this.mat)); mesh.userData.lod = K.A.lod; mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = depthMat; mesh.frustumCulled = false;
+    this.mat = charMaterial(K.glow || 0, K.A.skin); this.u = this.mat.userData.u; this.u.uEyeP.value.fromArray(K.A.eye); if (K.flesh) { this.u.uFlesh.value = K.flesh[0]; this.u.uFleshC.value.set(K.flesh[1]); } const mesh = (this.mesh = new THREE.SkinnedMesh(K.g, this.mat)); mesh.userData.lod = K.A.lod; mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = depthMat; mesh.frustumCulled = false;
     mesh.onBeforeRender = (r, s, cam) => pickLod(mesh, _g.setFromMatrixPosition(cam.matrixWorld).distanceTo(this.root.position)); mesh.onBeforeShadow = () => { const r = K.A.lod[Math.min(detail.shadow, K.A.lod.length - 1)]; mesh.geometry.setDrawRange(r[0], r[1]); };
     this.body.add(this.bones[0], mesh); mesh.bind(new THREE.Skeleton(this.bones, K.A.inv), new THREE.Matrix4());
     this.cur = new Float32Array(NF); this.tgt = new Float32Array(NF); this.ph = Math.random(); this.act = null; this.fall = 0; this.fallDir = 1; this.t = Math.random() * 10; this.aimW = 0; this.gripL = this.gripR = 0; this.sw = new Float32Array(16); this.py = 0; this.pv = V(); this.lp = V(); this.lag = V(); this.hx = 0; this.flinch = 0; this.fx = 0; this.run = 0; this.go = 0; this.ox = new Float32Array(NF); this.ov = new Float32Array(NF); this.last = new Float32Array(NF); this.key = ''; this.vel = V(); this.acc = V(); this.lr = 0; this.lp2 = V(NaN, 0, 0); this.feet = [0, 1].map(() => ({ on: 0, x: 0, z: 0, ox: 0, oz: 0 })); this.live = false; this.jog = 0; this.top = 0;
@@ -151,7 +163,7 @@ export class Character {
   set(n, x, y = 0, z = 0) { const i = BI[n] * 3; this.tgt[i] = x; this.tgt[i + 1] = y; this.tgt[i + 2] = z; }
   add(n, x, y = 0, z = 0) { const i = BI[n] * 3; this.tgt[i] += x; this.tgt[i + 1] += y; this.tgt[i + 2] += z; }
   update(dt, s) { this.s = s; // s: speed, rel (move dir relative to facing), crouch, aim, pitch, cling, down
-    const c = this, K = c.K, p = K.p, und = K.und; c.t += dt; const sp = (s.speed || 0) / c.scale, jog = (c.jog = damp(c.jog, smooth(2.2, 3.3, sp), 10, dt)), fast = (c.fast = damp(c.fast || 0, smooth(3.9, 5.7, sp), 8, dt)), run = (c.run = jog * lerp(0.62, 1, fast)), go = (c.go = damp(c.go, s.hop > 0 ? 0 : clamp(sp / 0.9), s.hop > 0 ? 26 : 12, dt)), cr = (c.cr = damp(c.cr || 0, s.crouch || 0, 11, dt)), aim = s.aim ? 1 : 0; c.aimW = damp(c.aimW, aim, 14, dt); c.lk = damp(c.lk || 0, s.look || 0, 12, dt);
+    const c = this, K = c.K, p = K.p, und = K.und, st = K.step || STEP; c.t += dt; const sp = (s.speed || 0) / c.scale, jog = (c.jog = damp(c.jog, smooth(2.2, 3.3, sp), 10, dt)), fast = (c.fast = damp(c.fast || 0, smooth(3.9, 5.7, sp), 8, dt)), run = (c.run = jog * lerp(0.62, 1, fast)), go = (c.go = damp(c.go, s.hop > 0 ? 0 : clamp(sp / 0.9), s.hop > 0 ? 26 : 12, dt)), cr = (c.cr = damp(c.cr || 0, s.crouch || 0, 11, dt)), aim = s.aim ? 1 : 0; c.aimW = damp(c.aimW, aim, 14, dt); c.lk = damp(c.lk || 0, s.look || 0, 12, dt);
     const W = G.walk, J = G.jog, R = G.sprint, leg = p.ul + p.ll, act = c.act, env = act ? stance(act) : 0;
     // cues for braking, turning, danger, tiredness and wounds: each fades in and out, and none changes speed or aim
     const ease = (k, up, down) => { const v = s[k] || 0, o = c[k] || 0; return (c[k] = damp(o, v, Math.abs(v) > Math.abs(o) ? up : down, dt)); }, brake = ease('brake', 26, 7), pivot = ease('pivot', 26, 11), guard = ease('guard', 9, 6) * (1 - aim) * (1 - fast * 0.8), tired = ease('tired', 3, 2) * (1 - aim), hurt = ease('hurt', 3, 3) * (1 - aim), limp = Math.max((K.limp || 0) * (1 - run), hurt * 0.5 * (1 - run * 0.75)), low = Math.abs(pivot);
@@ -175,20 +187,21 @@ export class Character {
     };
     const legs = [];
     for (const [q, z, o] of [['L', 1, 0], ['R', -1, 0.5]]) {
-      const t = c.ph + o, a = pose(t, q, z), wide = 0.05 + (und ? 0.05 : 0.02) * (1 - fast * 0.8) - fast * 0.03 + cr * 0.12 + (s.aim ? 0.06 : 0) + idle * (0.02 - z * shift * 0.03) + Math.abs(env) * 0.07; legs.push(a);
+      const t = c.ph + o, a = pose(t, q, z), wide = 0.05 + (und ? 0.05 : 0.02) * (1 - fast * 0.8) - fast * 0.03 + st.wide * (1 - fast * 0.6) + cr * 0.12 + (s.aim ? 0.06 : 0) + idle * (0.02 - z * shift * 0.03) + Math.abs(env) * 0.07; legs.push(a);
       c.set('thigh' + q, a[0], 0, a[3] * sd * 0.5 + z * wide); c.set('shin' + q, a[1]); c.set('foot' + q, a[2], z * (0.13 + (s.aim ? 0.1 : 0)), -z * wide * 0.8); c.set('toe' + q, -mix(W.toe(t), J.toe(t), R.toe(t)) * amp);
     }
-    const a1 = c.ph * 6.283, SI = Math.cos(a1 - 0.3 * jog), CO = Math.cos(a1 * 2), tw = Math.cos(a1) * amp * f, tc = Math.cos(a1 - 0.22 * jog) * amp * f, lat = Math.sin(a1 + 0.35) * amp, bob = Math.sin(a1 * 2 + 0.6) * amp * jog;
+    const a1 = c.ph * 6.283, SI = Math.cos(a1 - 0.3 * jog), CO = Math.cos(a1 * 2), tw = Math.cos(a1) * amp * f, tc = Math.cos(a1 - 0.22 * jog) * amp * f, lat = Math.sin(a1 + 0.35) * amp, bob = Math.sin(a1 * 2 + 0.6) * amp * jog * st.bounce;
     c.set('hips', run * 0.08 + lf * 0.5, -tw * lerp(0.09, 0.2, run) - sd * 0.25 * go, lat * lerp(0.045, 0.06, run) * sway + shift * 0.03 - ls2);
     c.set('spine', lean * 0.55 + run * 0.13 * f + cr * 0.3 + br + lf * 0.5 + bob * 0.03, tw * lerp(0.08, 0.2, run) + sd * 0.12 * go, -lat * 0.05 * sway - shift * 0.02 + ls2 * 0.15); c.set('chest', lean * 0.55 + run * 0.08 + cr * 0.2 + br * 1.3 - CO * 0.012 * go + lf * 0.3 + bob * 0.045, tc * lerp(0.1, 0.3, run) + sd * 0.12 * go, -lat * 0.03 * sway + ls2 * 0.2);
     c.set('neck', -lean * 0.45 - cr * 0.22 - run * 0.09 - lf * 0.5, -tc * 0.14, lat * 0.02 + ls2 * 0.3); c.set('head', -lean * 0.5 - run * 0.1 - cr * 0.22 - lf * 0.5 - bob * 0.05, clamp(c.lk, -0.95, 0.95) - tc * 0.1 + idle * Math.sin(c.t * 0.31) * 0.1, (K.limp ? Math.sin(c.t * 0.9) * 0.16 : 0) + lat * 0.02 + ls2 * 0.3);
     if (K.twitch) { const w = Math.sin(c.t * 1.7) * Math.sin(c.t * 0.61 + 1); if (w > 0.72) { c.add('head', Math.sin(c.t * 41) * 0.09, Math.sin(c.t * 37) * 0.12, Math.sin(c.t * 29) * 0.14); c.add('handL', Math.sin(c.t * 43) * 0.2); } }
-    const swing = lerp(0.42, 0.86, run) * amp, hunt = s.alert ? 1 : 0;
+    if (!und) c.alive(dt, s, idle, amp, a1, run);
+    const swing = lerp(0.42, 0.86, run) * amp * st.swing, hunt = s.alert ? 1 : 0;
     if (und) {
       const aw = K.armW, w1 = Math.sin(c.t * 1.3) * 0.06, w2 = Math.cos(c.t * 1.1) * 0.06; c.set('jaw', 0.1 + hunt * 0.22 + Math.sin(c.t * 5) * 0.035); c.set('armL', SI * swing - hunt * K.reach + w1 + 0.06, 0, aw + run * 0.1); c.set('armR', -SI * swing - hunt * K.reach * 0.84 + w2 + 0.06, 0, -aw - run * 0.1); c.set('foreL', -0.38 - hunt * 0.45 - run * 0.4 - Math.max(0, -SI) * swing * 0.5); c.set('foreR', -0.38 - hunt * 0.36 - run * 0.4 - Math.max(0, SI) * swing * 0.5); c.set('handL', -0.1 - hunt * 0.3, 0, -0.1); c.set('handR', -0.1 - hunt * 0.3, 0, 0.1);
       if (s.alert && (K.hunch > 0.35)) { c.add('clavL', 0, 0, 0.16); c.add('clavR', 0, 0, -0.16); }
-    } else { const cc = K.arms ? 1 : 0; for (const [q, z, k] of [['L', 1, SI], ['R', -1, -SI]]) { c.set('arm' + q, k * swing * 1.05 + 0.05 + run * 0.16 - cr * 0.3 - idle * 0.02 + bob * 0.08, -z * run * 0.12, z * (0.17 + run * 0.1 + idle * 0.03 + Math.max(0, k) * run * 0.1)); c.set('fore' + q, -0.28 - run * 1.02 - cr * 0.5 - Math.max(0, -k) * swing * 0.8 + Math.max(0, k) * swing * 0.25 - idle * 0.12 - bob * 0.1); c.set('hand' + q, cc * (0.55 - run * 0.3) * (c['grip' + q] > 0.5 ? 1 : 0), 0, -z * 0.06); } }
-    for (const [q, z, k] of [['L', 1, SI], ['R', -1, -SI]]) c.add('clav' + q, 0, k * 0.1 * amp * z, z * (run * 0.05 + Math.abs(br)));
+    } else { const cc = K.arms ? 1 : 0; for (const [q, z, k] of [['L', 1, SI], ['R', -1, -SI]]) { c.set('arm' + q, k * swing * 1.05 + 0.05 + run * 0.16 - cr * 0.3 - idle * 0.02 + bob * 0.08, -z * run * 0.12, z * (0.17 + st.out + run * 0.1 + idle * 0.03 + Math.max(0, k) * run * 0.1)); c.set('fore' + q, -0.28 - run * 1.02 - fast * 0.16 - cr * 0.5 - Math.max(0, -k) * swing * 0.8 + Math.max(0, k) * swing * 0.25 - idle * 0.12 - bob * 0.1); c.set('hand' + q, cc * (0.55 - run * 0.3) * (c['grip' + q] > 0.5 ? 1 : 0), 0, -z * 0.06); } }
+    for (const [q, z, k] of [['L', 1, SI], ['R', -1, -SI]]) c.add('clav' + q, 0, k * 0.1 * amp * z * st.roll, z * (run * 0.05 + Math.abs(br) + Math.max(0, k) * 0.05 * amp * st.roll));
     if (!und && guard > 0.01) { const g = guard * (1 - run * 0.6); c.add('spine', 0.1 * g); c.add('chest', 0.07 * g, 0.1 * g, 0); c.add('neck', -0.08 * g); c.add('head', -0.08 * g); c.add('armL', -0.34 * g, 0, 0.05 * g); c.add('armR', -0.2 * g, 0, -0.07 * g); c.add('foreL', -0.72 * g); c.add('foreR', -0.6 * g); }
     if (tired > 0.01) { c.add('spine', 0.1 * tired); c.add('chest', 0.06 * tired); c.add('head', -0.05 * tired); }
     if (hurt > 0.01) { c.add('spine', 0.07 * hurt, 0, -0.06 * hurt); c.add('foreL', -0.3 * hurt * (1 - run)); }
@@ -230,6 +243,23 @@ export class Character {
     if (c.ikd) { c.hb = 0.16; c.ikd = 0; } if (c.hb > 0) { const w = smooth(0, 0.16, c.hb); for (const n of ARMS) if (c.hold?.[n]) c.b[n].quaternion.slerp(c.hold[n], w); c.hb -= dt; }
     if (c.live && free) c.plant(dt, s, duty, go, sy, cy); else { c.sink = 0; for (const q of c.feet) q.on = q.ox = q.oz = q.g = 0; }
     if (s.dead) { c.dt = (c.dt || 0) + dt; const T = Math.max(0, c.dt - 0.2) / (0.6 * Math.sqrt(c.scale)); c.fall = T < 1 ? T * T * (0.35 + 0.65 * T) : 1 - 0.045 * Math.sin(Math.min(1, (T - 1) * 3.2) * Math.PI); } else { c.dt = 0; c.fall = damp(c.fall, 0, 8, dt); } c.body.rotation.x = -c.fall * 1.5 * c.fallDir + (s.rollA || 0) + (s.air ? 0.5 : 0) + (s.cling ? -0.2 : 0); c.body.position.y = c.fall * 0.13 + (s.hop > 0 ? 0.1 * Math.sin(clamp(s.hop / 0.62) * Math.PI) : 0); if (s.rollA) { const a = s.rollA, h = 0.4; c.body.position.y += h - h * Math.cos(a); c.body.position.z = -h * Math.sin(a); c.body.rotation.z = 0.32 * Math.sin(a / 2); } else { c.body.position.z = damp(c.body.position.z, 0, 12, dt); c.body.rotation.z = damp(c.body.rotation.z, 0, 14, dt); }
+  }
+  // Small signs of life: blinking, eyes that move before the head, glances, a shrug under the straps, and hair and cloth ends that trail behind.
+  alive(dt, s, idle, amp, a1, run) {
+    const c = this, u = c.u, rest = s.dead || s.stag || s.down || c.act ? 0 : 1, calm = idle * rest * (1 - (c.guard || 0)) * (s.aim ? 0 : 1);
+    if ((c.bl = (c.bl ?? 1 + Math.random() * 3) - dt) < -0.17) c.bl = Math.random() < 0.18 ? 0.1 : 1.8 + Math.random() * 4.2;
+    const blink = c.bl < 0 ? Math.sin(clamp(-c.bl / 0.17) * Math.PI) : 0; c.shut = damp(c.shut || 0, s.dead ? 0.92 : s.aim ? 0.24 : (c.hurt || 0) * 0.22, s.dead ? 3 : 10, dt); u.uLid.value = Math.max(blink, c.shut);
+    if ((c.gt = (c.gt ?? 1) - dt) < 0) { c.gt = 1.4 + Math.random() * 3.6; const away = Math.random() < 0.62; c.gx = away ? (Math.random() * 2 - 1) * 0.62 : 0; c.gy = away ? (Math.random() - 0.6) * 0.16 : 0; }
+    c.ex = damp(c.ex || 0, (c.gx || 0) * rest, 26, dt); c.gw = damp(c.gw || 0, (c.gx || 0) * calm, 4.2, dt); c.gv = damp(c.gv || 0, (c.gy || 0) * calm, 4.2, dt);
+    const lead = clamp((c.ex - c.gw) * 0.5, -0.2, 0.2); u.uGaze.value.set(lead + Math.sin(c.t * 2.7) * 0.012, clamp(((c.gy || 0) - c.gv) * 0.5, -0.1, 0.1));
+    c.add('neck', c.gv * 0.4, c.gw * 0.4, 0); c.add('head', c.gv * 0.6, c.gw * 0.6, -c.gw * 0.08); c.add('chest', 0, c.gw * 0.14, 0);
+    // now and then the load is shrugged back into place
+    if ((c.fd = (c.fd ?? 5 + Math.random() * 6) - dt) < -1.7) c.fd = 7 + Math.random() * 9;
+    const f = c.fd < 0 ? Math.sin(clamp(-c.fd / 1.7) * Math.PI) ** 2 * calm : 0; c.fk = damp(c.fk || 0, f, 18, dt); if (c.fk > 0.002) { const k = c.fk; c.add('clavL', 0, -0.06 * k, 0.17 * k); c.add('clavR', 0, 0.06 * k, -0.2 * k); c.add('chest', -0.05 * k, 0, 0.03 * k); c.add('neck', 0.05 * k, 0, 0.05 * k); }
+    // trailing ends: a spring pulled by speed and by each step
+    const y = c.root.rotation.y, sy = Math.sin(y), cy = Math.cos(y), vx = c.vel.x * cy - c.vel.z * sy, vz = c.vel.x * sy + c.vel.z * cy, w = (c.tr ||= { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }), h = Math.min(dt, 0.033);
+    const want = { x: clamp(-vx * 0.03, -0.15, 0.15) + Math.sin(a1) * 0.03 * amp, y: Math.min(0.12, Math.hypot(vx, vz) * 0.014) + Math.cos(a1 * 2) * 0.03 * run, z: clamp(-vz * 0.032, -0.2, 0.12) };
+    for (const a of ['x', 'y', 'z']) { w['v' + a] += ((want[a] - w[a]) * 95 - w['v' + a] * 9) * h; w[a] = clamp(w[a] + w['v' + a] * h, -0.26, 0.26); } u.uTrail.value.set(w.x, w.y, w.z);
   }
   // A foot that is down stays exactly where it landed: the leg bends to reach it while the body moves over it.
   plant(dt, s, duty, go, sy, cy) {
