@@ -128,7 +128,7 @@ export const FINISH = `
 
 // Surface relief, drawn once on the graphics card when the game loads: r height, g a second mask, ba slope.
 // Layers: 0 muscle and tendon, 1 cloth folds, 2 pores and fine wrinkles, 3 beaten metal
-export function bake(r, size = 512) {
+export async function bake(r, size = 512) {
   const rt = new THREE.WebGLArrayRenderTarget(size, size, 4, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(4, r.capabilities.getMaxAnisotropy()) }),
     m = new THREE.ShaderMaterial({
       uniforms: { uL: { value: 0 } },
@@ -156,6 +156,11 @@ export function bake(r, size = 512) {
     was = r.getRenderTarget();
   quad.frustumCulled = false;
   scene.add(quad);
+  // this shader takes seconds to build on a first visit: let that happen while files download
+  r.setRenderTarget(rt, 0);
+  const ready = r.compileAsync(scene, cam);
+  r.setRenderTarget(was);
+  await ready;
   for (let i = 0; i < 4; i++) {
     m.uniforms.uL.value = i;
     // mipmaps are made from the last layer drawn, once all of them are there

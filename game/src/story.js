@@ -3,7 +3,6 @@ import { epilogue } from './district.js';
 import * as THREE from 'three';
 import { V, clamp, rand, dist2 } from './util.js';
 import { U } from './gfx.js';
-import { Npc } from './entities.js';
 import { makeGun, makeCleaver } from './characters.js';
 import { read, write } from './checkpoints.js';
 
@@ -143,9 +142,11 @@ export const story = {
       this.g.scene.add(n.m);
     }
   },
-  stage() {
+  // the props a new map needs; only the city has the story's
+  setStage() {
     const s = this.g.scene,
       W = this.W;
+    if (W.id !== 'city') return this.pages(W.notes);
     for (const [x, z, t, b, nights] of NOTES) W.notes.push({ x, z, t, b, nights: nights || 0, got: false });
     W.notes.push(...(W.fieldNotes || []));
     this.pages(W.notes);
@@ -202,9 +203,9 @@ export const story = {
     s.add(this.veil);
     this.veilCol = W.col(0, -89.9, 8.4, 0.5, 6.4);
     this.veilL = this.g.light(V(0, 3, -87), 0xff1a10, 60, 18, 0.25);
-    this.ines = new Npc(this, 'ines', -12.3, 81.5, -Math.PI / 2);
   },
   setVeil(on) {
+    if (!this.veil) return;
     if (this.W.id !== 'city') return void (this.veilL.on = false);
     this.W.restamp(this.veilCol, on);
     this.veilL.on = on;
@@ -215,13 +216,13 @@ export const story = {
     this.guard = [];
     this.metBoss = 0;
     this.setVeil(!S.church && S.seals.length < 3);
-    this.veil.visible = this.veilCol.on && this.W.id === 'city';
+    if (this.veil) this.veil.visible = this.veilCol.on && this.W.id === 'city';
     this.ines.hide = false;
     this.ines.kneel = 0;
     this.ines.p.set(-12.3, 0, 81.5);
     this.ines.y0 = this.ines.yaw = -Math.PI / 2;
     const f = this.finds[1];
-    if (S.hangman && !S.cleaver) this.place_(f, S.cleaverAt || [-36, -44]);
+    if (f && S.hangman && !S.cleaver) this.place_(f, S.cleaverAt || [-36, -44]);
   },
   place_(f, [x, z]) {
     const p = this.settle(x, z);
@@ -233,9 +234,11 @@ export const story = {
     const S = this.S,
       P = this.P;
     this.ines.update(dt);
-    const u = this.veil.material.uniforms.uA;
-    u.value += (this.veilA - u.value) * Math.min(1, dt * 0.8);
-    this.veil.visible = u.value > 0.03 && P.p.z < 10;
+    if (this.veil) {
+      const u = this.veil.material.uniforms.uA;
+      u.value += (this.veilA - u.value) * Math.min(1, dt * 0.8);
+      this.veil.visible = u.value > 0.03 && P.p.z < 10;
+    }
     for (const f of this.finds) f.m.visible = f.on() && dist2(f, P.p) < 60;
     if (this.W.id !== 'city') {
       for (const n of this.W.notes) n.m.visible = !n.got && S.nights >= (n.nights || 0) && dist2(n, P.p) < 40;

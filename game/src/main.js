@@ -1,7 +1,6 @@
 import { enableDiagnostics } from './performance.js';
 import { Gfx, buildSurfaces, mats } from './gfx.js';
-import { World } from './world.js';
-import { claim, mapOf, MAPS } from './maps.js';
+import { claim, raise, mapOf, MAPS } from './maps.js';
 import { Audio } from './audio.js';
 import { Game } from './game.js';
 import { bake } from './flesh.js';
@@ -90,7 +89,8 @@ const optional = (promise, fallback) =>
     promise.then(finish, () => finish(fallback));
   });
 
-async function prepare() {
+let relief;
+async function prepare(map) {
   net.show = true;
   net.moved = performance.now();
   await progress(0.04, 'Loading the district');
@@ -104,6 +104,7 @@ async function prepare() {
     $('#retry').onclick = () => location.reload();
     if (stuck) $('#load span').textContent = 'The connection has gone quiet. Wait, or reload to try again.';
   }, 1000);
+  relief = opt.q === 'low' ? null : bake(gfx.r);
   const skins = loadActorTextures(undefined, opt.q === 'low' ? 1024 : 2048, meter);
   const hdr = meter?.time('lightingMs');
   const lighting = Promise.allSettled(
@@ -124,15 +125,14 @@ async function prepare() {
   detail.bias = { low: 0.6, medium: 1, high: 1.6 }[opt.q] || 1;
   detail.shadow = opt.q === 'high' ? 1 : 2;
   detail.fine = opt.q === 'low' ? 0 : 1;
-  if (detail.fine) bake(gfx.r);
   charUni.uRimD.value = gfx.rimD;
   charUni.uRimC.value = gfx.rimC;
   materials?.();
   const [dusk, night, dawn] = await optional(lighting, [{}, {}, {}]);
   gfx.hdri = { dusk: dusk.value, night: night.value, dawn: dawn.value };
   await progress(0.73, 'Raising the barricades');
-  const built = meter?.time('cityBuildMs');
-  const world = new World(gfx);
+  const built = meter?.time(map === 'harbor' ? 'harborBuildMs' : 'cityBuildMs');
+  const world = raise(gfx, map);
   claim(gfx, world, () => world.build(props));
   built?.();
   await progress(0.89, 'Lighting the fires');
@@ -141,6 +141,7 @@ async function prepare() {
   initialized?.();
   session.models = props;
   session.returnToMenu = menu;
+  session.staged = () => settle(session);
   session.rejoin = (code, name) => {
     session.title();
     lobby.rejoin(code, name);
@@ -162,6 +163,27 @@ async function prepare() {
   return session;
 }
 
+// A map seen for the first time builds its shaders before play begins. The opening film keeps running meanwhile.
+async function settle(session) {
+  const { g, W } = session;
+  if (W.warm) return;
+  W.warm = session.cold = true;
+  const done = meter?.time('shadersMs');
+  await null; // let the reset that called this put everyone on stage first
+  try {
+    const shaders = g.warm((part) => {
+      ui.show('#load', session.mode !== 'cine' && session.mode !== 'menu');
+      ui.load(0.9 + 0.1 * part, `Lighting the fires ${Math.floor(100 * part)}%`);
+    });
+    await Promise.all([shaders, relief]);
+  } catch (error) {
+    console.warn('Shaders will build during play', error);
+  }
+  done?.();
+  session.cold = false;
+  ui.show('#load', false);
+}
+
 async function launch(mode, resume = false, room = null) {
   meter?.begin(mode, resume, opt.q, Boolean(game));
   ui.show('#menu', false);
@@ -169,7 +191,7 @@ async function launch(mode, resume = false, room = null) {
   audio.start();
   try {
     if (!game) {
-      game = await prepare();
+      game = await prepare(mode === 'harbor' ? 'harbor' : 'city');
       window.__game = game;
       requestAnimationFrame(loop);
     }
@@ -196,8 +218,7 @@ async function launch(mode, resume = false, room = null) {
     if (resume) game.load(mode);
     else game.start(mode);
     buildHarbor?.();
-    ui.load(1, 'Entering the district');
-    ui.show('#load', false);
+    if (!game.cold) ui.show('#load', false);
   } catch (error) {
     console.error(error);
     room?.close();
@@ -209,7 +230,7 @@ async function launch(mode, resume = false, room = null) {
 }
 
 let last;
-const running = () => game.mode === 'play' || Boolean(game.co?.live());
+const running = () => !game.cold && (game.mode === 'play' || Boolean(game.co?.live()));
 function loop(now) {
   requestAnimationFrame(loop);
   frame(now, true);

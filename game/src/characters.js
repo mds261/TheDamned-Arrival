@@ -79,7 +79,7 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       .replace('#include <opaque_fragment>', `{ vec3 vd=normalize(vViewPosition); float fr=pow(1.-saturate(dot(normal,vd)),3.); outgoingLight+=reflectedLight.indirectDiffuse*fr*(isSkin>.5?.6:.3); if(isSkin>.5) outgoingLight+=vec3(.2,.05,.03)*reflectedLight.directDiffuse*.5*(1.-fr); }${F.FINISH}
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'actor8' + (detail.fine ? 'f' : '') + skin + (glow > 0); return m;
+  m.customProgramCacheKey = () => 'actor8' + (detail.fine ? 'f' : ''); return m;
 }
 
 /* ---------- cast ---------- */

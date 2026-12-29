@@ -35,19 +35,20 @@ export class Horde {
     m.onBeforeCompile = (s) => {
       base(s);
       s.uniforms.uAnim = { value: anim };
+      s.uniforms.uSize = { value: new THREE.Vector2(geo.attributes.position.count, w) };
       s.vertexShader = s.vertexShader
         .replace(
           '#include <common>',
           `#include <common>
-          attribute vec2 iAn; uniform highp sampler2D uAnim;
-          vec3 aGet(float row,int k){ int i=gl_VertexID+int(row)*${geo.attributes.position.count}; i=i*2+k; return texelFetch(uAnim,ivec2(i%${w},i/${w}),0).xyz; }
+          attribute vec2 iAn; uniform highp sampler2D uAnim; uniform vec2 uSize;
+          vec3 aGet(float row,int k){ int w=int(uSize.y),i=gl_VertexID+int(row)*int(uSize.x); i=i*2+k; return texelFetch(uAnim,ivec2(i%w,i/w),0).xyz; }
           vec3 aClip(float at,int k){ float f=fract(iAn.x)*${F}.,a=floor(f),b=mod(a+1.,${F}.); return mix(aGet(at+a,k),aGet(at+b,k),f-a); }
           vec3 aPose(int k){ return iAn.y<.01?aClip(${F}.,k):iAn.y>.99?aClip(0.,k):mix(aClip(${F}.,k),aClip(0.,k),iAn.y); }`
         )
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(aPose(1));')
         .replace('#include <begin_vertex>', 'vec3 transformed=aPose(0);');
     };
-    m.customProgramCacheKey = () => 'horde' + geo.attributes.position.count + '_' + w;
+    m.customProgramCacheKey = () => 'horde';
     const M = new THREE.InstancedMesh(geo, m, N);
     M.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     M.layers.set(1);

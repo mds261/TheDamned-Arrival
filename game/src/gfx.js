@@ -19,6 +19,15 @@ THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth; v
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = -mvPosition.z; vFogY = dot(viewMatrix[1].xyz, mvPosition.xyz - viewMatrix[3].xyz);\n#endif';
 THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 fogColor; varying float vFogDepth; varying float vFogY; uniform float fogDensity;\n#endif';
 THREE.ShaderChunk.fog_fragment = '#ifdef USE_FOG\n float fd = fogDensity * mix(1., .4, smoothstep(3., 34., vFogY)); float fogFactor = 1. - exp(-fd * fd * vFogDepth * vFogDepth); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * mix(1., .55, smoothstep(2., 30., vFogY)), fogFactor * mix(1., .86, smoothstep(8., 40., vFogY)));\n#endif';
+// Lamps as a real loop that skips any lamp out of reach. Three writes each lamp out in full, which took the graphics
+// driver over a second for every material, and shaded lamps that add nothing. No lamp here casts a real shadow.
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
+  /#pragma unroll_loop_start\s+for \( int i = 0; i < NUM_POINT_LIGHTS[\s\S]*?#pragma unroll_loop_end/,
+  `for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+    getPointLightInfo( pointLights[ i ], geometryPosition, directLight );
+    if ( directLight.visible ) { RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
+  }`
+);
 function surface(name, n, meters, fn, nstr = 2.5) {
   if (TX[name]) return TX[name];
   const H = new Float32Array(n * n), C = new Uint8ClampedArray(n * n * 4), R = new Uint8ClampedArray(n * n * 4), N = new Uint8ClampedArray(n * n * 4);
@@ -152,7 +161,7 @@ export class Batch {
 export const Q = { low: { px: .75, sh: 1024, refl: .22, msaa: 0, rain: 2200, lights: 6, bloom: 1, ao: 0, smaa: 0, rays: 0 }, medium: { px: 1, sh: 2048, refl: .34, msaa: 0, rain: 3400, lights: 8, bloom: 1, ao: 1, smaa: 1, rays: 1 }, high: { px: 1.25, sh: 3072, refl: .58, msaa: 0, rain: 5600, lights: 12, bloom: 1, ao: 1, smaa: 1, rays: 1 } };
 export class Gfx {
   constructor(canvas, q) {
-    this.q = Q[q] || Q.medium; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.setPixelRatio(1); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false; r.outputColorSpace = THREE.SRGBColorSpace;
+    this.q = Q[q] || Q.medium; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.setPixelRatio(1); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false; r.debug.checkShaderErrors = new URLSearchParams(location.search).has('debug'); /* reading the logs stalls the first frame */ r.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0x2b353a, .0135); this.cam = new THREE.PerspectiveCamera(58, 1, .08, 700); this.cam.layers.enable(1); this.cam.layers.enable(2); this.refCam = new THREE.PerspectiveCamera();
     this.hemi = new THREE.HemisphereLight(0x8fa4ad, 0x2a2624, .6);
     this.sun = new THREE.DirectionalLight(0xaec3cf, 1);
@@ -343,6 +352,37 @@ export class Gfx {
     this.rainU.uC.value.copy(cp);
     this.shadowLight(focus);
     if (this.rainU.uAmt.value > .2 && Math.random() < dt * 18) this.puff(V(cp.x + rand(-6, 6), .04, cp.z + rand(-6, 6)), 1, { c: [.18, .2, .22], a: .22, sp: .4, up: 1.4, s: .025, life: .28, g: 6 });
+  }
+  // Build every shader the scene can need off the main thread, so the first frame in play does not freeze.
+  // The last few (shadows) have no such route: one hidden frame covers them.
+  async warm(report) {
+    const r = this.r,
+      post = new THREE.Scene();
+    for (const p of this.comp.passes) for (const v of [p, ...Object.values(p)].flat()) for (const m of v?.isMaterial ? [v] : [v?.material].filter((x) => x?.isMaterial)) post.add(new THREE.Mesh(this.quad ||= new THREE.PlaneGeometry(2, 2).deleteAttribute('normal'), m));
+    r.setRenderTarget(this.comp.renderTarget1);
+    const jobs = [r.compileAsync(this.scene, this.cam), r.compileAsync(post, this.cam)];
+    r.setRenderTarget(null);
+    const all = [...r.info.programs],
+      tell = () => report?.(all.filter((p) => p.isReady()).length / all.length),
+      timer = setInterval(tell, 120);
+    try {
+      // meanwhile hand the pictures over a few at a time, instead of all in the first frame
+      const pictures = new Set();
+      this.scene.traverse((o) => {
+        for (const m of [o.material].flat()) if (m) for (const v of [...Object.values(m), ...Object.values(r.properties.get(m).uniforms || {}).map((u) => u?.value)]) if (v?.isTexture && !v.isRenderTargetTexture && !v.isDepthTexture && v.image) pictures.add(v);
+      });
+      let t = performance.now();
+      for (const p of pictures) {
+        r.initTexture(p);
+        if (performance.now() - t < 12) continue;
+        await new Promise((next) => setTimeout(next));
+        t = performance.now();
+      }
+      await Promise.all(jobs);
+    } finally {
+      clearInterval(timer);
+    }
+    this.render();
   }
   render() {
     const r = this.r, c = this.cam; r.info.reset(); c.updateMatrixWorld(); this.fn = (this.fn || 0) + 1; if (this.q.sh > 2048 || this.fn % 2 === 0) this.sun.shadow.needsUpdate = true;

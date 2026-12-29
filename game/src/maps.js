@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { U } from './gfx.js';
 import { NestField } from './nests.js';
 import { Breakables } from './breakables.js';
+import { World } from './world.js';
 import { Harbor } from './harbor.js';
 
 export const MAPS = {
@@ -18,6 +19,8 @@ export const MAPS = {
   }
 };
 export const mapOf = (S) => (S?.map === 'harbor' ? 'harbor' : 'city');
+
+export const raise = (g, id) => new (id === 'harbor' ? Harbor : World)(g);
 
 // whatever `f` puts on stage belongs to this world from now on
 export function claim(g, W, f) {
@@ -51,14 +54,14 @@ export function changeMap(G, id) {
   wipe(g);
   let W = G.worlds[id];
   if (!W) {
-    W = G.worlds[id] = new Harbor(g);
+    W = G.worlds[id] = raise(g, id);
     claim(g, W, () => W.build(G.models));
     G.W = W;
     claim(g, W, () => {
       G.nests = new NestField(g, W, W.nestSites);
       G.props = new Breakables(G, W.places);
       G.slotMeshes();
-      G.pages(W.notes);
+      G.setStage();
     });
   } else {
     G.W = W;

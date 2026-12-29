@@ -6,7 +6,7 @@ import { V, clamp, lerp, damp, dampAng, turnTo, angDiff, rand, pick, dist2, smoo
 import { pad, label } from './gamepad.js';
 import { U, flat } from './gfx.js';
 import { Character, makeAxe, makeGun, makeCleaver, TRACKS } from './characters.js';
-import { Foe, Ally } from './entities.js';
+import { Foe, Ally, Npc } from './entities.js';
 import { UI, cost } from './ui.js';
 import { ITEMS, UPGRADES, LOOT, FORCED, BUILD, SPAWNS, GUNS, DIFFICULTY, nightWave, fieldCrowd } from './data.js';
 import { backRig, sling } from './rig.js';
@@ -240,20 +240,22 @@ export class Game {
     this.haz = new Hazards(this);
     this.gore = new Wounds(this);
     this.horde = new Horde(this);
+    this.seals = [];
+    this.finds = [];
     this.g.onBlood = (p, dir, n) => this.gore.spray(p, dir, n > 25 ? 3 : 1);
     this.allies = [new Ally(this, 'mara', 128.5, -3), new Ally(this, 'cole', -45.6, -24)];
     claim(gfx, world, () => {
-      this.nests = new NestField(gfx, world);
-      this.props = new Breakables(this);
+      this.nests = new NestField(gfx, world, world.nestSites);
+      this.props = new Breakables(this, world.places);
     });
     this.chat = new Chat(this);
     this.director = new ThreatDirector(this);
     this.input();
     claim(gfx, world, () => {
-      this.stage();
+      this.setStage();
       this.slotMeshes();
     });
-    world.kids.delete(this.ines.c.root); // Ines is on the radio wherever the line is held
+    this.ines = new Npc(this, 'ines', -12.3, 81.5, -PI / 2); // on the radio wherever the line is held, so no map owns her
     this.sentT = 0;
     this.beam = new THREE.Mesh(
       new THREE.SphereGeometry(1, 40, 28),
@@ -2920,6 +2922,7 @@ export class Game {
   reset(S, pos, yaw) {
     this.clearInput();
     changeMap(this, mapOf(S));
+    this.staged?.();
     this.movie = this.autoW = this.outro = null;
     this.god = false;
     this.kneel = this.ashUp = 0;
