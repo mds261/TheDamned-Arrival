@@ -506,6 +506,9 @@ export const blackwater = {
     this.lampK = damp(this.lampK, on ? (foul ? (hand ? 0.5 : 0.22) : 1) : 0, 3, dt);
     s.r = r;
     let x, z, v;
+    // one round of the lamp is one set of waves: the swell breaks as the light passes over the flats
+    this.lampA += dt * 0.24;
+    W.swell = Math.pow(Math.max(0, -Math.sin(this.lampA)), 3) * (0.3 + 0.7 * clamp(W.tide));
     if (hand) (({ x, z } = hand), (v = 60));
     else if (guest && this.lampAt) (([x, z] = this.lampAt), (v = 60));
     else {
@@ -519,7 +522,6 @@ export const blackwater = {
         }
       if (b) (({ x, z } = b.p), (v = 6.5));
       else {
-        this.lampA += dt * 0.24;
         x = Math.cos(this.lampA) * 38;
         z = 76 - Math.sin(this.lampA) * 31;
         v = 12;
@@ -690,6 +692,31 @@ export const blackwater = {
     l.visible = true;
   },
   /* ---------- each frame ---------- */
+  // what comes out of the sea comes in with the swell, or after nine seconds without one
+  ebb(s, dt) {
+    const sea = this.S.map && ['drowned', 'skitter'].includes(s.q[0]);
+    s.sea = sea && this.W.swell > 0.3;
+    if (!sea || s.sea || (s.ebb = (s.ebb || 0) + dt) > 9) return void (s.ebb = 0);
+    return true;
+  },
+  surf(dt) {
+    const W = this.W,
+      up = W.swell > 0.3;
+    if (up && !this.crest) {
+      this.a.play('surf', V(this.P.p.x * 0.6, 0, 108));
+      if (this.S.night && this.opt.motion && this.g.storm.age >= 4 && Math.random() < 0.5) {
+        const delay = this.g.strike(this.P.p, Math.atan2(-this.P.p.x, 150 - this.P.p.z));
+        setTimeout(() => this.a.play('thunder'), delay);
+      }
+    }
+    this.crest = up;
+    // spray over the edge of the quay on the seaward sides
+    if (up && Math.random() < dt * 34 * W.swell) {
+      const side = Math.random(),
+        at = side < 0.5 ? _p.set((Math.random() - 0.5) * 54, 0.35, 103.6) : _p.set(side < 0.75 ? -27.6 : 27.6, 0.35, 62 + Math.random() * 41);
+      if (dist2(at, this.P.p) < 45) this.g.puff(at, 5, { c: [0.42, 0.5, 0.5], a: 0.45, sp: 1.6, up: 4.2, s: 0.05, life: 0.8, g: 9 });
+    }
+  },
   harborTick(dt) {
     for (const l of this.arcs || []) if (l.t > 0) ((l.t -= dt), (l.material.opacity = clamp(l.t * 6)), (l.visible = l.t > 0));
     const S = this.S,
@@ -708,6 +735,7 @@ export const blackwater = {
       }
     this.trapTick(dt);
     this.lampTick(dt);
+    this.surf(dt);
     // his lantern, and the black breath of the ones who drown the light
     let L = null;
     for (const e of this.foes) {

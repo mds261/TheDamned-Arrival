@@ -26,6 +26,7 @@ import { translate } from './keys.js';
 import { Breakables } from './breakables.js';
 import { Chat } from './chat.js';
 import { story } from './story.js';
+import { direct } from './staging.js';
 import { NestField } from './nests.js';
 import { ThreatDirector } from './director.js';
 import { checkpoint, storeCheckpoint, write } from './checkpoints.js';
@@ -126,17 +127,17 @@ const LIGHT = {
     env: 0.68
   },
   night: {
-    fog: 0x243349,
+    fog: 0x22363f,
     den: 0.019,
     top: 0x05080b,
     hor: 0x142028,
     gl: 0.2,
     fire: 1.55,
     hemi: 1.12,
-    hc: 0x83abcb,
+    hc: 0x86b0bf,
     gc: 0x121014,
     sun: 0.68,
-    sc: 0x99bddd,
+    sc: 0x9cc2d0,
     exp: 1.38,
     env: 0.42
   },
@@ -2412,6 +2413,19 @@ export class Game {
     }
     this.checkpoint();
   }
+  // the closest unsearched case that is certain to hold `k`, once you are near enough to pick one out
+  supply(k, label, M) {
+    const p = this.P.p,
+      seen = {};
+    let b = null,
+      bd = 45;
+    this.W.loot.forEach((l) => {
+      const i = (seen[l.zone] = (seen[l.zone] ?? -1) + 1),
+        d = dist2(l, p);
+      if ((!l.open || l.left?.[k]) && FORCED[l.zone]?.[i]?.[k] && d < bd) ((bd = d), (b = l));
+    });
+    return b && M(b.x, b.z, label);
+  }
   startGen() {
     const S = this.S;
     this.pay({ fuel: 2, parts: 2 });
@@ -2421,6 +2435,13 @@ export class Game {
     this.xp(60, 'power restored');
     this.ui.say('INES', 'Lights! Real lights. Every dead thing in the city can see us now.');
     this.ui.say('INES', 'Brace the fence before dark. Ring the bell when you are ready, or wait for them.');
+    // one stretch is already hurt, so the first repair happens in daylight
+    if (S.mode === 'story' && !S.nights && !this.W.segs.some((s) => s.hp < s.max * 0.97)) {
+      const s = this.W.segs[0];
+      s.hp = s.max * 0.62;
+      S.stash.wood = (S.stash.wood || 0) + 2;
+      this.ui.say('INES', `The ${s.n} took a beating last night. There is timber in the stash. Start there.`);
+    }
     this.checkpoint();
   }
   canNight() {
@@ -2500,10 +2521,11 @@ export class Game {
     }
     const al = this.foes.filter((e) => !e.dead && !e.wild).length,
       left = this.horde.waiting() + (this.horde.wave ? this.horde.wild() : 0);
-    if (s.q.length && s.t <= 0 && al < (this.g.q.lights > 8 ? 17 : 13) + (this.co ? this.co.mates.length * 3 : 0)) {
+    if (s.q.length && s.t <= 0 && !this.ebb(s, dt) && al < (this.g.q.lights > 8 ? 17 : 13) + (this.co ? this.co.mates.length * 3 : 0)) {
       s.t = (rand(0.5, 1.9) / (1 + (this.co ? this.co.mates.length * 0.5 : 0))) * ([2.3, 1.45, 1.1][this.S.nights] || 0.7);
       // the wave breathes: a lull after every sixth arrival
       if ((s.n - s.q.length) % 6 === 0) s.t += this.S.nights < 3 ? 7 : 4;
+      if (s.sea) s.t *= 0.45;
       const k = s.q.shift(),
         r = Math.random();
       const [x, z] = this.W.mouth
@@ -2719,6 +2741,7 @@ export class Game {
         d: 'Protect the generator' + (br.length ? '\nBreach: ' + br.map((s) => s.n).join(', ') : ''),
         m: this.inside(p) ? br.map((s) => M(s.x, s.z, 'Breach')) : [M(0, 64, 'Safehouse')]
       };
+      if (br.length && !S.map) once('breach', () => ui.hint(`The ${br[0].n} is down and they will use the gap. Follow the <b>Breach</b> marker, clear it, then hold <kbd>B</kbd> to rebuild. It takes timber and scrap from your satchel or the stash.`, 12));
     } else if (!S.crossed) {
       o = { t: 'Cross the quarantine bridge', d: 'Head east into the city', m: [M(-60, 0, 'City')] };
       if (p.x > -61) {
@@ -2763,13 +2786,14 @@ export class Game {
           (ok ? '\nReturn to the generator' : ''),
         m: ok
           ? [M(0, 80, 'Generator')]
-          : [...(f < 2 ? [M(38, 20, 'Fuel yard')] : []), ...(q < 2 ? [M(-36, 14, 'Army camp')] : [])]
+          : [...(f < 2 ? [this.supply('fuel', 'Fuel', M) || M(38, 20, 'Fuel yard')] : []), ...(q < 2 ? [this.supply('parts', 'Parts', M) || M(-36, 14, 'Army camp')] : [])]
       };
+      if (!ok && p.z < 45 && (p.x > 24 || p.x < -20)) once('supply', () => ui.hint('Fuel and machine parts are in the marked teal cases. Hold <kbd>E</kbd> to search one. You need two of each to start the generator.', 12));
     } else if (S.nights < 1)
       o = {
         t: 'Prepare for the night',
-        d: 'Brace the fence and build traps\nRing the bell when ready',
-        m: [M(3.6, 85.4, 'Bell')]
+        d: (W.segs.some((s) => s.hp < s.max * 0.97) ? 'Repair the marked fence\n' : 'Brace the fence and build traps\n') + 'Ring the bell when ready',
+        m: [...W.segs.filter((s) => s.hp < s.max * 0.97).map((s) => M(s.x, s.z, 'Repair')), M(3.6, 85.4, 'Bell')]
       };
     else if (!S.mara || !S.cole)
       o = {
@@ -3225,7 +3249,7 @@ export class Game {
     }
     if (S.map) {
       // sea air: a little clearer than the city, except when the fog comes in
-      const thick = (S.night && omen(S.nights) === 'fog' ? 1.75 : 0.82) * (this.P.lamp ? 0.5 : 1);
+      const thick = (S.night && omen(S.nights) === 'fog' ? 1.75 : 0.82) * (this.P.lamp ? 0.5 : 1) * (1 + 0.35 * (W.swell || 0));
       this.air = lerp(this.air ?? thick, thick, k);
       g.scene.fog.density *= this.air;
     }
@@ -3428,6 +3452,7 @@ export class Game {
       setTimeout(() => this.a.play('thunder'), delay);
     }
     this.W.tick(this.t);
+    direct(this.W, this.t, rdt, this);
     for (const b of this.W.bodies) b.visible = b.position.distanceTo(P.p) < 34;
     for (const l of this.W.loot) {
       l.g.visible = l.g.position.distanceTo(P.p) < 38;

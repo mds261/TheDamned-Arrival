@@ -796,7 +796,7 @@ export class Harbor extends World {
   tick(t) {
     super.tick(t);
     const w = this.water,
-      y = level(this.tide) + Math.sin(t * 0.6) * 0.012;
+      y = level(this.tide) + Math.sin(t * 0.6) * 0.012 + (this.swell || 0) * 0.07;
     w.position.y = y;
     w.material.uniforms.uTide.value = this.tide;
     for (const f of this.floats) {
