@@ -26,7 +26,7 @@ const opt = {
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   ...read('damnedOpt')
 };
-const quality = opt.q === 'auto' ? presetFor(chipName()) : opt.q;
+const quality = opt.q === 'auto' ? presetFor(chipName()) : opt.q, skinSize = quality === 'low' ? 1024 : 2048;
 const meter = enableDiagnostics();
 const audio = new Audio();
 audio.vol = opt.vol;
@@ -68,7 +68,7 @@ function download() {
     moved();
   };
   files = {
-    skins: Promise.all(fetchSkins().map(track)),
+    skins: Promise.all(fetchSkins(skinSize).map(track)),
     actors: Promise.all(ACTOR_FILES.map((name) => track(loadActor(name)))),
     surfaces: applyPhotoSurfaces(),
     models: loadPhotoModels()
@@ -106,7 +106,7 @@ async function prepare(map) {
     if (stuck) $('#load span').textContent = 'The connection has gone quiet. Wait, or reload to try again.';
   }, 1000);
   relief = quality === 'low' ? null : bake(gfx.r);
-  const skins = loadActorTextures(undefined, quality === 'low' ? 1024 : 2048, meter);
+  const skins = loadActorTextures(undefined, skinSize, meter);
   const hdr = meter?.time('lightingMs');
   const lighting = Promise.allSettled(
     ['overcast', 'night', 'dusk'].map((name) => loadHdri(gfx.r, `game/assets/hdri/${name}_1k.hdr`))

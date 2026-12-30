@@ -1,5 +1,6 @@
 // Hand weapons and guns.
 import * as THREE from 'three';
+import { flat } from './gfx.js';
 const std = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 const M = { wood: std(0x3b2415, .55, 0), steel: std(0x8d8f90, .32, .95), dark: std(0x1e1f21, .4, .8), red: std(0x4a0c08, .3, .4), tape: std(0x2a2521, .9, 0) };
 const cyl = (r, r2, l, mat, x, y, z, ax = 'z') => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r2, l, 10), mat); if (ax === 'z') m.rotation.x = Math.PI / 2; m.position.set(x, y, z); return m; };
@@ -25,14 +26,14 @@ export function makeAxe() {
   const e = new THREE.Shape(); e.moveTo(.1, -.143); e.quadraticCurveTo(.02, -.19, -.12, -.162); e.lineTo(-.137, -.181); e.quadraticCurveTo(.02, -.222, .115, -.161); const ed = plate(e, .005, honed); ed.rotation.y = -Math.PI / 2; ed.position.set(.0025, 0, .41);
   // back spike, langets, rivets and a wrapped grip
   const sp = new THREE.Mesh(new THREE.ConeGeometry(.017, .085, 4), forged); sp.position.set(0, .068, .42); for (const x of [-.021, .021]) g.add(box(.004, .02, .15, M.dark, x, 0, .33), cyl(.005, .005, .003, honed, x * 1.12, 0, .3, 'x')); for (let i = 0; i < 6; i++) g.add(cyl(.0195, .0195, .012, M.tape, 0, 0, -.07 + i * .021)); g.add(cyl(.021, .017, .02, M.dark, 0, 0, -.155));
-  g.add(b, ed, sp, box(.045, .05, .085, M.steel, 0, 0, .42)); g.traverse(o => o.castShadow = true); return g;
+  g.add(b, ed, sp, box(.045, .05, .085, M.steel, 0, 0, .42)); g.traverse(o => o.castShadow = true); return flat(g);
 }
 // The Hangman's blade: a gallows trapdoor hinge and a yard of butcher's steel.
 export function makeCleaver() {
   steels();
   const g = new THREE.Group(); g.add(cyl(.018, .02, .5, M.wood, 0, 0, .05)); for (let i = 0; i < 7; i++) g.add(cyl(.0225, .0225, .026, M.tape, 0, 0, -.14 + i * .055)); g.add(cyl(.03, .026, .05, M.dark, 0, 0, -.2), box(.05, .16, .05, M.dark, 0, -.02, .3));
   const s = new THREE.Shape(); s.moveTo(-.045, 0); s.lineTo(-.055, .93); s.lineTo(.07, 1.02); s.lineTo(.17, .84); s.lineTo(.152, .7); s.lineTo(.172, .62); s.lineTo(.15, .3); s.lineTo(.135, .22); s.lineTo(.14, .14); s.lineTo(.05, .04); const h = new THREE.Path(); h.absarc(.02, .86, .032, 0, 6.3); s.holes.push(h);
-  const b = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: .007, bevelEnabled: true, bevelThickness: .009, bevelSize: .016, bevelSegments: 1, bevelOffset: -.012 }), forged); b.rotation.set(Math.PI / 2, 0, 0); b.rotation.order = 'ZXY'; b.rotation.set(Math.PI / 2, -Math.PI / 2, 0); b.position.set(.004, 0, .3); g.add(b); const e = new THREE.Shape([[.172, .84], [.078, 1.012], [.062, .995], [.155, .82], [.137, .7], [.157, .62], [.135, .3], [.12, .22], [.14, .2], [.156, .3], [.178, .62], [.158, .7]].map(a => new THREE.Vector2(...a))), ed = plate(e, .004, honed); ed.rotation.copy(b.rotation); ed.position.copy(b.position); ed.position.x += .0015; g.add(ed); g.userData.hilt = -.12; g.traverse(o => o.castShadow = true); return g;
+  const b = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: .007, bevelEnabled: true, bevelThickness: .009, bevelSize: .016, bevelSegments: 1, bevelOffset: -.012 }), forged); b.rotation.set(Math.PI / 2, 0, 0); b.rotation.order = 'ZXY'; b.rotation.set(Math.PI / 2, -Math.PI / 2, 0); b.position.set(.004, 0, .3); g.add(b); const e = new THREE.Shape([[.172, .84], [.078, 1.012], [.062, .995], [.155, .82], [.137, .7], [.157, .62], [.135, .3], [.12, .22], [.14, .2], [.156, .3], [.178, .62], [.158, .7]].map(a => new THREE.Vector2(...a))), ed = plate(e, .004, honed); ed.rotation.copy(b.rotation); ed.position.copy(b.position); ed.position.x += .0015; g.add(ed); g.userData.hilt = -.12; g.traverse(o => o.castShadow = true); return flat(g);
 }
 export function makeGun(k) {
   const g = new THREE.Group();
@@ -63,6 +64,6 @@ export function makeGun(k) {
     g.add(box(.045,.1,.017,M.tape,0,-.06,-.33,.2),box(.009,.016,.019,M.red,0,.055,.71));
     for (let i=0;i<5;i++) g.add(cyl(.026,.026,.009,M.tape,0,.003,.356+.032*i));
   }
-  g.userData.muzzle = { shotgun: .74, carbine: .73, crossbow: .5, minigun: .8, flamer: .69, lance: .84 }[k] || .17; g.userData.fore = { shotgun: .4, carbine: .3, crossbow: .27, minigun: .2, flamer: .3, lance: .28 }[k] || 0; g.userData.hip = { minigun: .1, flamer: .06 }[k] || 0; g.traverse(o => o.castShadow = true); return g;
+  g.userData.muzzle = { shotgun: .74, carbine: .73, crossbow: .5, minigun: .8, flamer: .69, lance: .84 }[k] || .17; g.userData.fore = { shotgun: .4, carbine: .3, crossbow: .27, minigun: .2, flamer: .3, lance: .28 }[k] || 0; g.userData.hip = { minigun: .1, flamer: .06 }[k] || 0; g.traverse(o => o.castShadow = true); return flat(g);
 }
 

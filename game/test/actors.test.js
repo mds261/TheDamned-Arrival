@@ -20,9 +20,11 @@ for (const k of ['hero', 'mara', 'cole', 'thrall', 'stalker', 'ripper', 'brute']
     for (let i = 1; i < 4; i++) assert.ok(head.idx[i] < head.idx[i - 1] * 0.75, 'level ' + i + ' is lighter');
     assert.equal(head.skin, k);
     for (const s of ['_c', '_h', '_n']) {
-      const t = read('tex_' + k + s);
-      assert.equal(t.name, 'tex_' + k + s);
-      assert.equal(Buffer.from(t.data, 'base64').readUInt16BE(0), 0xffd8, 'a JPEG picture');
+      for (const at of ['', '1k/']) {
+        const t = read(at + 'tex_' + k + s), b = Buffer.from(t.data, 'base64');
+        assert.equal(t.name, 'tex_' + k + s);
+        assert.ok(b.readUInt16BE(0) === 0xffd8 || b.toString('latin1', 8, 12) === 'WEBP', 'a JPEG or WebP picture');
+      }
     }
   });
 }
@@ -30,7 +32,7 @@ for (const k of ['hero', 'mara', 'cole', 'thrall', 'stalker', 'ripper', 'brute']
 test('every skin a character asks for is loaded', () => {
   const src = fs.readFileSync(new URL('../src/actor-assets.js', import.meta.url), 'utf8'), list = src.match(/SHEETS = \[([^\]]+)\]/)[1];
   for (const f of fs.readdirSync(dir)) {
-    if (f.startsWith('tex_')) continue;
+    if (!f.endsWith('.js') || f.startsWith('tex_')) continue;
     const { head } = read(f.slice(0, -3));
     if (head?.skin) assert.ok(list.includes(`'${head.skin}_c'`), f + ' wears ' + head.skin);
   }

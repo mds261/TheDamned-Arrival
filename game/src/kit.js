@@ -45,7 +45,7 @@ const WHEEL = (() => {
     if (!tyre) {
       tyre = new THREE.LatheGeometry(v2([[0.2, -0.1], [0.3, -0.115], [0.335, -0.085], [0.345, 0], [0.335, 0.085], [0.3, 0.115], [0.2, 0.1]]), 20).rotateZ(PI / 2);
       const s = new THREE.Shape(); s.absarc(0, 0, 0.215, 0, PI * 2); for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2, h = new THREE.Path(); h.absellipse(Math.cos(a) * 0.142, Math.sin(a) * 0.142, 0.046, 0.02, 0, PI * 2, false, a); s.holes.push(h); }
-      const face = new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.006, bevelSegments: 1, curveSegments: 10 }).translate(0, 0, 0.055), lip = new THREE.TorusGeometry(0.212, 0.013, 6, 24).translate(0, 0, 0.088).toNonIndexed(), cap = new THREE.CylinderGeometry(0.042, 0.05, 0.03, 14).rotateX(PI / 2).translate(0, 0, 0.09).toNonIndexed(), nuts = Array.from({ length: 5 }, (_, i) => new THREE.CylinderGeometry(0.009, 0.009, 0.02, 6).rotateX(PI / 2).translate(Math.cos(i * 1.2566) * 0.072, Math.sin(i * 1.2566) * 0.072, 0.086).toNonIndexed());
+      const face = new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false, curveSegments: 5 }).translate(0, 0, 0.061), lip = new THREE.TorusGeometry(0.212, 0.013, 4, 16).translate(0, 0, 0.088).toNonIndexed(), cap = new THREE.CylinderGeometry(0.042, 0.05, 0.03, 8).rotateX(PI / 2).translate(0, 0, 0.09).toNonIndexed(), nuts = Array.from({ length: 5 }, (_, i) => new THREE.CylinderGeometry(0.009, 0.009, 0.02, 6).rotateX(PI / 2).translate(Math.cos(i * 1.2566) * 0.072, Math.sin(i * 1.2566) * 0.072, 0.086).toNonIndexed());
       rim = mergeGeometries([face, lip, cap, ...nuts]).rotateY(PI / 2);
     }
     return { tyre, rim };

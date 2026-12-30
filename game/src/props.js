@@ -36,7 +36,7 @@ function slab(w, h, d, e = 0.02) {
 /* ---------- sandbags ---------- */
 let bags;
 function bag(seed) {
-  const N = 26, M = 18, rows = [], r = dice(seed), lean = r() - 0.5, off = r() * 40;
+  const N = 14, M = 12, rows = [], r = dice(seed), lean = r() - 0.5, off = r() * 40;
   for (let i = 0; i <= N; i++) {
     const t = (i / N) * 2 - 1, a = Math.abs(t), end = Math.pow(1 - Math.pow(a, 3), 0.62);
     // the mouth is gathered and tied, the other end is a sewn corner

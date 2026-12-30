@@ -12,16 +12,17 @@ function fetchScript(name, root) {
   return asked.get(name);
 }
 const SHEETS = ['human_c', 'human_h', 'vamp_c', 'vamp_h', 'hero_c', 'hero_h', 'hero_n', 'mara_c', 'mara_h', 'mara_n', 'cole_c', 'cole_h', 'cole_n', 'thrall_c', 'thrall_h', 'thrall_n', 'ripper_c', 'ripper_h', 'ripper_n', 'stalker_c', 'stalker_h', 'stalker_n', 'brute_c', 'brute_h', 'brute_n', 'detail'];
-export const fetchSkins = (root = ACTOR_ROOT) => SHEETS.map((n) => fetchScript('tex_' + n, root));
+// The low preset draws skins at 1024, so it downloads them at that size: about a quarter of the data.
+export const fetchSkins = (size = 2048, root = ACTOR_ROOT) => SHEETS.map((n) => fetchScript('tex_' + n, size < 2048 && n !== 'detail' ? root + '/1k' : root));
 function request(name, root) {
   return new Promise((ok, no) => { waiting.set(name, ok); const s = document.createElement('script'); s.src = `${root}/${name}.js`; s.onerror = () => no(new Error('Missing character file ' + name)); s.onload = () => s.remove(); document.head.append(s); });
 }
 const bytes = (b) => { const s = atob(b), o = new Uint8Array(s.length); for (let i = 0; i < o.length; i++) o[i] = s.charCodeAt(i); return o; };
-async function picture(name) { const im = new Image(); im.src = 'data:image/jpeg;base64,' + raw.get(name).data; await im.decode(); raw.delete(name); return im; }
+async function picture(name) { const im = new Image(); const { data } = raw.get(name); im.src = `data:image/${data.startsWith('/9j') ? 'jpeg' : 'webp'};base64,` + data; await im.decode(); raw.delete(name); return im; }
 
 export const tex = {};
 export async function loadActorTextures(root = ACTOR_ROOT, size = 2048, meter) {
-  const names = SHEETS; await Promise.all(fetchSkins(root));
+  const names = SHEETS; await Promise.all(fetchSkins(size, root));
   const decoded = meter?.time('skinDecodeMs');
   for (const n of names) {
     const im = await picture('tex_' + n);
