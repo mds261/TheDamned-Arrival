@@ -174,6 +174,7 @@ export const hunters = {
     P.rage = H.time;
     P.sw = P.next = null;
     this.beatT = 0.6;
+    this.cue('fury_' + whoIs(S.who));
     if (this.is('mara')) {
       P.train = SHOTS;
       P.gun = 'carbine';

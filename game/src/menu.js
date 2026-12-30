@@ -107,6 +107,7 @@ export function setupMenu(opt, audio, ui, launch) {
     select(data ? $('#mCont') : $('#mNew'));
     menu.classList.add('on');
     audio.musv = opt.mus ?? 1;
+    audio.speech.vol = opt.vox ?? 1;
     audio.music.set('menu', { duck: 1 });
     updateAudio();
   }
@@ -168,6 +169,7 @@ export function setupMenu(opt, audio, ui, launch) {
     } else opt.vol = opt.previousVolume || 0.8;
     audio.setVol(opt.vol);
     audio.musv = opt.mus ?? 1;
+    audio.speech.vol = opt.vox ?? 1;
     write('damnedOpt', opt);
     updateAudio();
   };

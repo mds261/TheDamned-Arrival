@@ -282,6 +282,7 @@ function encounters(G, dt) {
     let b = foes.find((e) => e.k === 'precentor' && !e.dead);
     if (!b) {
       b = G.addFoe('precentor', 24, -129, { hunt: 1, hpx: 1 + 0.4 * (hunters.length - 1) });
+      G.cue('boss_precentor', b.p);
       G.a.play('roar', b.p);
       G.ui.news('The Precentor');
     }

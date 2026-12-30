@@ -27,6 +27,7 @@ import { Breakables } from './breakables.js';
 import { Chat } from './chat.js';
 import { story } from './story.js';
 import { trackerTick } from './tactics.js';
+import { voice } from './voice.js';
 import { ascended, GIFTS } from './ascend.js';
 import { direct } from './staging.js';
 import { NestField } from './nests.js';
@@ -2664,6 +2665,7 @@ export class Game {
       b.yaw = 0;
       b.air = { a: V(0, 15, -138), b: V(0, 0, -136), t: 0, d: 0.7, h: 0 };
       this.S.boss = true;
+      this.cue('boss_warlord', b.p);
       this.a.play('roar', b.p);
       this.P.p.set(0, 0, -122);
       this.P.v.set(0, 0, 0);
@@ -3004,6 +3006,9 @@ export class Game {
   }
   reset(S, pos, yaw) {
     this.clearInput();
+    this.cues = {};
+    this.quietT = 0;
+    this.banterT = undefined;
     this.recoil = 0;
     changeMap(this, mapOf(S));
     this.staged?.();
@@ -3421,6 +3426,7 @@ export class Game {
       this.nests.update(dt, this);
       this.director.update(dt);
       trackerTick(this, dt);
+      this.chatter(dt);
       districtTick(this, dt);
     }
     if (S.night) this.siegeTick(dt);
@@ -3536,4 +3542,4 @@ export class Game {
     this.throwShades();
   }
 }
-Object.assign(Game.prototype, blackwater, orders, powers, arsenal, film, story, hunters, keyboard, ascended);
+Object.assign(Game.prototype, blackwater, orders, powers, arsenal, film, story, hunters, keyboard, ascended, voice);

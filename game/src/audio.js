@@ -1,8 +1,9 @@
 // Effects, weather and a quiet bed are synthesised. The soundtrack itself is in music.js.
 import { clamp, rand } from './util.js';
 import { Music } from './music.js';
+import { Speech } from './voice.js';
 export class Audio {
-  constructor() { this.vol = .8; this.x = null; this.tension = 0; this.beat = 0; this.music = new Music(this); }
+  constructor() { this.vol = .8; this.x = null; this.tension = 0; this.beat = 0; this.music = new Music(this); this.speech = new Speech(this); }
   start() {
     if (this.x) { this.x.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const x = this.x = new C(); this.out = x.createGain(); this.out.gain.value = this.vol; const cp = x.createDynamicsCompressor(); cp.threshold.value = -16; cp.ratio.value = 5; this.out.connect(cp).connect(x.destination);
     const n = x.createBuffer(1, x.sampleRate * 3, x.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nb = n; const ir = x.createBuffer(2, x.sampleRate * 2.6, x.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); } this.rv = x.createConvolver(); this.rv.buffer = ir; this.rvg = x.createGain(); this.rvg.gain.value = .22; this.rv.connect(this.rvg).connect(this.out);
@@ -123,7 +124,7 @@ export class Audio {
     }
   }
   tick(dt, { cam, danger = 0, inside = false, gen = null, hp = 1, boss = false, siege = false, film = false, cue = null, night = 0 }) {
-    this.music.set(cue, { night, duck: hp <= 0 ? .25 : film && cue !== 'end' ? .8 : 1 });
+    this.music.set(cue, { night, duck: hp <= 0 ? .25 : this.speech.talking ? .45 : film && cue !== 'end' ? .8 : 1 });
     if (!this.x) return;
     this.cam = cam; cam.updateMatrixWorld();
     const l = this.x.listener, e = cam.matrixWorld.elements, p = cam.position;

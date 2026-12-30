@@ -408,6 +408,7 @@ export const story = {
     b.aw = 1;
     b.st = 'hunt';
     b.cd = 1.2;
+    this.cue('boss_' + k, b.p);
     return b;
   },
   matronIn() {

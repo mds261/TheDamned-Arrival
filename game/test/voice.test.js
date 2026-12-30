@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BANTER, CUES, lineId, Speech, voice } from '../src/voice.js';
+import { RECORDED } from '../src/recordings.js';
+
+const game = () => {
+  const said = [];
+  return Object.assign(Object.create(voice), { said, t: 100, mode: 'play', S: { seen: {}, who: 'mara' }, a: { play() {} }, ui: { subs: [], cs: null, say: (who, text) => said.push([who, text]) } });
+};
+test('each line has its own file name, and rewriting it asks for a new recording', () => {
+  const all = [...Object.values(CUES).flatMap((c) => c.say.map((s) => lineId(c.who, s))), ...Object.values(BANTER).flat(2).map(([w, s]) => lineId(w, s))];
+  assert.equal(new Set(all).size, all.length);
+  assert.ok(all.every((id) => /^[a-z0-9-]+$/.test(id)));
+  assert.notEqual(lineId('MARA', 'Mind the gap.'), lineId('MARA', 'Mind the gap!'));
+});
+test('cues keep to their repeat rules and quiet ones never interrupt', () => {
+  const G = game();
+  assert.ok(G.cue('fury_mara'));
+  assert.equal(G.cue('fury_mara'), false);
+  G.t += 61;
+  assert.ok(G.cue('fury_mara'));
+  assert.notEqual(G.said[0][1], G.said[1][1]);
+  assert.ok(G.cue('boss_hangman'));
+  G.t += 9999;
+  assert.equal(G.cue('boss_hangman'), false);
+  G.ui.cs = {};
+  assert.equal(G.cue('whisper'), false);
+  assert.ok(G.cue('fury_mara'));
+});
+test('a missing recording is only a missing sound, and one that is not listed is never fetched', async () => {
+  const S = new Speech({ x: { currentTime: 0 } }),
+    old = [globalThis.fetch, console.warn];
+  let asked = 0;
+  globalThis.fetch = async () => (asked++, { ok: false, status: 404 });
+  console.warn = () => {};
+  await S.fetch('INES', 'Not on the list');
+  assert.equal(asked, 0);
+  RECORDED.push(lineId('INES', 'On the list'));
+  await S.fetch('INES', 'On the list');
+  await S.fetch('INES', 'On the list');
+  assert.equal(asked, 1);
+  assert.equal(S.start('INES', 'On the list'), 0);
+  assert.equal(S.talking, false);
+  RECORDED.pop();
+  [globalThis.fetch, console.warn] = old;
+});

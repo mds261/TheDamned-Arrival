@@ -60,10 +60,12 @@ export class UI {
     while (T.children.length > 6) T.firstChild.remove();
     setTimeout(() => p.remove(), 3200);
   }
-  say(who, text, t) {
-    this.subs.push({ who, text, t: t || 1.6 + text.length * 0.052 });
+  say(who, text, t, at) {
+    this.subs.push({ who, text, t: t || 1.6 + text.length * 0.052, at });
+    this.G.a.speech.fetch(who, text);
   }
   clearSubs() {
+    this.G.a.speech.stop();
     this.subs = [];
     this.cs = null;
   }
@@ -294,8 +296,12 @@ export class UI {
       const n = (this.cs = this.subs.shift() || null);
       if (n) {
         const close = n.who !== 'INES' || (S.home && G.atHome());
-        G.a.play(!n.who ? 'page' : close ? 'voice' : 'radio');
-        if (n.who) logEvent(S.world, 'radio', n.who, n.text);
+        const mate = G.allies.find((a) => a.on && a.tag === n.who),
+          spoken = G.a.speech.start(n.who, n.text, n.at || (n.who !== 'INES' && mate ? mate.p.clone().setY(mate.p.y + 1.6) : close && G.ines && n.who === 'INES' ? V(G.ines.p?.x ?? 0, 1.6, G.ines.p?.z ?? 85) : null));
+        // a recording may run longer than the subtitle was going to stay
+        if (spoken) n.t = Math.max(n.t, spoken + 0.4);
+        else if (n.who !== 'A VOICE') G.a.play(!n.who ? 'page' : close ? 'voice' : 'radio');
+        if (n.who && !n.at) logEvent(S.world, 'radio', n.who, n.text);
       }
       $('#sub').innerHTML = n ? (n.who ? `<b>${n.who}</b>` : '') + n.text : '';
       $('#sub').classList.toggle('narr', Boolean(n && !n.who));
@@ -561,7 +567,8 @@ export class UI {
   }
   settings() {
     const s = this.G.opt;
-    return `<label class="set">Quality<select id="oQ">${['auto', 'low', 'medium', 'high'].map((q) => `<option ${s.q === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label><label class="set">Difficulty<select id="oD">${Object.entries(DIFFICULTY).map(([k, d]) => `<option value="${k}" ${(s.diff || 'hunter') === k ? 'selected' : ''}>${d[0]}</option>`).join('')}</select></label><label class="set">Show chat in online games<input id="oC" type="checkbox" ${s.chat === false ? '' : 'checked'}></label><label class="set">Weapons without a mouse<input class="noMouse" type="checkbox" ${s.noMouse ? 'checked' : ''}></label><label class="set">Mouse sensitivity<input id="oS" type="range" min=".3" max="2.5" step=".05" value="${s.sens}"></label><label class="set">Controller sensitivity<input id="oP" type="range" min=".3" max="2.5" step=".05" value="${s.padSens ?? 1}"></label><label class="set">Controller aim help<input id="oA" type="checkbox" ${s.aimHelp === false ? '' : 'checked'}></label><label class="set">Controller vibration<input id="oR" type="checkbox" ${s.rumble === false ? '' : 'checked'}></label><label class="set">Volume<input id="oV" type="range" min="0" max="1" step=".02" value="${s.vol}"></label><label class="set">Music<input id="oU" type="range" min="0" max="1.4" step=".02" value="${s.mus ?? 1}"></label><label class="set">Severed limbs<input id="oG" type="checkbox" ${s.gore === false ? '' : 'checked'}></label><label class="set">Brightness<input id="oB" type="range" min=".7" max="1.8" step=".02" value="${s.br}"></label><label class="set">Invert vertical look<input id="oI" type="checkbox" ${s.inv ? 'checked' : ''}></label><label class="set">Camera shake and lightning<input id="oMotion" type="checkbox" ${s.motion ? 'checked' : ''}></label>${window.__game ? '<p>Changing quality reloads the game. Continue from your latest checkpoint.</p>' : ''}`;
+    return `<label class="set">Quality<select id="oQ">${['auto', 'low', 'medium', 'high'].map((q) => `<option ${s.q === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label><label class="set">Difficulty<select id="oD">${Object.entries(DIFFICULTY).map(([k, d]) => `<option value="${k}" ${(s.diff || 'hunter') === k ? 'selected' : ''}>${d[0]}</option>`).join('')}</select></label><label class="set">Show chat in online games<input id="oC" type="checkbox" ${s.chat === false ? '' : 'checked'}></label><label class="set">Weapons without a mouse<input class="noMouse" type="checkbox" ${s.noMouse ? 'checked' : ''}></label><label class="set">Mouse sensitivity<input id="oS" type="range" min=".3" max="2.5" step=".05" value="${s.sens}"></label><label class="set">Controller sensitivity<input id="oP" type="range" min=".3" max="2.5" step=".05" value="${s.padSens ?? 1}"></label><label class="set">Controller aim help<input id="oA" type="checkbox" ${s.aimHelp === false ? '' : 'checked'}></label><label class="set">Controller vibration<input id="oR" type="checkbox" ${s.rumble === false ? '' : 'checked'}></label><label class="set">Volume<input id="oV" type="range" min="0" max="1" step=".02" value="${s.vol}"></label><label class="set">Music<input id="oU" type="range" min="0" max="1.4" step=".02" value="${s.mus ?? 1}"></label>
+<label class="set">Voices<input id="oW" type="range" min="0" max="1.4" step=".02" value="${s.vox ?? 1}"></label><label class="set">Severed limbs<input id="oG" type="checkbox" ${s.gore === false ? '' : 'checked'}></label><label class="set">Brightness<input id="oB" type="range" min=".7" max="1.8" step=".02" value="${s.br}"></label><label class="set">Invert vertical look<input id="oI" type="checkbox" ${s.inv ? 'checked' : ''}></label><label class="set">Camera shake and lightning<input id="oMotion" type="checkbox" ${s.motion ? 'checked' : ''}></label>${window.__game ? '<p>Changing quality reloads the game. Continue from your latest checkpoint.</p>' : ''}`;
   }
   // the settings, controls and pause pages share this switch and the list of keys
   bindKeys() {
@@ -664,6 +671,10 @@ export class UI {
     };
     $('#oU').oninput = (e) => {
       s.mus = G.a.musv = +e.target.value;
+      sv();
+    };
+    $('#oW').oninput = (e) => {
+      s.vox = G.a.speech.vol = +e.target.value;
       sv();
     };
     $('#oG').onchange = (e) => {
