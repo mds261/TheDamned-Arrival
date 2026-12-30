@@ -122,7 +122,9 @@ export function charMaterial(glow = 0, skin = 'vamp') {
 /* ---------- cast ---------- */
 const U = (o) => ({ und: true, hunch: 0.1, bend: 0.08, armW: 0.22, sway: 1, reach: 0.55, curl: 0.5, stride: 1, ...o });
 // one body, three looks: colour of skin and rags, and girth
-const TONES = [[0xffffff, 1, 1.75], [0xe6ccab, 0.94, 1.9], [0xb4c4d0, 1.06, 2]];
+// ladders: how far apart the rungs are, and how far in front of the body they stand
+export const RUNG = 0.32, LADDER = 0.4;
+export const TONES = [[0xffffff, 1, 1.75], [0xe6ccab, 0.94, 1.9], [0xb4c4d0, 1.06, 2]];
 const CAST = {
   // how each hunter carries themselves: hip sway, stance width, arm swing, elbows held out, shoulder roll, spring in the step
   hero: { arms: 1, hunch: 0.035, step: { wide: 0, swing: 1, out: 0.02, roll: 1, bounce: 1 } }, mara: { arms: 1, sway: 1.35, step: { wide: -0.022, swing: 0.9, out: -0.05, roll: 0.75, bounce: 1.35 } }, cole: { arms: 1, sway: 1.4, hunch: 0.06, step: { wide: 0.035, swing: 1.08, out: 0.09, roll: 1.7, bounce: 0.7 } }, ines: {},
@@ -140,7 +142,7 @@ const made = {};
 function eyeOf(g) { const p = g.attributes.position, m = g.attributes.aMat, lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = 0; i < p.count; i++) { if (Math.floor(Math.floor(m.getX(i) * 255 + 0.5) / 24) !== 5 || p.getX(i) < 0) continue; const q = [p.getX(i), p.getY(i), p.getZ(i)]; for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], q[a]); hi[a] = Math.max(hi[a], q[a]); } } return lo[0] > 8 ? [0, 0, 0, 0] : [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, (hi[1] - lo[1]) / 2]; }
 export function kind(k, i = 0) {
   const C = CAST[k], f = C.v ? C.v[i % C.v.length] : k; if (made[k + f]) return made[k + f];
-  const A = actor(f), len = (n) => Math.hypot(...A.off[BI[n]]); const p = { ul: len('shinL'), ll: len('footL'), ua: len('foreL'), fa: len('handL'), ankle: A.bind[BI.footL][10] };
+  const A = actor(f), len = (n) => Math.hypot(...A.off[BI[n]]); const p = { ul: len('shinL'), ll: len('footL'), ua: len('foreL'), fa: len('handL'), ankle: A.bind[BI.footL][10] }; { let y = 0, z = 0; for (const n of ['spine', 'chest', 'clavL', 'armL']) { y += A.off[BI[n]][1]; z += A.off[BI[n]][2]; } p.hip = p.ul + p.ll + p.ankle - 0.04; p.sh = [p.hip + y, z]; p.th = A.off[BI.thighL][1]; }
   if (C.carve && !A.carved) { F.carve(A.g, A.lod, C.carve, { [BI.head]: 0.18, [BI.handL]: 0.3, [BI.handR]: 0.3 }); A.carved = true; }
   if (C.und && !FOES.has(A.skin) && !A.adorned) { adorn(A, k, BI); A.adorned = true; }
   F.curve(A.g); if (!A.eye) A.eye = eyeOf(A.g);
@@ -201,6 +203,20 @@ export class Character {
   play(n, o = {}) { this.act = { id: ++acts, tr: TRACKS[n], n, t: 0, sp: o.speed || 1, hits: 0 }; return this.act; }
   // x: pushed to the side, z: 1 back from a blow to the front, -1 forward from one behind
   jolt(a = 1, x = 0, z = 1) { this.kick = Math.min(1.4, (this.kick || 0) + a); this.fx = x; this.fz = z; }
+  // on a ladder: each hand and foot holds a rung while the body rises past it, then reaches two rungs up. The opposite hand and foot go together.
+  rungs() {
+    const c = this, p = c.K.p, k = c.scale, h = c.root.position.y / (RUNG * 2);
+    const bend = (up, low, f, y) => { const d = clamp(Math.hypot(f, y), Math.abs(up - low) + 0.02, up + low - 0.01), at = Math.atan2(f, -y), b = Math.acos(clamp((d * d - up * up - low * low) / (2 * up * low), -1, 1)); return [at, b, Math.atan2(low * Math.sin(b), up + low * Math.cos(b))]; };
+    for (const [q, o, z] of [['L', 0, 1], ['R', 0.5, -1]]) {
+      const hold = (o) => { const u = (h + o) - Math.floor(h + o), w = smooth(0.6, 1, u); return [RUNG * 2 * (w - u), Math.sin(w * Math.PI)]; };
+      const [ay, al] = hold(o), [fy, fl] = hold(o + 0.5);
+      const a = bend(p.ua, p.fa + 0.1, (LADDER - 0.07) / k - p.sh[1] - al * 0.1, (0.3 + RUNG * 5 + ay) / k - p.sh[0]);
+      c.set('arm' + q, a[2] - a[0], 0, z * 0.1); c.set('fore' + q, -a[1]); c.set('hand' + q, 0.1);
+      const l = bend(p.ul, p.ll, LADDER / k - 0.12 - fl * 0.1, (0.3 + fy) / k + p.ankle - p.hip - p.th);
+      c.set('thigh' + q, -l[0] - l[2], 0, z * 0.07); c.set('shin' + q, l[1]); c.set('foot' + q, l[0] + l[2] - l[1] + 0.12);
+    }
+    c.set('head', -0.25);
+  }
   set(n, x, y = 0, z = 0) { const i = BI[n] * 3; this.tgt[i] = x; this.tgt[i + 1] = y; this.tgt[i + 2] = z; }
   add(n, x, y = 0, z = 0) { const i = BI[n] * 3; this.tgt[i] += x; this.tgt[i + 1] += y; this.tgt[i + 2] += z; }
   update(dt, s) { this.s = s; // s: speed, rel (move dir relative to facing), crouch, aim, pitch, cling, down
@@ -214,7 +230,7 @@ export class Character {
     // how the body is being pushed around: it leans into turns and into every start and stop
     const yaw = c.root.rotation.y, sy = Math.sin(yaw), cy = Math.cos(yaw), P = c.root.position; let lf = 0, ls2 = 0;
     if (c.live && dt > 1e-4) { const vx = (P.x - c.lp2.x) / dt, vz = (P.z - c.lp2.z) / dt, v2 = vx * vx + vz * vz; if (v2 < 200) { const ox = c.vel.x, oz = c.vel.z, q = 1 - Math.exp(-14 * dt); c.vel.x += (vx - ox) * q; c.vel.z += (vz - oz) * q; const e = 1 - Math.exp(-9 * dt); c.acc.x += ((c.vel.x - ox) / dt - c.acc.x) * e; c.acc.z += ((c.vel.z - oz) / dt - c.acc.z) * e; } else { c.vel.set(0, 0, 0); c.acc.set(0, 0, 0); } c.lp2.copy(P); lf = clamp((c.acc.x * sy + c.acc.z * cy) * 0.013, -0.2, 0.22); ls2 = clamp((c.acc.x * cy - c.acc.z * sy) * 0.015, -0.2, 0.2); }
-    const free = s.dead || s.air || s.cling || s.roll || s.down || (s.hop > 0 && s.hop < 0.62) ? 0 : 1; lf *= free; ls2 *= free;
+    const free = s.dead || s.air || s.cling || s.climb || s.roll || s.down || (s.hop > 0 && s.hop < 0.62) ? 0 : 1; lf *= free; ls2 *= free;
     const f = Math.abs(Math.cos(s.rel || 0)), sd = Math.sin(s.rel || 0) * back, lean = K.hunch || 0.02, bend = (K.bend || 0.03) + cr * 1.02 + (und ? run * 0.1 : 0) + Math.abs(ls2) * 0.4 + brake * 0.46 + low * 0.36 + guard * 0.15, br = Math.sin((c.bt = (c.bt || 0) + dt * (1.7 + 2.6 * tired))) * (0.022 + 0.04 * tired), sway = K.sway || 1;
     const idle = (1 - go) * (1 - cr), shift = Math.sin(c.t * 0.45) * idle;
     const mix = (a, b, d) => lerp(lerp(a, b, jog), d, fast);
@@ -253,6 +269,7 @@ export class Character {
     if (s.hop > 0) { const h = s.hop, a = s.rel || 0, x = Math.sin(a), y = Math.cos(a), u = smooth(0, 0.14, h) * (1 - smooth(0.42, 0.8, h)), l = smooth(0.4, 0.62, h) * (1 - smooth(0.72, 1, h)); for (const [q, z] of [['L', 1], ['R', -1]]) { const lead = (z * x > 0 ? 1 : -1) * Math.abs(x); c.set('thigh' + q, -0.42 - 0.3 * l - 0.3 * u * y * z, 0, z * 0.09 + x * u * (lead > 0 ? 0.55 : 0.22) + z * l * 0.16); c.set('shin' + q, 0.72 + 0.4 * l + 0.25 * u * (lead > 0 ? 1 : 0.2)); c.set('foot' + q, -0.25); } c.add('spine', 0.12 + 0.12 * l - 0.12 * u * y, 0, -x * 0.16 * u); c.add('hips', 0, 0, x * 0.14 * u); }
     if (aim) { const pt = s.pitch || 0; c.set('spine', 0.06 - pt * 0.35 + cr * 0.15, -0.18, 0); c.set('chest', 0.05 - pt * 0.45 + cr * 0.1, -0.32, 0); c.set('neck', 0, 0.2, 0); c.set('head', 0.08 - pt * 0.15 - cr * 0.2, 0.28, -0.12); }
     if (s.torch && !aim) { c.set('armL', -0.75, 0, 0.1); c.set('foreL', -0.75); c.set('handL', 0); }
+    if (s.climb) c.rungs();
     if (s.cling) { c.set('armL', -2.6, 0, 0.9); c.set('armR', -1.7, 0, -1.1); c.set('foreL', -0.8); c.set('foreR', -1.1); c.set('thighL', -1.4, 0, 0.9); c.set('thighR', -0.8, 0, -0.9); c.set('shinL', 1.7); c.set('shinR', 1.4); c.set('neck', -0.6); c.set('head', -0.7, Math.sin(c.t) * 0.5, 0); }
     if (s.air) { c.set('armL', -1.5, 0, 0.7); c.set('armR', -1.9, 0, -0.7); c.set('thighL', -1.2, 0, 0.2); c.set('thighR', -0.3, 0, -0.2); c.set('shinL', 1.5); c.set('shinR', 1); c.set('jaw', 0.7); }
     if (s.ram) { c.set('spine', 0.45); c.set('chest', 0.5, 0.35, 0); c.set('head', -0.75, -0.2, 0); c.set('armR', -0.9, 0, 0.3); c.set('foreR', -1.9); c.set('armL', 0.5, 0, 0.4); c.set('foreL', -0.9); }
@@ -271,13 +288,14 @@ export class Character {
     const tw2 = Math.sin(c.t * 2.3); for (const [q, z] of [['L', -1], ['R', 1]]) { const g = c['grip' + q], base = und ? K.curl * (1 - open * 0.6) : 0.32, a = lerp(base * (0.75 + 0.1 * tw2), 1.35, g), b = lerp(base * 1.35, 1.5, g); for (let i = 2; i < 6; i++) { const sp2 = (i - 3.4) * (0.05 + open * 0.13) * (1 - g); c.set(`f${i}a${q}`, sp2 + (und ? 0 : 0), 0, z * (a + i * 0.045 * (1 - g))); c.set(`f${i}b${q}`, 0, 0, z * b); } c.set(`f1a${q}`, lerp(0.1, 0.35, g), 0, z * lerp(0.15, 0.55, g)); c.set(`f1b${q}`, 0, 0, z * lerp(0.2, 0.75, g)); }
     c.kick = damp(c.kick || 0, 0, 11, dt); c.flinch = damp(c.flinch, c.kick, 34, dt); if (c.flinch > 0.01) { const k = c.flinch, z = k * c.fz; c.add('chest', -0.32 * z, c.fx * 0.4 * k, 0); c.add('head', -0.4 * z, -c.fx * 0.3 * k, c.fx * 0.3 * k); c.add('spine', -0.14 * z, c.fx * 0.2 * k, 0); }
     // A change of action carries the old pose and its momentum into the new one, then lets go of it. Nothing is smoothed in between, so no movement is dulled.
-    const cu = c.cur, key = `${c.act ? c.act.id : 0}|${s.roll > 0 ? 1 : s.hop > 0 ? 2 : 0}|${s.stag ? 1 : 0}|${s.dead ? 1 : 0}|${s.air ? 1 : 0}|${s.ram ? 1 : 0}|${s.down ? 1 : 0}|${s.torch ? 1 : 0}|${aim}|${s.cling ? 1 : 0}|${s.alert ? 1 : 0}|${back}|${c.gripL}`;
+    const cu = c.cur, key = `${c.act ? c.act.id : 0}|${s.roll > 0 ? 1 : s.hop > 0 ? 2 : 0}|${s.stag ? 1 : 0}|${s.dead ? 1 : 0}|${s.air ? 1 : 0}|${s.ram ? 1 : 0}|${s.down ? 1 : 0}|${s.torch ? 1 : 0}|${aim}|${s.cling ? 1 : 0}|${s.climb ? 1 : 0}|${s.alert ? 1 : 0}|${back}|${c.gripL}`;
     if (key !== c.key) { const first = c.key === ''; c.key = key; c.ease = s.dead ? 9 : s.roll > 0 || s.hop > 0 ? 26 : c.act ? 21 : 14; for (let i = 0; i < NF; i++) { const v = (cu[i] - c.last[i]) / Math.max(dt, 0.008); c.ox[i] = first ? 0 : cu[i] - c.tgt[i]; c.ov[i] = first ? 0 : clamp(v * 0.7, -14, 14); } }
     { const w = c.ease || 14, e = Math.exp(-w * dt), X = c.ox, Y = c.ov; for (let i = 0; i < NF; i++) { const j = Y[i] + w * X[i]; X[i] = (X[i] + j * dt) * e; Y[i] = (Y[i] - w * j * dt) * e; c.last[i] = cu[i]; cu[i] = c.tgt[i] + X[i]; } }
     // planted feet: the hips ride on whichever leg reaches lower, toes included. A run leaves the ground between steps.
     const span = (a, sh, ft, z) => { const b = a + sh; ft += b; return (p.ul * Math.cos(a) + p.ll * Math.cos(b)) * Math.cos(z) + p.ankle * Math.cos(ft) + Math.max(0, Math.sin(ft)) * 0.15 + Math.max(0, -Math.sin(ft)) * 0.05; }, reach = (q) => span(cu[BI['thigh' + q] * 3], cu[BI['shin' + q] * 3], cu[BI['foot' + q] * 3], cu[BI['thigh' + q] * 3 + 2]);
     const rl = reach('L'), rr = reach('R'); let top = Math.max(rl, rr) + 0.028 * Math.log(1 + Math.exp(-Math.abs(rl - rr) / 0.028)) * go; const duty = mix(W.duty, J.duty, R.duty);
     if (jog > 0.02 && free) { const h = (c.ph * 2 - Math.floor(c.ph * 2)) / 2, left = Math.floor(c.ph * 2) % 2 === 0, q = left ? 'L' : 'R', z = left ? 1 : -1; let y; if (h < duty) y = left ? rl : rr; else { const a = pose(duty, q, z), b = pose(0, left ? 'R' : 'L', -z), u = (h - duty) / (0.5 - duty); y = lerp(span(a[0], a[1], a[2], 0), span(b[0], b[1], b[2], 0), u) + lerp(J.lift, R.lift, fast) * 4 * u * (1 - u) * amp; } top = lerp(top, y, jog * Math.min(1, go * 1.2)); }
+    if (s.climb) top = p.hip;
     c.top = c.top && dt < 0.2 && !s.dead ? damp(c.top, top, 60, dt) : top; c.hx = damp(c.hx, (lat * 0.022 * sway + shift * 0.018) * (1 - (s.dead ? 1 : 0)), 12, dt); const H = c.bones[0]; H.position.set(c.hx + Math.sin(ls2) * c.top, c.top * Math.cos(ls2) + (s.cling || s.air ? 0.2 : 0), Math.sin(lf * 0.5) * c.top * 0.5 + Math.max(0, env) * 0.1);
     c.secondary(dt, s); for (let i = 0; i < NB; i++) c.bones[i].rotation.set(cu[i * 3], cu[i * 3 + 1], cu[i * 3 + 2]);
     // hands that were on a gun leave it smoothly

@@ -5,7 +5,7 @@ import { blackwater, harborWave, omen, DAY, TEMPER, reach } from './blackwater.j
 import { V, clamp, lerp, damp, dampAng, turnTo, angDiff, rand, pick, dist2, smooth, noise2 } from './util.js';
 import { pad, label } from './gamepad.js';
 import { U, flat } from './gfx.js';
-import { Character, makeAxe, makeGun, makeCleaver } from './characters.js';
+import { Character, LADDER, makeAxe, makeGun, makeCleaver } from './characters.js';
 import { Foe, Ally, Npc } from './entities.js';
 import { UI, cost } from './ui.js';
 import { ITEMS, UPGRADES, LOOT, FORCED, BUILD, SPAWNS, GUNS, DIFFICULTY, nightWave, fieldCrowd } from './data.js';
@@ -1240,7 +1240,8 @@ export class Game {
       }
       s.air = T.kill ? 1 : 0;
       s.crouch = T.up ? 0.8 : 0;
-      if (T.climb) s.speed = 1.5;
+      if (T.climb) s.climb = 1;
+      if (T.walk) s.speed = 2.4;
       if (T.lunge) s.speed = 6;
       this.place();
       c.update(dt, s);
@@ -1481,10 +1482,10 @@ export class Game {
       s = this.g.scene;
     const big = this.bigBlade();
     this.axes.forEach((a) => {
-      a.h.visible = !aim && !big && !this.movie;
+      a.h.visible = !aim && !big && !this.movie && !P.tw?.climb;
       a.b.visible = !a.h.visible && this.S.axes !== false;
     });
-    this.cleaver.h.visible = !aim && big && !this.movie;
+    this.cleaver.h.visible = !aim && big && !this.movie && !P.tw?.climb;
     this.cleaver.b.visible = this.ownsBig() && !this.cleaver.h.visible;
     this.guns.crossbow.userData.bolt.visible = P.mag.crossbow > 0;
     P.c.gripL = P.c.gripR = this.movie ? 0 : 1;
@@ -2111,16 +2112,18 @@ export class Game {
         if (Math.hypot(l.x - P.p.x, l.z - P.p.z) < 1.3 && Math.abs(P.p.y - l.y0) < 1) {
           pr.push({ k: 'E', t: 'Climb' });
           this.use = () => {
+            const x = l.x - Math.sin(l.ry) * LADDER,
+              z = l.z - Math.cos(l.ry) * LADDER;
             P.yaw = l.ry;
             P.tw = {
-              a: V(l.x, l.y0, l.z + Math.cos(l.ry + PI) * 0.35),
-              b: V(l.x, l.y1, l.z + 0.2),
+              a: V(x, l.y0, z),
+              b: V(x, l.y1, z),
               t: 0,
-              d: Math.max(1.7, (l.y1 - l.y0) * 0.27),
+              d: (l.y1 - l.y0) / 1.8,
               lin: 1,
               climb: 1,
               done: () => {
-                P.tw = { a: P.p.clone(), b: V(l.tx, l.y1 + 0.02, l.tz), t: 0, d: 0.3 };
+                P.tw = { a: P.p.clone(), b: V(l.tx, l.y1 + 0.02, l.tz), t: 0, d: 0.75, lin: 1, walk: 1 };
               }
             };
           };

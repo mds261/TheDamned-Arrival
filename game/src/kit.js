@@ -1,5 +1,6 @@
 // Geometry kit: every car, lamp, window, roof and ornament in the city is lofted or extruded here.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { V, clamp, lerp, smooth, noise2 } from './util.js';
 
 const PI = Math.PI;
@@ -43,8 +44,9 @@ const WHEEL = (() => {
   return () => {
     if (!tyre) {
       tyre = new THREE.LatheGeometry(v2([[0.2, -0.1], [0.3, -0.115], [0.335, -0.085], [0.345, 0], [0.335, 0.085], [0.3, 0.115], [0.2, 0.1]]), 20).rotateZ(PI / 2);
-      const s = new THREE.Shape(); s.absarc(0, 0, 0.215, 0, PI * 2); for (let i = 0; i < 5; i++) { const a = (i / 5) * PI * 2, h = new THREE.Path(); h.absarc(Math.cos(a) * 0.125, Math.sin(a) * 0.125, 0.05, 0, PI * 2); s.holes.push(h); }
-      rim = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, 0.055).rotateY(PI / 2);
+      const s = new THREE.Shape(); s.absarc(0, 0, 0.215, 0, PI * 2); for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2, h = new THREE.Path(); h.absellipse(Math.cos(a) * 0.142, Math.sin(a) * 0.142, 0.046, 0.02, 0, PI * 2, false, a); s.holes.push(h); }
+      const face = new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.006, bevelSegments: 1, curveSegments: 10 }).translate(0, 0, 0.055), lip = new THREE.TorusGeometry(0.212, 0.013, 6, 24).translate(0, 0, 0.088).toNonIndexed(), cap = new THREE.CylinderGeometry(0.042, 0.05, 0.03, 14).rotateX(PI / 2).translate(0, 0, 0.09).toNonIndexed(), nuts = Array.from({ length: 5 }, (_, i) => new THREE.CylinderGeometry(0.009, 0.009, 0.02, 6).rotateX(PI / 2).translate(Math.cos(i * 1.2566) * 0.072, Math.sin(i * 1.2566) * 0.072, 0.086).toNonIndexed());
+      rim = mergeGeometries([face, lip, cap, ...nuts]).rotateY(PI / 2);
     }
     return { tyre, rim };
   };
@@ -69,20 +71,34 @@ export function carParts(type = 'sedan', paint = 0x3b4148, { police = false, med
     const half = [[w * 0.86, sill], [w * 0.985, Math.max(sill + 0.05, a)], [w * 1.01, Math.max(sill + 0.2, a + 0.02)], [w * 1.005, Math.max(lerp(sill, t, 0.62), a + 0.03)], [w * 0.985, t - 0.085 - e * 0.03], [w * 0.93, t - 0.02 - e * 0.05], [w * 0.62, t + cr * 0.6 - e * 0.03], [0, t + cr - e * 0.02]]; half[0][1] = lo;
     return [...half.map(([x, y]) => [x, y, z]), ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y, z])];
   });
-  out.push(['paint', loft(rows, { caps: true, colour: tone }).applyMatrix4(new THREE.Matrix4()), null]);
+  const skin = police || medic ? 'paint' : 'worn';
+  out.push([skin, loft(rows, { caps: true, colour: tone }), null]);
+  // shut lines, bonnet creases and wipers follow the pressed metal
+  const skinY = (u, z) => { const w = wide(z), e = smooth(0.9, 1, Math.abs(z) / H), a = Math.abs(u), cr = 0.045 * (1 - e), t = top(z); return a < w * 0.62 ? lerp(t + cr - e * 0.02, t + cr * 0.6 - e * 0.03, a / (w * 0.62)) : lerp(t + cr * 0.6 - e * 0.03, t - 0.02 - e * 0.05, (a - w * 0.62) / (w * 0.31)); };
+  const seam = (list, d = 0.008, m = 'dark', c = 0x050505, up = 0.001) => { for (let i = 1; i < list.length; i++) { const A = V(list[i - 1][0], skinY(...list[i - 1]) + up, list[i - 1][1]), Bv = V(list[i][0], skinY(...list[i]) + up, list[i][1]), v = Bv.clone().sub(A), g = new THREE.CylinderGeometry(d / 2, d / 2, v.length() * 1.02, 5); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), v.normalize())); A.lerp(Bv, 0.5); put(m, g, A.x, A.y, A.z, c); } };
+  const span = (a, b, n, f) => Array.from({ length: n + 1 }, (_, i) => f(lerp(a, b, i / n)));
+  if (type !== 'van') {
+    for (const s of [1, -1]) { seam(span(K.cowl + 0.1, H - 0.2, 7, (z) => [s * wide(z) * 0.86, z])); }
+    seam(span(-0.86, 0.86, 8, (u) => [u * wide(H - 0.2), H - 0.2])); seam(span(-0.86, 0.86, 8, (u) => [u * wide(K.cowl + 0.1), K.cowl + 0.1]), 0.03);
+    if (type === 'sedan') seam(span(-0.86, 0.86, 8, (u) => [u * wide(K.back - 0.06), K.back - 0.06]));
+    for (const s of [1, -1]) put('dark', box(0.5, 0.012, 0.018), s * 0.3 - 0.06, K.belt + 0.075, K.cowl - 0.05, 0x080808, 0, 0.1, 0.05);
+  }
   // greenhouse: a glass shell, a painted roof skin and pillars
   const gz = type === 'van' ? [0.05, 0.5, K.ws, lerp(K.ws, K.cowl, 0.5), K.cowl] : [K.back, lerp(K.back, K.rs, 0.5), K.rs, lerp(K.rs, K.ws, 0.33), lerp(K.rs, K.ws, 0.66), K.ws, lerp(K.ws, K.cowl, 0.5), K.cowl], lift = (z) => (z < K.rs ? smooth(K.back - 0.12, K.rs + 0.05, z) : z > K.ws ? smooth(K.cowl + 0.12, K.ws - 0.05, z) : 1), hw = (z) => wide(z) * 0.93;
   const sec = (z, k = 0) => { const l = lift(z), y0 = top(z) - 0.03, y1 = lerp(y0, K.roof, l) + k, w0 = hw(z) + k, w1 = lerp(w0, wide(z) * 0.72 + k, l); const h = [[w0, y0], [lerp(w0, w1, 0.5) + 0.012, lerp(y0, y1, 0.52)], [w1, y1 - 0.055 * l], [w1 * 0.86, y1 - 0.012], [0, y1 + 0.02]]; return [...h.map(([x, y]) => [x, y, z]), ...h.slice(0, -1).reverse().map(([x, y]) => [-x, y, z])]; };
   out.push(['glass', loft(gz.map((z) => sec(z)), { caps: true }), col(0xffffff)]);
-  const rz = [K.rs - 0.05, ...[0.2, 0.5, 0.8].map((t) => lerp(K.rs, K.ws, t)), K.ws + 0.05]; out.push(['paint', loft(rz.map((z) => sec(clamp(z, K.rs, K.ws), 0.014).slice(2, 7).map((p) => [p[0], p[1], z])), { colour: tone }), null]);
+  const rz = [K.rs - 0.05, ...[0.2, 0.5, 0.8].map((t) => lerp(K.rs, K.ws, t)), K.ws + 0.05]; out.push([skin, loft(rz.map((z) => sec(clamp(z, K.rs, K.ws), 0.014).slice(2, 7).map((p) => [p[0], p[1], z])), { colour: tone }), null]);
   if (type === 'van') { const q = [K.back, lerp(K.back, K.rs, 0.5), K.rs, -1.6, -0.8, 0.12]; out.push(['paint', loft(q.map((z) => sec(z, 0.012)), { caps: true, colour: tone }), null]); for (const s of [1, -1]) put('glass', box(0.62, 0.5, 0.02), s * 0.36, 1.72, K.back - 0.05); put('dark', box(0.02, 1.5, 0.03), 0, 1.3, K.back - 0.09, 0x080808); }
-  const strut = (z0, z1, w = 0.07) => { for (const s of [1, -1]) { const a = sec(z0, 0.012)[0], b = sec(z1, 0.012)[2], A = V(a[0] * s, a[1], z0), Bv = V(b[0] * s, b[1], z1), d = Bv.clone().sub(A), g = box(0.03, d.length() + 0.05, w); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize())); g.translate(...A.add(Bv).multiplyScalar(0.5).toArray()); out.push(['paint', g, base.clone().multiplyScalar(medic ? 1 : 0.8)]); } };
+  const strut = (z0, z1, w = 0.07) => { for (const s of [1, -1]) { const a = sec(z0, 0.012)[0], b = sec(z1, 0.012)[2], A = V(a[0] * s, a[1], z0), Bv = V(b[0] * s, b[1], z1), d = Bv.clone().sub(A), g = box(0.018, d.length() + 0.05, w * 0.72); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize())); g.translate(...A.add(Bv).multiplyScalar(0.5).toArray()); out.push(['paint', g, base.clone().multiplyScalar(medic ? 1 : 0.8)]); } };
   strut(K.cowl, K.ws, 0.08); strut(lerp(K.rs, K.ws, 0.5), lerp(K.rs, K.ws, 0.5), 0.09); if (type !== 'van') strut(K.back + 0.05, K.rs, 0.16); if (type === 'van' || type === 'wagon') { if (type !== 'van') strut(-1.2, -1.2, 0.1); if (medic) for (const s of [1, -1]) put('paint', box(0.012, 0.16, 4.1), s * (K.W + 0.02), 0.92, -0.2, 0x8a100c); }
-  // trim
-  for (const [z, s] of [[H, 1], [-H, -1]]) { put('dark', new THREE.CapsuleGeometry(0.095, K.W * 1.5, 3, 8), 0, 0.42, z - s * 0.02, 0x17181a, 0, 0, PI / 2); put('dark', box(0.46, 0.11, 0.02), 0, 0.57, z + s * 0.02, 0xa8a48c); }
+  // trim: wrapped bumpers, arch lips, sills
+  const bow = []; for (let i = 0; i <= 10; i++) { const u = i / 5 - 1; bow.push([u * K.W, 0.05 - 0.17 * Math.pow(Math.abs(u), 5)]); }
+  const bumper = extrude([[-K.W, -0.42], ...bow, [K.W, -0.42], [K.W * 0.92, -0.42], [K.W * 0.86, -0.16], [-K.W * 0.86, -0.16], [-K.W * 0.92, -0.42]], 0.17, { bevel: 0.022, seg: 2 }).rotateX(PI / 2);
+  for (const s of [1, -1]) { for (const z of [K.axle, -K.axle]) put('dark', new THREE.TorusGeometry(r + 0.004, 0.02, 6, 22, PI).rotateY(PI / 2), s * wide(z), wy, z, 0x121314); put('dark', box(0.05, 0.1, K.axle * 2 - r * 2), s * wide(0) * 0.995, 0.25, 0, 0x131415); put('metal', box(0.014, 0.018, K.L * 0.5), s * wide(0) * 0.985, K.belt - 0.06, -0.35, 0x6a6d70); }
+  for (const [z, s] of [[H, 1], [-H, -1]]) { put('dark', bumper, 0, 0.42, z, 0x1a1b1d, 0, s > 0 ? 0 : PI); put('metal', box(K.W * 1.5, 0.018, 0.02), 0, 0.47, z + s * 0.078, 0x55585a); put('dark', box(0.46, 0.13, 0.016), 0, 0.42, z + s * 0.09, 0x0a0a0a); put('sheet', box(0.42, 0.095, 0.016), 0, 0.42, z + s * 0.097, 0x8f8b74); }
   put('dark', box(K.W * 1.05, 0.15, 0.04), 0, K.hood - 0.13, H - 0.01, 0x08090a); for (let i = 0; i < 4; i++) put('metal', box(K.W * 1.05, 0.012, 0.05), 0, K.hood - 0.19 + i * 0.04, H, 0x777777);
   const hl = lights ? new THREE.Color(9, 8, 6) : col(0x777a78); for (const s of [1, -1]) {
-    put(lights ? 'lit' : 'glass', new THREE.SphereGeometry(0.1, 10, 6).scale(1.35, 0.8, 0.45), s * K.W * 0.72, K.hood - 0.12, H - 0.045, hl); put('metal', new THREE.TorusGeometry(0.1, 0.012, 5, 14).scale(1.4, 0.85, 1), s * K.W * 0.72, K.hood - 0.12, H - 0.02, 0x666666); put('lit', box(0.24, 0.11, 0.05), s * K.W * 0.7, K.boot - 0.2, -H + 0.015, lights ? new THREE.Color(3, 0.1, 0.05) : new THREE.Color(0.09, 0.006, 0.004)); put('lit', box(0.1, 0.09, 0.05), s * K.W * 0.45, K.boot - 0.2, -H + 0.01, new THREE.Color(0.16, 0.07, 0.01));
+    put('metal', box(0.38, 0.17, 0.05), s * K.W * 0.66, K.hood - 0.13, H - 0.012, 0x4a4d50); put(lights ? 'lit' : 'glass', box(0.27, 0.125, 0.03), s * K.W * 0.62, K.hood - 0.13, H + 0.008, hl); put('dark', box(0.055, 0.125, 0.03), s * K.W * 0.83, K.hood - 0.13, H + 0.008, 0x7a3c0c); for (let i = 0; i < 6; i++) put('metal', box(0.004, 0.12, 0.004), s * K.W * 0.62 - 0.11 + i * 0.044, K.hood - 0.13, H + 0.025, 0x8a8d90); put('lit', box(0.24, 0.11, 0.05), s * K.W * 0.7, K.boot - 0.2, -H + 0.015, lights ? new THREE.Color(3, 0.1, 0.05) : new THREE.Color(0.09, 0.006, 0.004)); put('lit', box(0.1, 0.09, 0.05), s * K.W * 0.45, K.boot - 0.2, -H + 0.01, new THREE.Color(0.16, 0.07, 0.01));
     put('dark', box(0.13, 0.1, 0.09), s * (K.W + 0.08), K.belt + 0.05, K.cowl - 0.25, 0x111213); for (const z of [K.axle, -K.axle]) { const { tyre, rim } = WHEEL(); put('dark', tyre, s * (K.W - 0.13), wy, z, 0x0e0e0f); put('metal', rim, s * (K.W - 0.13) + (s > 0 ? 0 : 0), wy, z, 0x6e7072, 0, s > 0 ? 0 : PI); put('dark', new THREE.CylinderGeometry(0.4, 0.4, 0.2, 12), s * (K.W - 0.24), wy + 0.02, z, 0x040405, 0, 0, PI / 2); }
     const dz = [lerp(K.rs, K.ws, 0.5), K.cowl - 0.12, Math.max(K.back + 0.35, -K.axle + r + 0.04)]; for (const z of dz) put('dark', box(0.012, K.belt - 0.36, 0.012), s * (wide(z) * 1.006), (K.belt + 0.28) / 2, z, 0x060606); put('dark', box(0.012, 0.012, dz[1] - dz[2]), s * (wide(0) * 1.006), 0.3, (dz[1] + dz[2]) / 2, 0x060606); for (const z of [dz[0] + 0.14, dz[2] + 0.14]) put('metal', box(0.03, 0.03, 0.14), s * (wide(z) + 0.012), K.belt - 0.15, z, 0x555555); put('dark', box(0.02, 0.05, K.L * 0.55), s * (wide(0) + 0.008), 0.55, 0, 0x101010);
   }
