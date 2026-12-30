@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { V, clamp, lerp, damp, angDiff, rand, dist2, smooth } from './util.js';
 import { Body, Foe } from './entities.js';
 import { Character, TRACKS, makeAxe, makeGun, makeCleaver } from './characters.js';
-import { backRig, seat, sling } from './rig.js';
+import { backRig, holster, seat, sling } from './rig.js';
 import { FOES, GUNS, POWERS } from './data.js';
 import { KINDS as ORDERS } from './orders.js';
 import { HUNTERS, WHO, whoIs } from './hunters.js';
@@ -108,8 +108,6 @@ class Mate extends Body {
       const h = makeAxe(),
         b = makeAxe();
       h.position.set(i ? -0.005 : 0.005, -0.088, 0);
-      b.position.set(i ? -0.17 : 0.17, -0.02, -0.1);
-      b.rotation.set(1.9, 0, i ? 0.2 : -0.2);
       return { h, b };
     });
     this.guns = Object.fromEntries(ARMS.map((k) => [k, makeGun(k)]));
@@ -127,15 +125,18 @@ class Mate extends Body {
     this.gear();
   }
   gear() {
-    const { b } = this.c;
+    const { b } = this.c,
+      { fit } = HUNTERS[whoIs(this.who)];
     this.c.gripL = this.c.gripR = 1;
     this.axes.forEach((a, i) => {
       b[i ? 'handR' : 'handL'].add(a.h);
       b.hips.add(a.b);
+      holster(a.b, i, fit);
     });
     b.handR.add(this.big);
     b.chest.add(this.back);
-    seat(this.back, HUNTERS[this.who]?.pack);
+    seat(this.back, fit);
+    for (const m of this.bands) m.scale.set(fit.arm, 1, fit.arm);
     b.armL.add(this.bands[0]);
     b.armR.add(this.bands[1]);
   }

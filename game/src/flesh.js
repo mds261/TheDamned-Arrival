@@ -74,6 +74,9 @@ export const HEAD = `
 export const COLOR = `
   { float cvx=max(vCrv.x,0.), cav=max(-vCrv.x,0.), far=length(vViewPosition), fn=clamp(1.7-far*.075,0.,1.);
     gSk=isSkin>.5?1.:0.; gCl=(lay==1.&&isSkin<.5)?1.:0.;
+    #ifdef SCAN
+    if(uStone<.5&&isSkin<.5){ float mud=smoothstep(.5,.02,vB.y+(dt.r-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.036,.028),mud*.3); }
+    #else
     if(isEye<.5&&uStone<.5){
       #ifdef FINE
       if(fn>0.){
@@ -100,9 +103,14 @@ export const COLOR = `
         float mud=smoothstep(.62,.02,vB.y+(dt.r-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.036,.028),mud*(lay==0.?.28:.55));
       }
     }
+    #endif
     diffuseColor.rgb*=diffuse; gSheen=gCl*(diffuseColor.rgb*.6+.035); gWet=uWet; }`;
 export const ROUGH = `
-  if(uStone<.5&&isEye<.5){ if(isSkin>.5) roughnessFactor=clamp(roughnessFactor*mix(1.,.82,uFlesh)+max(vCrv.x,0.)*.12,.2,1.); else if(lay==2.) roughnessFactor=clamp(roughnessFactor-max(vCrv.x,0.)*.22*uEye+max(-vCrv.x,0.)*.35,.14,1.); }`;
+
+  #ifndef SCAN
+  if(uStone<.5&&isEye<.5){ if(isSkin>.5) roughnessFactor=clamp(roughnessFactor*mix(1.,.82,uFlesh)+max(vCrv.x,0.)*.12,.2,1.); else if(lay==2.) roughnessFactor=clamp(roughnessFactor-max(vCrv.x,0.)*.22*uEye+max(-vCrv.x,0.)*.35,.14,1.); }
+  #endif
+  `;
 // light by light
 export const LIGHT = `
   void RE_Direct_Actor( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {

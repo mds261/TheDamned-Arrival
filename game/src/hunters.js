@@ -2,23 +2,23 @@
 import * as THREE from 'three';
 import { V, clamp, dist2, angDiff, smooth } from './util.js';
 import { Character } from './characters.js';
-import { seat } from './rig.js';
+import { holster, seat } from './rig.js';
 
 export const HUNTERS = {
   hunter: {
-    name: 'The Hunter', mid: 'the Hunter', tag: 'HUNTER', model: 'hero', role: 'Close combat', hp: 100, gun: 'shotgun', color: '#ff866c',
+    name: 'The Hunter', mid: 'the Hunter', tag: 'HUNTER', model: 'hero', fit: { back: [0.33, -0.225], hip: [0.25, 0.26], arm: 1.65 }, role: 'Close combat', hp: 100, gun: 'shotgun', color: '#ff866c',
     kit: 'Twin axes and pump shotgun', quote: 'Give me one opening. I’ll make the rest.',
     strong: 'After a parry, your next axe hit staggers 40% harder.', weak: 'Heavy swings cost 15% more stamina.',
     fury: 'Red Harvest', time: 9, power: 'Roar, hit 50% harder and heal with each swing. Finish an enemy to lunge at the next one.'
   },
   mara: {
-    name: 'Mara', mid: 'Mara', tag: 'MARA', model: 'mara', pack: 0.07, role: 'Precision shooting', hp: 85, gun: 'carbine', color: '#6ce0cf',
+    name: 'Mara', mid: 'Mara', tag: 'MARA', model: 'mara', fit: { back: [0.27, -0.122], hip: [0.205, 0.12], arm: 1.38 }, role: 'Precision shooting', hp: 85, gun: 'carbine', color: '#6ce0cf',
     kit: 'Carbine and twin axes', quote: 'I drove the last train in. I know where they all get off.',
     strong: 'Half a second of steady aim cuts carbine recoil by 30%.', weak: 'Heavy swings stagger 20% less.',
     fury: 'Last Train', time: 10, power: 'Six rounds that each pass through three enemies. Headshots mark the target for your team.'
   },
   cole: {
-    name: 'Cole', mid: 'Cole', tag: 'COLE', model: 'cole', pack: 0.105, role: 'Area defense', hp: 120, gun: 'shotgun', color: '#f7be67',
+    name: 'Cole', mid: 'Cole', tag: 'COLE', model: 'cole', fit: { back: [0.33, -0.188], hip: [0.245, 0.25], arm: 1.65 }, role: 'Area defense', hp: 120, gun: 'shotgun', color: '#f7be67',
     kit: 'Pump shotgun and cleaver', quote: 'I used to dig graves for the prison. Tonight I pick the spot.',
     strong: 'Repairs fences 25% faster. Close shotgun hits stagger 30% harder.', weak: 'Sprinting tires him faster, and reloads take 15% longer.',
     fury: 'Graveyard Shift', time: 12, power: 'Plant a marker. Hunters, fences and the generator near it take 40% less damage, then it bursts.'
@@ -116,10 +116,11 @@ export const hunters = {
     this.axes.forEach((a, i) => {
       c.b[i ? 'handR' : 'handL'].add(a.h);
       c.b.hips.add(a.b);
+      holster(a.b, i, HUNTERS[who].fit);
     });
     c.b.handR.add(this.cleaver.h);
     c.b.chest.add(this.back);
-    seat(this.back, HUNTERS[who].pack);
+    seat(this.back, HUNTERS[who].fit);
     P.c = c;
   },
   cast(lead) {

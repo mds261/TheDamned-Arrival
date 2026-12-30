@@ -16,7 +16,7 @@ for (const k of ['hero', 'mara', 'cole']) {
     assert.equal(head.idx.length, 4);
     for (let i = 1; i < 4; i++) assert.ok(head.idx[i] < head.idx[i - 1] * 0.75, 'level ' + i + ' is lighter');
     assert.equal(head.skin, k);
-    for (const s of ['_c', '_h']) {
+    for (const s of ['_c', '_h', '_n']) {
       const t = read('tex_' + k + s);
       assert.equal(t.name, 'tex_' + k + s);
       assert.equal(Buffer.from(t.data, 'base64').readUInt16BE(0), 0xffd8, 'a JPEG picture');

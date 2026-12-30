@@ -11,7 +11,7 @@ function fetchScript(name, root) {
   if (!asked.has(name)) asked.set(name, request(name, root).catch(() => request(name, root)).catch((e) => { asked.delete(name); throw e; }));
   return asked.get(name);
 }
-const SHEETS = ['human_c', 'human_h', 'vamp_c', 'vamp_h', 'hero_c', 'hero_h', 'mara_c', 'mara_h', 'cole_c', 'cole_h', 'detail'];
+const SHEETS = ['human_c', 'human_h', 'vamp_c', 'vamp_h', 'hero_c', 'hero_h', 'hero_n', 'mara_c', 'mara_h', 'mara_n', 'cole_c', 'cole_h', 'cole_n', 'detail'];
 export const fetchSkins = (root = ACTOR_ROOT) => SHEETS.map((n) => fetchScript('tex_' + n, root));
 function request(name, root) {
   return new Promise((ok, no) => { waiting.set(name, ok); const s = document.createElement('script'); s.src = `${root}/${name}.js`; s.onerror = () => no(new Error('Missing character file ' + name)); s.onload = () => s.remove(); document.head.append(s); });

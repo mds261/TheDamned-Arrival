@@ -229,8 +229,6 @@ export class Game {
         b = makeAxe();
       h.position.set(i ? -0.005 : 0.005, -0.088, 0.0);
       c.b['hand' + x].add(h);
-      b.position.set(i ? -0.17 : 0.17, -0.02, -0.1);
-      b.rotation.set(1.9, 0, i ? 0.2 : -0.2);
       c.b.hips.add(b);
       return { h, b };
     });

@@ -10,7 +10,6 @@ const X = new THREE.Vector3(),
 
 export function backRig() {
   const g = new THREE.Group(),
-    hide = std(0x2b1d13, 0.72),
     edge = std(0x1a120c, 0.8),
     iron = std(0x6d6a62, 0.42, 0.85);
   // the back slopes out a little from the shoulders to the coat tails
@@ -18,7 +17,6 @@ export function backRig() {
   X.set(-1, 0, 0);
   Y.crossVectors(Z, X);
   g.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z));
-  g.position.set(0, 0.4, -0.128);
   const add = (geo, m, x, y, z, r = 0) => {
     const q = new THREE.Mesh(geo, m);
     q.position.set(x, y, z);
@@ -27,15 +25,6 @@ export function backRig() {
     g.add(q);
     return q;
   };
-  const plate = new THREE.Shape();
-  plate.moveTo(-0.1, -0.02);
-  plate.quadraticCurveTo(0, 0.02, 0.1, -0.02);
-  plate.lineTo(0.125, -0.2);
-  plate.lineTo(0.085, -0.5);
-  plate.quadraticCurveTo(0, -0.54, -0.085, -0.5);
-  plate.lineTo(-0.125, -0.2);
-  const geo = new THREE.ExtrudeGeometry(plate, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.008, bevelSegments: 2 });
-  g.userData.plate = add(geo, hide, 0, 0, -0.062);
   // two loops that hold the guns down
   for (const [x, y, w] of [[0.012, -0.12, 0.27], [-0.03, -0.33, 0.25]]) {
     add(new THREE.BoxGeometry(w, 0.032, 0.006), edge, x, y, 0.083, -0.44);
@@ -48,10 +37,14 @@ export function backRig() {
   }
   return g;
 }
-// a hunter who carries a pack has the weapons strapped to the outside of it, so the plate stays off
-export function seat(rig, pack = 0) {
-  rig.userData.plate.visible = !pack;
-  rig.position.set(0, 0.4, -0.128 - pack);
+// each body has its own back and hips: fit = [height, depth] of the back from the chest, [half width, flare] of the coat at the belt, arm = sleeve width against a bare arm
+export function seat(rig, fit) {
+  rig.position.set(0, ...fit.back);
+}
+export function holster(axe, right, fit) {
+  const k = right ? -1 : 1;
+  axe.position.set(k * fit.hip[0], -0.02, -0.1);
+  axe.rotation.set(1.9, 0, k * fit.hip[1], 'ZXY');
 }
 // u, v: where the grip lies; lift: distance from the leather; a: lean of the barrel from straight down; flat: top side out; tip: butt leans in
 export function sling(rig, o, { u, v, lift, a, flat, tip = 0 }) {

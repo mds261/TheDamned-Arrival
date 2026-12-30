@@ -22,6 +22,8 @@ export const charUni = { uT: { value: 0 }, uWet: { value: 1 }, ...F.fleshUni };
 const windVS = 'transformed+=vec3(sin(uT*3.1+position.y*9.+position.x*5.),0.,cos(uT*2.4+position.y*8.+position.x*7.))*mod(floor(aMat.x*255.+.5),24.)/15.*.022;';
 const depthMat = new THREE.MeshDepthMaterial();
 depthMat.onBeforeCompile = (s) => { s.uniforms.uT = charUni.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMat; uniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + windVS); };
+// matt's characters: whole-body photo textures (color, skin/roughness/metal, relief) instead of layered materials
+const SCANNED = new Set(['hero', 'mara', 'cole']);
 const IRIS = { vamp: 0xff2408, human: 0x4a6a78, hero: 0x50646b, mara: 0x5e3a1c, cole: 0x4c5a49 };
 // eyelids close by sliding the skin (and lashes) above each eye down over the ball
 const lidVS = `{ float fx=mod(floor(aMat.x*255.+.5),24.)/15.; transformed+=uTrail*fx*fx; }
@@ -29,25 +31,40 @@ const lidVS = `{ float fx=mod(floor(aMat.x*255.+.5),24.)/15.; transformed+=uTrai
 export function charMaterial(glow = 0, skin = 'vamp') {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), u = { uTaint: { value: 0 }, uDis: { value: 0 }, uGlow: { value: glow }, uGlowC: { value: new THREE.Color(1, .2, .03) }, uFlash: { value: new THREE.Color(0, 0, 0) }, uEye: { value: skin === 'vamp' ? 1 : 0 }, uIris: { value: new THREE.Color(IRIS[skin] ?? IRIS.human) }, uLid: { value: 0 }, uEyeP: { value: new THREE.Vector4() }, uGaze: { value: new THREE.Vector2() }, uTrail: { value: new THREE.Vector3() }, uGore: { value: 0 }, uStone: { value: 0 }, uFlesh: { value: 0 }, uFleshC: { value: new THREE.Color(1, 1, 1) } };
   if (detail.fine) m.defines = { ...m.defines, FINE: 1 };
+  if (SCANNED.has(skin)) { m.defines = { ...m.defines, SCAN: 1 }; m.shadowSide = THREE.BackSide; }
   m.userData.u = u;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, charUni, u, { uDet: { value: tex.detail }, uSkC: { value: tex[skin + '_c'] }, uSkH: { value: tex[skin + '_h'] } });
+    Object.assign(s.uniforms, charUni, u, { uDet: { value: tex.detail }, uSkC: { value: tex[skin + '_c'] }, uSkH: { value: tex[skin + '_h'] }, uSkN: { value: tex[skin + '_n'] || null } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMat,aCol; varying vec4 vMat,vCol; varying vec3 vB,vBN; varying vec2 vSk; varying float vLay; uniform float uT,uLid; uniform vec4 uEyeP; uniform vec3 uTrail; ' + F.VS.head)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat=aMat; vCol=aCol; vB=position; vBN=normal; vSk=uv; vLay=floor(floor(aMat.x*255.+.5)/24.); ' + F.VS.body + windVS + lidVS);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vMat,vCol; varying vec3 vB,vBN; varying vec2 vSk; varying float vLay; uniform mediump sampler2DArray uDet; uniform sampler2D uSkC,uSkH; uniform vec3 uGlowC; uniform float uTaint,uDis,uGlow,uT,uWet,uEye,uGore,uStone; uniform vec3 uFlash,uIris; uniform vec2 uGaze;${F.HEAD}
+      varying vec4 vMat,vCol; varying vec3 vB,vBN; varying vec2 vSk; varying float vLay; uniform mediump sampler2DArray uDet; uniform sampler2D uSkC,uSkH;
+      #ifdef SCAN
+      uniform sampler2D uSkN;
+      #endif
+      uniform vec3 uGlowC; uniform float uTaint,uDis,uGlow,uT,uWet,uEye,uGore,uStone; uniform vec3 uFlash,uIris; uniform vec2 uGaze;${F.HEAD}
       vec2 det3(vec3 p,vec3 w,float l){ vec4 a=texture(uDet,vec3(p.zy,l)),b=texture(uDet,vec3(p.xz,l)),c=texture(uDet,vec3(p.xy,l)); slope=vec3(0.,a.a-.502,a.b-.502)*w.x+vec3(b.b-.502,0.,b.a-.502)*w.y+vec3(c.b-.502,c.a-.502,0.)*w.z; return a.rg*w.x+b.rg*w.y+c.rg*w.z; }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       float lay=floor(vLay+.5); vec3 tw=pow(abs(normalize(vBN)),vec3(5.)); tw/=tw.x+tw.y+tw.z; float isSkin=vCol.a; float isEye=step(4.5,lay)*step(lay,5.5);
+      #ifdef SCAN
+      isSkin=1.;
+      #endif
+     
       float dl=lay==6.?4.:lay<4.5?lay:5.; float ds=0.; vec2 dt=det3(vB*(lay==1.?4.2:lay==4.?3.4:2.7),tw,dl); vec3 slp=slope;
       if(uDis>0.){ ds=det3(vB*1.3,tw,0.).r*.6+det3(vB*3.1,tw,2.).g*.55; if(ds<uDis*1.05) discard; }
       vec3 skc=vec3(0.),skh=vec3(.5); vec2 gsx=dFdx(vSk),gsy=dFdy(vSk); if(isSkin>.5){ skc=texture2D(uSkC,vSk).rgb; skh=texture2D(uSkH,vSk).rgb; }
+      #ifdef SCAN
+      isSkin=step(.5,skh.r);
+      #endif
       // hair and lashes: strands cut out of strips
       float isHair=(lay==4.&&isSkin>.5)?1.:0.; if(isHair>.5){ float ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(skh.b<.24+.4*ign) discard; isSkin=0.; gHr=1.; vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 tv=py*gsx.x-px*gsy.x; gHT=dot(tv,tv)>1e-20?normalize(tv):vec3(0.,1.,0.); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       vec3 vc=vCol.rgb*vCol.rgb; float ao=vMat.w; float glowE=0.; vec3 eyeE=vec3(0.);
       if(isSkin>.5) diffuseColor.rgb=skc*vc; else if(isHair>.5) diffuseColor.rgb=skc*vc*(1.7+1.7*skh.r); else if(isEye>.5){ vec2 e=vSk*2.-1.-uGaze; float r=length(e), a=atan(e.y,e.x); float iris=smoothstep(.56,.5,r), pup=uEye>.5?smoothstep(.1,.06,abs(e.x))*smoothstep(.5,.4,abs(e.y)):smoothstep(.22,.18,r); float fib=.55+.45*sin(a*23.+sin(a*7.)*3.+r*9.); vec3 white=mix(vec3(.34,.31,.29)*(1.-.6*smoothstep(.02,.6,vSk.y*2.-1.))*(1.-.4*smoothstep(.45,.95,abs(vSk.x*2.-1.))),vec3(.42,.06,.04),uEye*.75+smoothstep(.6,1.,r)*.22); diffuseColor.rgb=mix(white,uIris*(.25+.75*fib)*smoothstep(.62,.3,r)*mix(1.-.7*smoothstep(.42,.54,r)+.5*smoothstep(.1,-.4,e.y),1.4,uEye),iris)*(1.-pup*.97); eyeE=uEye*uIris*iris*(1.-pup)*(.35+.65*fib)*2.6; }
       else { diffuseColor.rgb=vc*(.35+1.35*dt.r); }
+      #ifdef SCAN
+      diffuseColor.rgb=skc*vc;
+      #endif
       float worn=lay==2.?smoothstep(.62,.8,dt.r):0.; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.4,.37),worn*.5);
       if(uTaint>0. && isSkin>.5){
         vec3 pallor=vec3(.83,.87,.96)*dot(diffuseColor.rgb,vec3(.3,.56,.14));
@@ -58,11 +75,19 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       }
       if(uGore>0.){ float gg=smoothstep(1.-uGore*.8,1.1-uGore*.8,det3(vB*1.7+3.,tw,0.).r*1.1); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.003,.003),gg*(1.-isEye)); }
       if(uStone>0.){ float up=smoothstep(.2,.9,vBN.y); float lum=dot(vc,vec3(.4)); diffuseColor.rgb=vec3(.27,.262,.24)*(.55+.7*dt.r)*(.8+lum*.5)*mix(1.,.42,smoothstep(.35,.75,det3(vB*vec3(3.,.35,3.),tw,1.).r)*(1.-up)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.045,.018),up*.35); eyeE=vec3(0.); }
-      float wetK=uWet*(lay==1.||lay==4.?.34:.16); diffuseColor.rgb*=(1.-wetK)*mix(.32,1.,ao);${F.COLOR}`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=isSkin>.5?clamp(skh.g+.06-uWet*.2,.16,1.):isEye>.5?.08:isHair>.5?.5:clamp(vMat.y+(dt.g-.5)*(lay==0.?.3:.55)-uWet*(lay==1.||lay==4.?.12:lay==0.?.07:.2),.12,1.); if(uStone>0.) roughnessFactor=.72;' + F.ROUGH)
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=(1.-uStone)*vMat.z*(1.-smoothstep(.5,.72,dt.g)*.6);')
+      float wetK=uWet*(lay==1.||lay==4.?.34:.16); 
+      #ifdef SCAN
+      wetK*=.55; ao=mix(.45,1.,ao);
+      #endif
+      diffuseColor.rgb*=(1.-wetK)*mix(.32,1.,ao);${F.COLOR}`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=isSkin>.5?clamp(skh.g+.06-uWet*.2,.16,1.):isEye>.5?.08:isHair>.5?.5:clamp(vMat.y+(dt.g-.5)*(lay==0.?.3:.55)-uWet*(lay==1.||lay==4.?.12:lay==0.?.07:.2),.12,1.); \n#ifdef SCAN\nroughnessFactor=clamp(skh.g-uWet*.14,isSkin>.5?.42:.2,1.);\n#endif\nif(uStone>0.) roughnessFactor=.72;' + F.ROUGH)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=(1.-uStone)*vMat.z*(1.-smoothstep(.5,.72,dt.g)*.6);\n#ifdef SCAN\nmetalnessFactor=(1.-uStone)*skh.b;\n#endif')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      #ifdef SCAN
+      { vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition),a=cross(q1,normal),b=cross(normal,q0),T=a*gsx.x+b*gsy.x,B=a*gsx.y+b*gsy.y; float d=max(dot(T,T),dot(B,B)); vec3 t=texture2D(uSkN,vSk).xyz*2.-1.; if(d>0.) normal=normalize((T*t.x+B*t.y)*inversesqrt(d)+normal*t.z); }
+      #else
       { float near=clamp(1.7-length(vViewPosition)*.1,0.,1.); if(near>0.&&isEye<.5){ vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp),r1=cross(sy,normal),r2=cross(normal,sx); float dd=dot(sx,r1); vec2 dh; if(isSkin>.5) dh=vec2(texture2D(uSkH,vSk+gsx).r-skh.r,texture2D(uSkH,vSk+gsy).r-skh.r)*mix(.0026,.0062,uEye); else if(isHair>.5) dh=vec2(texture2D(uSkH,vSk+gsx).r-skh.r,texture2D(uSkH,vSk+gsy).r-skh.r)*.004; else dh=-vec2(dot(slp,dFdx(vB)),dot(slp,dFdy(vB)))*(lay==1.?1.1:lay==0.?.6:1.5); dh-=vec2(dot(grain,dFdx(vB)),dot(grain,dFdy(vB))); vec3 gr=sign(dd)*(dh.x*r1+dh.y*r2); normal=normalize(abs(dd)*normal-gr*near); } }
+      #endif
       // fine relief smaller than a pixel turns into roughness instead of sparkle
       { vec3 nx=dFdx(normal),ny=dFdy(normal); float va=min(.35,.6*(dot(nx,nx)+dot(ny,ny))); roughnessFactor=sqrt(min(1.,roughnessFactor*roughnessFactor+va*(1.-isEye))); }`)
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + F.LIGHT)
@@ -79,7 +104,7 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       .replace('#include <opaque_fragment>', `{ vec3 vd=normalize(vViewPosition); float fr=pow(1.-saturate(dot(normal,vd)),3.); outgoingLight+=reflectedLight.indirectDiffuse*fr*(isSkin>.5?.6:.3); if(isSkin>.5) outgoingLight+=vec3(.2,.05,.03)*reflectedLight.directDiffuse*.5*(1.-fr); }${F.FINISH}
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'actor8' + (detail.fine ? 'f' : ''); return m;
+  m.customProgramCacheKey = () => 'actor9' + (detail.fine ? 'f' : '') + (SCANNED.has(skin) ? 's' : ''); return m;
 }
 
 /* ---------- cast ---------- */
