@@ -291,3 +291,48 @@ export function suitcase(W, x, z, ry) {
   }
   put('dark', new THREE.TorusGeometry(0.06, 0.012, 6, 12, PI), 0, 0.39, 0, 0x1c120a);
 }
+
+/* ---------- corner shop ---------- */
+// Dresses the pharmacy's blank walls, which keep their own collisions, so everything here stays close to them.
+export function chemist(W) {
+  const green = 0x2c5a4c, stone = 0xb4b0a4, r = dice(41);
+  const wall = (x, z, ry) => { const F = K.mat4(x, 0, z, ry); return (m, g, u, y, out, c, rx = 0, qy = 0, rz = 0) => W.B.add(m, g.clone().applyMatrix4(K.mat4(u, y, out, qy, rx, rz)).applyMatrix4(F), new THREE.Color(c)); };
+  const pier = (at, u, h = 4.1) => { at('stone', slab(0.46, h, 0.16, 0.02), u, h / 2, 0.06, stone); at('stone', slab(0.58, 0.5, 0.24, 0.03), u, 0.25, 0.08, 0x8f8b80); at('stone', slab(0.6, 0.2, 0.26, 0.04), u, h - 0.28, 0.09, stone); };
+  // a timber display window: panelled stall, mullions, small lights above
+  const bay = (at, u, w, shut) => {
+    at('wood', slab(w, 0.72, 0.12, 0.02), u, 0.36, 0.08, green);
+    for (let i = 0; i < 3; i++) at('wood', slab(w / 3 - 0.16, 0.42, 0.05, 0.02), u + (i - 1) * (w / 3 - 0.02), 0.38, 0.14, 0x376a5a);
+    at('stone', slab(w + 0.06, 0.09, 0.24, 0.02), u, 0.78, 0.12, stone);
+    at('glass', slab(w - 0.1, 1.98, 0.03, 0.005), u, 1.82, 0.05, 0xffffff);
+    for (const y of [0.88, 2.24, 2.82]) at('wood', slab(w, 0.1, 0.12, 0.02), u, y, 0.1, green);
+    for (let i = 0; i <= 3; i++) at('wood', slab(0.09, 2, 0.12, 0.018), u - w / 2 + 0.045 + (i * (w - 0.09)) / 3, 1.84, 0.1, green);
+    for (let i = 0; i < 9; i++) at('wood', slab(0.035, 0.5, 0.06, 0.008), u - w / 2 + ((i + 0.5) * w) / 9, 2.53, 0.09, green);
+    if (shut) for (let i = 0; i < 4; i++) at('wood', slab(w + 0.1, 0.24, 0.04, 0.008), u, 1.08 + i * 0.37, 0.19 + i * 0.004, 0x8a7a64, 0, 0, (r() - 0.5) * 0.16);
+  };
+  const west = wall(10, 18.1, -PI / 2), w = (z) => z - 18.1; // u runs along the street
+  for (const z of [10.3, 13.05, 15.8, 22.45, 25.85]) pier(west, w(z));
+  bay(west, w(11.68), 2.2, false); bay(west, w(14.42), 2.2, true); bay(west, w(24.15), 2.85, false);
+  west('stone', K.moulding('course', 16.4), 0, 2.98, 0.04, stone); west('stone', K.moulding('cornice', 16.8), 0, 4.06, 0.04, stone);
+  west('wood', slab(5.6, 0.95, 0.08, 0.02), w(19.12), 3.6, 0.03, green);
+  // the open front: jambs, and a shutter jammed in its box
+  west('metal', slab(6.3, 0.34, 0.3, 0.04), w(19.12), 2.86, 0.02, 0x5a5f5c);
+  for (let i = 0; i < 6; i++) west('metal', slab(6.1, 0.085, 0.03, 0.012), w(19.12), 2.64 - i * 0.082, -0.04, 0x707672, 0.25);
+  for (const z of [16.12, 22.12]) west('metal', slab(0.09, 2.8, 0.14, 0.02), w(z), 1.4, -0.02, 0x4c504e);
+  const north = wall(17, 10, PI);
+  for (const u of [-6.7, -3.35, 0, 3.35, 6.7]) pier(north, u);
+  bay(north, -1.67, 2.7, true); bay(north, 5.02, 2.7, false);
+  for (const u of [-5.02, 1.67]) {
+    north('brick', slab(2.7, 2.7, 0.06, 0.01), u, 1.5, 0.02, 0xa08a7c); north('stone', slab(2.8, 0.14, 0.2, 0.02), u, 0.1, 0.06, 0x8f8b80);
+    north('metal', slab(1.5, 0.5, 0.06, 0.012), u, 2.42, 0.07, 0x343836); for (let i = 0; i < 6; i++) north('metal', slab(1.4, 0.05, 0.05, 0.01), u, 2.24 + i * 0.072, 0.11, 0x5b615e, 0.5);
+  }
+  north('stone', K.moulding('course', 14), 0, 2.98, 0.04, stone); north('stone', K.moulding('cornice', 14.6), 0, 4.06, 0.04, stone);
+  // a striped awning with a scalloped edge
+  const N = 14, L = 7;
+  for (let i = 0; i < N; i++) {
+    const g = new THREE.PlaneGeometry(L / N, 1.75, 1, 5), p = g.attributes.position, c = i % 2 ? 0xa8a390 : 0x1f5a4a, u = w(19) - L / 2 + ((i + 0.5) * L) / N;
+    for (let k = 0; k < p.count; k++) { const t = 0.5 - p.getY(k) / 1.75; p.setXYZ(k, p.getX(k), -t * 0.62 - 0.1 * Math.sin(t * PI), t * 1.6); }
+    g.computeVertexNormals();
+    west('canvas', g, u, 3.02, 0.12, c); west('canvas', new THREE.CircleGeometry(L / N / 2, 8, PI, PI), u, 2.4, 1.72, c);
+  }
+  for (const z of [15.6, 22.4]) west('metal', new THREE.CylinderGeometry(0.018, 0.018, 1.75, 6), w(z), 2.7, 0.9, 0x3a3e3c, 1.2);
+}
