@@ -28,14 +28,23 @@ const IRIS = { vamp: 0xff2408, thrall: 0xff2408, ripper: 0xff2408, stalker: 0xff
 // eyelids close by sliding the skin (and lashes) above each eye down over the ball
 const lidVS = `{ float fx=mod(floor(aMat.x*255.+.5),24.)/15.; transformed+=uTrail*fx*fx; }
   if(uLid>0.&&aCol.a>.5&&uEyeP.w>0.){ vec3 e=vec3(position.x>0.?uEyeP.x:-uEyeP.x,uEyeP.yz),d=position-e; float R=uEyeP.w,k=smoothstep(R*1.9,R*.8,abs(d.x))*smoothstep(R*1.7,R*.3,d.y)*smoothstep(-R*.2,R*.02,d.y)*step(0.,d.z)*uLid; if(k>.01){ transformed.y-=k*R*.66; vec2 q=vec2(d.x,transformed.y-e.y); transformed.z=max(transformed.z,mix(transformed.z,e.z+sqrt(max(0.,R*R*1.1-dot(q,q))),min(1.,k*3.))); } }`;
+// Capes and coat tails give way to the arms and shins: cloth that a limb would pass through is laid over it like a tent.
+const clothVS = `
+  #ifdef CLOTH
+  { float on=min(1.,dot(step(skinIndex,vec4(2.5))+step(vec4(${BI.skF0}.-.5),skinIndex)+step(abs(skinIndex-${BI.clavL}.),vec4(.5))+step(abs(skinIndex-${BI.clavR}.),vec4(.5)),skinWeight)*1.6)*(1.-smoothstep(-.06,.08,position.z)), need=-9.;
+    vec3 flat3=transformed-uBack*dot(transformed,uBack);
+    for(int i=0;i<6;i++){ int a=i<4?i+i/2:i*2-2; vec3 A=uArm[a],B=uArm[a+1]; float da=dot(A,uBack),db=dot(B,uBack); vec3 a2=A-uBack*da,ab=B-uBack*db-a2; float t=clamp(dot(flat3-a2,ab)/max(dot(ab,ab),1e-4),0.,1.); need=max(need,mix(da,db,t)+.13-max(0.,length(flat3-a2-ab*t)-.06)*1.2); }
+    transformed+=uBack*clamp(need-dot(transformed,uBack),0.,.45)*on; }
+  #endif`;
 export function charMaterial(glow = 0, skin = 'vamp') {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), u = { uTaint: { value: 0 }, uDis: { value: 0 }, uGlow: { value: glow }, uGlowC: { value: new THREE.Color(1, .2, .03) }, uFlash: { value: new THREE.Color(0, 0, 0) }, uEye: { value: skin === 'vamp' || FOES.has(skin) ? 1 : 0 }, uIris: { value: new THREE.Color(IRIS[skin] ?? IRIS.human) }, uLid: { value: 0 }, uEyeP: { value: new THREE.Vector4() }, uGaze: { value: new THREE.Vector2() }, uTrail: { value: new THREE.Vector3() }, uGore: { value: 0 }, uStone: { value: 0 }, uFlesh: { value: 0 }, uFleshC: { value: new THREE.Color(1, 1, 1) } };
   if (detail.fine) m.defines = { ...m.defines, FINE: 1 };
-  if (SCANNED.has(skin)) { m.defines = { ...m.defines, SCAN: 1 }; m.shadowSide = THREE.BackSide; if (FOES.has(skin)) m.defines.FOE = 1; }
+  if (SCANNED.has(skin)) { m.defines = { ...m.defines, SCAN: 1 }; m.shadowSide = THREE.BackSide; if (FOES.has(skin)) m.defines.FOE = 1; else { m.defines.CLOTH = 1; u.uArm = { value: Array.from({ length: 10 }, () => V()) }; u.uBack = { value: V(0, 0, -1) }; } }
   m.userData.u = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, charUni, u, { uDet: { value: tex.detail }, uSkC: { value: tex[skin + '_c'] }, uSkH: { value: tex[skin + '_h'] }, uSkN: { value: tex[skin + '_n'] || null } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMat,aCol; varying vec4 vMat,vCol; varying vec3 vB,vBN; varying vec2 vSk; varying float vLay; uniform float uT,uLid; uniform vec4 uEyeP; uniform vec3 uTrail; ' + F.VS.head)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMat,aCol; varying vec4 vMat,vCol; varying vec3 vB,vBN; varying vec2 vSk; varying float vLay; uniform float uT,uLid; uniform vec4 uEyeP; uniform vec3 uTrail;\n#ifdef CLOTH\nuniform vec3 uArm[10],uBack;\n#endif\n' + F.VS.head)
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + clothVS)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat=aMat; vCol=aCol; vB=position; vBN=normal; vSk=uv; vLay=floor(floor(aMat.x*255.+.5)/24.); ' + F.VS.body + windVS + lidVS);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec4 vMat,vCol; varying vec3 vB,vBN; varying vec2 vSk; varying float vLay; uniform mediump sampler2DArray uDet; uniform sampler2D uSkC,uSkH;
@@ -195,9 +204,15 @@ export class Character {
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.contact = contactShadow(); this.root.add(this.body, this.contact); this.root.scale.setScalar(scale);
     this.bones = RIG.map(([n], i) => { const b = new THREE.Bone(); b.name = n; b.position.fromArray(K.A.off[i]); return b; }); RIG.forEach(([, p], i) => { if (p) this.bones[BI[p]].add(this.bones[i]); }); this.b = Object.fromEntries(RIG.map(([n], i) => [n, this.bones[i]]));
     this.mat = charMaterial(K.glow || 0, K.A.skin); this.u = this.mat.userData.u; this.u.uEyeP.value.fromArray(K.A.eye); if (K.flesh) { this.u.uFlesh.value = K.flesh[0]; this.u.uFleshC.value.set(K.flesh[1]); } this.look(this.mat); const girth = K.tones?.[this.v % K.tones.length][1] || 1; this.b.hips.scale.set(girth, 1, girth); const mesh = (this.mesh = new THREE.SkinnedMesh(K.g, this.mat)); mesh.userData.lod = K.A.lod; mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = depthMat; mesh.frustumCulled = false;
-    mesh.onBeforeRender = (r, s, cam) => pickLod(mesh, _g.setFromMatrixPosition(cam.matrixWorld).distanceTo(this.root.position), cam.mirror); mesh.onBeforeShadow = () => { const r = K.A.lod[Math.min(detail.shadow, K.A.lod.length - 1)]; mesh.geometry.setDrawRange(r[0], r[1]); };
+    mesh.onBeforeRender = (r, s, cam) => { pickLod(mesh, _g.setFromMatrixPosition(cam.matrixWorld).distanceTo(this.root.position), cam.mirror); if (this.u.uArm) this.drape(); }; mesh.onBeforeShadow = () => { const r = K.A.lod[Math.min(detail.shadow, K.A.lod.length - 1)]; mesh.geometry.setDrawRange(r[0], r[1]); };
     this.body.add(this.bones[0], mesh); mesh.bind(new THREE.Skeleton(this.bones, K.A.inv), new THREE.Matrix4());
     this.cur = new Float32Array(NF); this.tgt = new Float32Array(NF); this.ph = Math.random(); this.act = null; this.fall = 0; this.fallDir = 1; this.t = Math.random() * 10; this.aimW = 0; this.gripL = this.gripR = 0; this.sw = new Float32Array(16); this.py = 0; this.pv = V(); this.lp = V(); this.lag = V(); this.hx = 0; this.flinch = 0; this.fx = 0; this.fz = 1; this.run = 0; this.go = 0; this.ox = new Float32Array(NF); this.ov = new Float32Array(NF); this.last = new Float32Array(NF); this.key = ''; this.vel = V(); this.acc = V(); this.lr = 0; this.lp2 = V(NaN, 0, 0); this.feet = [0, 1].map(() => ({ on: 0, x: 0, z: 0, ox: 0, oz: 0 })); this.live = false; this.jog = 0; this.top = 0;
+  }
+  // where the arms are now, in the space of the mesh, for the cloth in the vertex shader
+  drape() {
+    const { b, u } = this, I = _m.copy(this.mesh.matrixWorld).invert(), at = (v, n) => v.setFromMatrixPosition(b[n].matrixWorld).applyMatrix4(I);
+    ['L', 'R'].forEach((s, i) => { const [S, E, H] = u.uArm.value.slice(i * 3); at(S, 'arm' + s); at(E, 'fore' + s); at(H, 'hand' + s); S.lerp(E, 0.22); H.add(_g.copy(H).sub(E).multiplyScalar(0.4)); at(u.uArm.value[6 + i * 2], 'shin' + s); at(u.uArm.value[7 + i * 2], 'foot' + s); });
+    u.uBack.value.set(0, 0, -1).transformDirection(b.chest.matrixWorld).transformDirection(I);
   }
   look(m) { const L = this.K.tones; if (L) m.color.set(L[this.v % L.length][0]).multiplyScalar(L[this.v % L.length][2]); return m; }
   play(n, o = {}) { this.act = { id: ++acts, tr: TRACKS[n], n, t: 0, sp: o.speed || 1, hits: 0 }; return this.act; }

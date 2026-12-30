@@ -6,6 +6,7 @@ import { V, clamp, lerp, rng, noise2, dist2 } from './util.js';
 import { Batch, MAT, groundMat, U, flat } from './gfx.js';
 import { RUNG, TONES, bake, charMaterial } from './characters.js';
 import * as city from './city.js';
+import { river } from './river.js';
 import * as props from './props.js';
 import { dress, flameMesh } from './dressing.js';
 import { sacGeo } from './kit.js';
@@ -290,7 +291,7 @@ export class World {
       const cy = x => { const T = [-170, -118, -66]; let a = x < -118 ? -170 : -118, t = (x - a) / 52; return 4 + 17 * Math.pow(Math.abs(t * 2 - 1), 2); }; const pts = []; for (let x = -170; x <= -66; x += 4) pts.push(V(x, cy(x), s * 9)); for (const o of [0, 1.6]) B.add('metal', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(p.x, p.y + o, p.z))), 90, .26, 6), new THREE.Color(0x3a4246)); for (let x = -168; x < -67; x += 4) { B.box('metal', x, 0, s * 9, .2, cy(x), .2, 0x3a4246); B.box('metal', x, cy(x), s * 9, .14, 1.6, .14, 0x3a4246); }
       for (const tx of [-170, -118, -66]) { B.box('stone', tx, -12, s * 9.4, 4.2, 38, 3.2, 0x7a7870); B.box('stone', tx, 24.4, s * 9.4, 5.1, 1.1, 4.1, 0x6e6c66); B.box('dark', tx, 8.2, s * 9.4, 1.5, 4.6, 3.4, 0x0a0c0e); B.geo('stone', new THREE.TorusGeometry(1.05, .18, 5, 10, PI), tx, 12.8, s * 9.4, { c: 0x6a6860 }); for (const q of [-1, 1]) { B.box('stone', tx + q * 1.7, 25.4, s * 9.4, .7, 3.4, .7, 0x6a6860); B.geo('stone', new THREE.ConeGeometry(.55, 3.6, 4), tx + q * 1.7, 30.6, s * 9.4, { ry: PI / 4, c: 0x5e5c56 }); } B.geo('stone', new THREE.ConeGeometry(1.15, 5.4, 4), tx, 31.2, s * 9.4, { ry: PI / 4, c: 0x5a5852 }); if (Math.abs(tx) > 60) this.col(tx, s * 9, 4.2, 2.4, 26); } }
     for (const tx of [-170, -118, -66]) { B.box('metal', tx, 19, 0, 1.4, 2.6, 17, 0x3a4246); B.box('metal', tx, 13.5, 0, 1, .7, 17, 0x3a4246); }
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(260, 420).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ color: 0x0b1316, roughness: .18, metalness: .3, normalMap: MAT.asphalt.normalMap })); w.geometry.attributes.uv.array.forEach((v, i, a) => a[i] = v * 40); w.position.set(-192, -12, 0); w.layers.set(1); this.scene.add(w); B.box('stone', -62.2, -12.2, 0, 1.4, 12, 420, 0x7a7870);
+    river(this); B.box('stone', -62.2, -12.2, 0, 1.4, 12, 600, 0x7a7870);
     this.fire(-152.8,1.13,-3.44,1.34);
     this.barrel(-156,-5.7,0x643126,true);
     this.flare(-155.5,4.1);

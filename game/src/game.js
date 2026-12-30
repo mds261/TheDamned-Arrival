@@ -9,7 +9,7 @@ import { Character, LADDER, makeAxe, makeGun, makeCleaver } from './characters.j
 import { Foe, Ally, Npc } from './entities.js';
 import { UI, cost } from './ui.js';
 import { ITEMS, UPGRADES, LOOT, FORCED, BUILD, SPAWNS, GUNS, DIFFICULTY, nightWave, fieldCrowd } from './data.js';
-import { backRig, sling } from './rig.js';
+import { backRig, sling, seat, holster } from './rig.js';
 import { Horde } from './horde.js';
 import { powers } from './powers.js';
 import { orders } from './orders.js';
@@ -100,7 +100,7 @@ const S_notes = (G) => G.S.notes || [];
 const TRAIL = { steel: new THREE.Color(0.3, 0.35, 0.4), rage: new THREE.Color(2.2, 0.3, 0.06), violet: new THREE.Color(0.55, 0.2, 1.5) };
 const LIGHT = {
   dusk: {
-    fog: 0x526672,
+    fog: 0x485660,
     den: 0.0162,
     top: 0x172630,
     hor: 0x936658,
@@ -229,7 +229,7 @@ export class Game {
         b = makeAxe();
       h.position.set(i ? -0.005 : 0.005, -0.088, 0.0);
       c.b['hand' + x].add(h);
-      c.b.hips.add(b);
+      holster(c.b, b, i, HUNTERS.hunter.fit);
       return { h, b };
     });
     this.guns = Object.fromEntries(Object.keys(GUNS).map((k) => [k, makeGun(k)]));
@@ -238,6 +238,7 @@ export class Game {
     c.b.handR.add(this.cleaver.h);
     this.back = backRig();
     c.b.chest.add(this.back);
+    seat(this.back, HUNTERS.hunter.fit);
     sling(this.back, this.cleaver.b, { u: -0.15, v: 0.03, lift: 0.014, a: 0.36 });
     this.haz = new Hazards(this);
     this.gore = new Wounds(this);

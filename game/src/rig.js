@@ -41,9 +41,12 @@ export function backRig() {
 export function seat(rig, fit) {
   rig.position.set(0, ...fit.back);
 }
-export function holster(axe, right, fit) {
-  const k = right ? -1 : 1;
-  axe.position.set(k * fit.hip[0], -0.02, -0.1);
+// it hangs from the side of the coat, so it swings with the cloth instead of sinking into it
+export function holster(b, axe, right, fit) {
+  const k = right ? -1 : 1,
+    side = right ? b.skR0 : b.skL0;
+  side.add(axe);
+  axe.position.set(k * fit.hip[0], -0.02, -0.1).sub(side.position);
   axe.rotation.set(1.9, 0, k * fit.hip[1], 'ZXY');
 }
 // u, v: where the grip lies; lift: distance from the leather; a: lean of the barrel from straight down; flat: top side out; tip: butt leans in

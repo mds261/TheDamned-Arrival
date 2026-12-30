@@ -115,8 +115,7 @@ export const hunters = {
     c.act = null;
     this.axes.forEach((a, i) => {
       c.b[i ? 'handR' : 'handL'].add(a.h);
-      c.b.hips.add(a.b);
-      holster(a.b, i, HUNTERS[who].fit);
+      holster(c.b, a.b, i, HUNTERS[who].fit);
     });
     c.b.handR.add(this.cleaver.h);
     c.b.chest.add(this.back);

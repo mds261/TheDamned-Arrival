@@ -4,6 +4,7 @@ import { V, clamp, lerp, smooth, rng, noise2 } from './util.js';
 import { MAT, U } from './gfx.js';
 import { bake, charMaterial } from './characters.js';
 import * as K from './kit.js';
+import { channel } from './river.js';
 
 const PI = Math.PI, col = (c) => new THREE.Color(c), glow = (r, g, b) => new THREE.Color(r, g, b);
 
@@ -117,13 +118,14 @@ export function glowMeshes(W) {
 
 /* ---------- skyline: layered silhouettes that fade into the fog at street level ---------- */
 export function skyline(W) {
-  let bk = 0; // each block carries its own number, so no two facades match
-  const R = W.R, bs = [], fl = [], add = (g, x, y, z, ry, tone, s = [1, 1, 1]) => { g = g.index ? g.toNonIndexed() : g; g.applyMatrix4(K.mat4(x, y, z, ry, 0, 0, s)); bs.push([g, tone, bk]); }, bx = (w, h, d) => new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), spire = (r, h, n = 4) => new THREE.ConeGeometry(r, h, n).translate(0, h / 2, 0);
+  let bk = 0, // each block carries its own number, so no two facades match
+    hide = false; // blocks that would stand in the river are drawn from the same random numbers, but not kept
+  const R = W.R, bs = [], fl = [], add = (g, x, y, z, ry, tone, s = [1, 1, 1]) => { if (hide) return; g = g.index ? g.toNonIndexed() : g; g.applyMatrix4(K.mat4(x, y, z, ry, 0, 0, s)); bs.push([g, tone, bk]); }, bx = (w, h, d) => new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), spire = (r, h, n = 4) => new THREE.ConeGeometry(r, h, n).translate(0, h / 2, 0);
   const tower = (x, z, w, h, t, ry) => { bk = (bk * 7.13 + 0.317) % 1; const dp = w * R.range(0.7, 1.1), px = Math.cos(ry), pz = Math.sin(ry); add(bx(w, h, dp), x, -12, z, ry, t);
     // a heavier foot, string courses, a cornice and corner piers break the plain box
     add(bx(w * 1.12, h * 0.34, dp * 1.12), x, -12, z, ry, t); for (const [q, k] of [[0.34, 1.17], [0.7, 1.05], [0.985, 1.1]]) add(bx(w * k, 0.9, dp * k), x, h * q - 12, z, ry, t); for (const a of [-1, 1]) for (const b of [-1, 1]) add(bx(1.5, h + 2.6, 1.5), x + a * w * 0.49 * px + b * dp * 0.49 * pz, -12, z - a * w * 0.49 * pz + b * dp * 0.49 * px, ry, t);
     const k = R(); if (k < 0.3) add(spire(w * 0.7, h * R.range(0.25, 0.5)).rotateY(PI / 4), x, h - 12, z, ry, t); else if (k < 0.55) { add(bx(w * 0.6, h * 0.24, w * 0.6), x, h - 12, z, ry, t); add(spire(w * 0.42, h * 0.3).rotateY(PI / 4), x, h * 1.24 - 12, z, ry, t); } else if (k < 0.72) { const roof = new THREE.CylinderGeometry(w * 0.36, w * 0.72, w * 0.45, 4).rotateY(PI / 4).translate(0, w * 0.22, 0); add(roof, x, h - 12, z, ry, t); } for (let i = 0; i < 3; i++) if (R() < 0.6) add(bx(w * 0.1, h * 0.12 + 2, w * 0.1), x + R.range(-0.4, 0.4) * w, h - 12, z + R.range(-0.4, 0.4) * w, 0, t); };
-  for (let i = 0; i < 230; i++) { const a = R() * 6.283, r = R.range(175, 330), x = Math.cos(a) * r, z = Math.sin(a) * r - 10; if (z > 60 && Math.abs(x) < 170 && R() < 0.5) continue; const city = z < 40 ? 1 : 0.4, far = (r - 175) / 155, h = 16 + Math.pow(R(), 2.2) * 80 * city * lerp(0.7, 1.2, far); tower(x, z, R.range(9, 20), h, lerp(0.1, 0.85, far), R.range(-0.3, 0.3)); if (R() < 0.12) fl.push(V(x, h * R.range(0.4, 0.9) - 6, z)); }
+  for (let i = 0; i < 230; i++) { const a = R() * 6.283, r = R.range(175, 330), x = Math.cos(a) * r, z = Math.sin(a) * r - 10; if (z > 60 && Math.abs(x) < 170 && R() < 0.5) continue; const city = z < 40 ? 1 : 0.4, far = (r - 175) / 155, h = 16 + Math.pow(R(), 2.2) * 80 * city * lerp(0.7, 1.2, far); hide = W.river && channel(x, z); tower(x, z, R.range(9, 20), h, lerp(0.1, 0.85, far), R.range(-0.3, 0.3)); if (R() < 0.12) { const f = V(x, h * R.range(0.4, 0.9) - 6, z); if (!hide) fl.push(f); } hide = false; }
   // the great cathedral over the district, black against the fire glow
   const cx = 24, cz = -205, T = 0.02, C = (g, x, y, z, s) => add(g, cx + x, y - 6, cz + z, 0.06, T, s); C(bx(44, 46, 60), 0, 0, 0); C(spire(33, 26).rotateY(PI / 4), 0, 46, 0, [0.94, 1, 1.28]); for (const s of [-1, 1]) { C(bx(17, 84, 17), s * 24, 0, 28); for (const a of [-1, 1]) for (const b of [-1, 1]) { C(bx(3, 96, 3), s * 24 + a * 8, 0, 28 + b * 8); C(spire(2.6, 14), s * 24 + a * 8, 96, 28 + b * 8); } C(spire(10.5, 46, 8), s * 24, 84, 28); for (let i = 0; i < 6; i++) { C(bx(2.4, 40, 2.4), s * 34, 0, 14 - i * 11); C(spire(2.2, 9), s * 34, 40, 14 - i * 11); const f = new THREE.BoxGeometry(15, 2, 1.6).rotateZ(s * -0.7); C(f, s * 27, 42, 14 - i * 11); } } C(bx(12, 74, 12), 0, 0, -8); C(spire(8.5, 62, 8), 0, 74, -8);
   let nv = 0; for (const [g] of bs) nv += g.attributes.position.count; const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), A = new Float32Array(nv * 2); let v = 0; for (const [g, t, k] of bs) { P.set(g.attributes.position.array, v * 3); N.set(g.attributes.normal.array, v * 3); for (let i = v; i < v + g.attributes.position.count; i++) { A[i * 2] = t; A[i * 2 + 1] = k; } v += g.attributes.position.count; }

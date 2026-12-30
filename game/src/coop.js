@@ -130,8 +130,7 @@ class Mate extends Body {
     this.c.gripL = this.c.gripR = 1;
     this.axes.forEach((a, i) => {
       b[i ? 'handR' : 'handL'].add(a.h);
-      b.hips.add(a.b);
-      holster(a.b, i, fit);
+      holster(b, a.b, i, fit);
     });
     b.handR.add(this.big);
     b.chest.add(this.back);
