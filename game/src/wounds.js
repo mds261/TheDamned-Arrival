@@ -78,6 +78,7 @@ export class Wounds {
       const L = limbGeometry(c, bone),
         m = charMaterial(c.K.glow || 0, c.K.A.skin),
         u = m.userData.u;
+      m.color.copy(c.mat.color);
       for (const k in c.u) if (k !== 'uGore') u[k] = c.u[k];
       u.uGore.value = 0.75;
       const mesh = new THREE.Mesh(L.g, m),

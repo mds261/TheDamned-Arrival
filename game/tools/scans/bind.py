@@ -5,8 +5,13 @@ V=lambda *a:np.array(a,float)
 J=dict(
 hero=dict(hips=V(-.01,1.02,.05),spine=V(-.01,1.12,.04),chest=V(-.01,1.27,.03),neck=V(-.015,1.57,.03),head=V(-.015,1.66,.05),arm=[V(.215,1.48,.03),V(-.235,1.48,.03)],fore=[V(.31,1.2,.04),V(-.33,1.2,.05)],hand=[V(.335,.985,.13),V(-.355,.985,.15)],fist=[V(.342,.89,.165),V(-.352,.89,.18)],thigh=[V(.10,.98,.05),V(-.12,.98,.05)],shin=[V(.155,.53,.075),V(-.16,.53,.065)],foot=[V(.17,.1,-.03),V(-.185,.1,-.02)],toe=[V(.18,.035,.09),V(-.2,.035,.1)]),
 mara=dict(hips=V(0,.95,0),spine=V(0,1.04,-.01),chest=V(0,1.18,-.01),neck=V(.01,1.47,-.03),head=V(.01,1.555,-.01),arm=[V(.165,1.4,-.035),V(-.155,1.4,-.03)],fore=[V(.215,1.16,-.035),V(-.2,1.16,-.03)],hand=[V(.23,.91,.03),V(-.22,.91,.04)],fist=[V(.234,.83,.035),V(-.222,.83,.045)],thigh=[V(.09,.92,0),V(-.09,.92,0)],shin=[V(.1,.5,-.07),V(-.1,.5,-.04)],foot=[V(.11,.085,-.12),V(-.115,.085,-.09)],toe=[V(.115,.03,-.01),V(-.125,.03,.02)]),
-cole=dict(hips=V(0,1.05,.02),spine=V(0,1.14,.01),chest=V(0,1.29,0),neck=V(0,1.61,.0),head=V(0,1.7,.02),arm=[V(.205,1.54,-.045),V(-.205,1.54,-.05)],fore=[V(.3,1.26,-.045),V(-.3,1.26,-.095)],hand=[V(.322,1.0,.09),V(-.335,1.0,0)],fist=[V(.316,.915,.13),V(-.335,.915,.045)],thigh=[V(.11,1.01,.02),V(-.11,1.01,.02)],shin=[V(.14,.55,.0),V(-.14,.55,.0)],foot=[V(.155,.09,-.09),V(-.155,.09,-.08)],toe=[V(.165,.035,.04),V(-.165,.035,.04)]))[k]
-R_=dict(hero=dict(arm=[.105,.1,.085],leg=[.115,.115,.1],hem=.16),mara=dict(arm=[.092,.092,.06],leg=[.085,.085,.085],hem=.58),cole=dict(arm=[.112,.1,.065],leg=[.095,.1,.095],hem=.34))[k]
+cole=dict(hips=V(0,1.05,.02),spine=V(0,1.14,.01),chest=V(0,1.29,0),neck=V(0,1.61,.0),head=V(0,1.7,.02),arm=[V(.205,1.54,-.045),V(-.205,1.54,-.05)],fore=[V(.3,1.26,-.045),V(-.3,1.26,-.095)],hand=[V(.322,1.0,.09),V(-.335,1.0,0)],fist=[V(.316,.915,.13),V(-.335,.915,.045)],thigh=[V(.11,1.01,.02),V(-.11,1.01,.02)],shin=[V(.14,.55,.0),V(-.14,.55,.0)],foot=[V(.155,.09,-.09),V(-.155,.09,-.08)],toe=[V(.165,.035,.04),V(-.165,.035,.04)]),
+stalker=dict(hips=V(0,.88,-.13),spine=V(0,1.0,-.05),chest=V(0,1.13,.03),neck=V(0,1.32,.15),head=V(0,1.38,.24),arm=[V(.235,1.24,.1),V(-.235,1.24,.1)],fore=[V(.38,.99,.135),V(-.38,.99,.135)],hand=[V(.495,.7,.295),V(-.495,.7,.295)],fist=[V(.525,.58,.32),V(-.525,.58,.32)],thigh=[V(.13,.82,-.1),V(-.13,.82,-.1)],shin=[V(.265,.62,.19),V(-.265,.62,.19)],foot=[V(.33,.19,.05),V(-.33,.19,.05)],toe=[V(.39,.05,.2),V(-.39,.05,.2)]),
+ripper=dict(hips=V(0,1.1,-.14),spine=V(0,1.24,-.11),chest=V(0,1.4,-.03),neck=V(0,1.68,.14),head=V(0,1.74,.2),arm=[V(.28,1.65,.01),V(-.27,1.65,.03)],fore=[V(.41,1.36,-.15),V(-.41,1.36,-.05)],hand=[V(.49,1.05,-.11),V(-.48,1.05,.04)],fist=[V(.485,.92,-.1),V(-.48,.92,.06)],thigh=[V(.14,1.02,-.12),V(-.14,1.02,-.05)],shin=[V(.26,.67,-.08),V(-.26,.67,.12)],foot=[V(.34,.15,-.33),V(-.345,.15,-.01)],toe=[V(.42,.04,-.18),V(-.38,.04,.14)]),
+brute=dict(hips=V(0,1.25,.1),spine=V(0,1.42,.09),chest=V(0,1.58,.07),neck=V(0,1.92,.2),head=V(0,1.96,.28),arm=[V(.335,1.81,.03),V(-.325,1.81,.03)],fore=[V(.42,1.52,.015),V(-.42,1.52,.015)],hand=[V(.54,1.24,.045),V(-.53,1.24,.045)],fist=[V(.545,1.12,.07),V(-.54,1.12,.07)],thigh=[V(.16,1.17,.12),V(-.16,1.17,.12)],shin=[V(.24,.77,.13),V(-.24,.77,.13)],foot=[V(.34,.25,-.055),V(-.335,.25,-.055)],toe=[V(.4,.06,.13),V(-.385,.06,.13)]),
+thrall=dict(hips=V(.0,.98,-.06),spine=V(.0,1.08,-.05),chest=V(.0,1.2,-.05),neck=V(.02,1.5,.02),head=V(.02,1.58,.06),arm=[V(.19,1.41,-.06),V(-.18,1.41,-.04)],fore=[V(.23,1.15,-.13),V(-.24,1.15,-.05)],hand=[V(.29,.95,-.085),V(-.29,.95,0.)],fist=[V(.295,.85,-.07),V(-.29,.85,.02)],thigh=[V(.09,.9,-.05),V(-.09,.9,-.05)],shin=[V(.17,.54,-.02),V(-.15,.54,-.04)],foot=[V(.21,.1,-.09),V(-.19,.1,-.13)],toe=[V(.27,.02,.02),V(-.22,.02,-.02)]))[k]
+MON=k in('stalker','ripper','brute','thrall')
+R_=dict(hero=dict(arm=[.105,.1,.085],leg=[.115,.115,.1],hem=.16),mara=dict(arm=[.092,.092,.06],leg=[.085,.085,.085],hem=.58),cole=dict(arm=[.112,.1,.065],leg=[.095,.1,.095],hem=.34),stalker=dict(arm=[.075,.08,.1],leg=[.12,.09,.12],hem=.35),ripper=dict(arm=[.1,.09,.12],leg=[.12,.11,.14],hem=.45),brute=dict(arm=[.15,.17,.14],leg=[.3,.3,.3],hem=.75),thrall=dict(arm=[.065,.06,.09],leg=[.085,.09,.1],hem=.45))[k]
 sm=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 def seg(p,a,b):
   d=b-a;t=np.clip(((p-a)@d)/(d@d),0,1);return np.linalg.norm(p-a-t[:,None]*d,axis=1)
@@ -32,8 +37,18 @@ for s in (0,1):
   a,b,c,t=J['thigh'][s],J['shin'][s],J['foot'][s],J['toe'][s]
   sc=np.minimum.reduce([seg(P,a,b)-R_['leg'][0],seg(P,b,c)-R_['leg'][1],seg(P,c,t+(t-c)*.5)-R_['leg'][2]-.02])
   sc=np.where((P[:,0]*sg<-.02)|(P[:,1]>a[1]-.04),.2,sc);leg.append(cut(sc,hard=.06))
-arm=np.array(arm);leg=np.array(leg)&~arm.any(0)
-if k!='hero':
+arm=np.array(arm);leg=np.array(leg)
+if MON:
+  tor=np.minimum.reduce([seg(P,J['hips'],J['chest']),seg(P,J['chest'],J['neck']),seg(P,J['neck'],J['head']),seg(P,(J['arm'][0]+J['arm'][1])/2+V(0,-.05,0),J['chest'])])/{'brute':.27,'stalker':.17,'ripper':.21,'thrall':.17}[k]
+  for s in(0,1):
+    a,f,h,q=J['arm'][s],J['fore'][s],J['hand'][s],J['fist'][s];sg=1-2*s;q2=q*1.8-h*.8
+    da=np.minimum.reduce([seg(P,a+V(sg*.02,-.02,0),f)/R_['arm'][0],seg(P,f,h)/R_['arm'][1],seg(P,h,q2)/R_['arm'][2]])
+    dl=np.minimum.reduce([seg(P,J['thigh'][s],J['shin'][s])/R_['leg'][0],seg(P,J['shin'][s],J['foot'][s])/R_['leg'][1]])
+    sc=np.clip((da-np.minimum(tor,dl))*.12,-.2,.2);sc=np.where(P[:,0]*sg<.1,.2,sc);arm[s]=cut(sc,hard=.08)
+  if k=='brute': m=P[:,1]<1.13;leg=np.array([m&(P[:,0]>0),m&(P[:,0]<=0)])
+leg=leg&~arm.any(0)
+if MON: hdl=np.zeros(n,bool)
+elif k!='hero':
   hd=J['head'];sc=np.minimum(seg(P,hd+V(0,.06,.03),V(hd[0],H-.1,hd[2]))-.13,seg(P,J['neck'],hd+V(0,.03,.02))-.07);sc=np.where(P[:,1]<J['neck'][1]-.02,.2,sc);hdl=cut(sc,hard=.05)
 else: hdl=np.zeros(n,bool)
 lab=np.zeros(n,int);lab[arm[0]]=1;lab[arm[1]]=2;lab[leg[0]]=3;lab[leg[1]]=4;lab[hdl]=5
@@ -66,6 +81,9 @@ u1=sm(s_-.07,s_+.05,y);u2=sm(c_-.07,c_+.07,y);
 rad=np.hypot(X-J['neck'][0],Z-J['neck'][2]-.02)
 near=np.ones(n) if k=='hero' else 1-sm(.085,.12,rad)
 u3=sm(nk-.05,nk+.03,y)*near;u4=sm(hd-.05,hd+.05,y)*near
+if MON: # the head hangs forward of the shoulders: split along the neck, not by height
+  dn=J['head']-J['neck'];dn/=np.linalg.norm(dn);v=P-J['neck'];s_n=v@dn;r_n=np.linalg.norm(v-s_n[:,None]*dn,axis=1);rn={'brute':.13,'stalker':.1,'ripper':.12,'thrall':.075}[k]
+  lim=np.maximum(1-sm(rn,rn+.05,r_n),sm(.07,.13,s_n));u3=sm(-.05,.03,s_n)*lim;u4=sm(0,.08,s_n)
 if k=='hero': u3=sm(nk-.03,nk+.06,y);u4=sm(hd-.07,hd+.04,y)
 cl=[sm(.05,.17,X*sg-0)*sm(J['arm'][s][1]-.2,J['arm'][s][1]-.03,y)*(1-u3)*.85 for s,sg in((0,1),(1,-1))]
 put(t0,'hips',1-u1);put(t0,'spine',u1*(1-u2));q=u1*u2*(1-u3);put(t0,'chest',q*(1-cl[0]-cl[1]));put(t0,'clavL',q*cl[0]);put(t0,'clavR',q*cl[1]);put(t0,'neck',u1*u2*u3*(1-u4));put(t0,'head',u1*u2*u3*u4)
@@ -141,6 +159,10 @@ for s,c in enumerate('LR'):
   for f in range(1,6): R[f'f{f}a{c}']=R[f'f{f}b{c}']=R['hand'+c]
   aim('thigh'+c,pos['shin'+c]);aim('shin'+c,pos['foot'+c])
 off=[pos[b] if par[b] is None else R[par[b]].T@(pos[b]-pos[par[b]]) for b in B]
+if MON: # both sides alike, and the hips at the height of straight legs
+  for q in('clav','arm','fore','hand','thigh','shin','foot','toe'):
+    i,j=B.index(q+'L'),B.index(q+'R');m_=(off[i]+off[j]*[-1,1,1])/2;off[i],off[j]=m_,m_*[-1,1,1]
+  off[0]=off[0].copy();off[0][1]=np.linalg.norm(off[B.index('shinL')])+np.linalg.norm(off[B.index('footL')])+(J['foot'][0][1]+J['foot'][1][1])/2-off[B.index('thighL')][1]-.004
 r5=lambda a:[round(float(x),5) for x in np.ravel(a)]
 np.savez(f'g/{k}_bound.npz',P=Pf,N=Nf,U=Uf,W=Wf,T=Tt,ao=ao,tint=tint,lab=np.r_[lb,lb[src],np.zeros(len(Pf)-no,int)])
 json.dump(dict(off=[r5(o) for o in off],bind=[r5(R[b].T)+r5(pos[b]) for b in B],h=round(float(H),5)),open(f'g/{k}_skel.json','w'))

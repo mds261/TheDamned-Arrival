@@ -1,7 +1,7 @@
 import numpy as np,sys
 from scipy import ndimage
 import numba as nb
-k=sys.argv[1];H=dict(hero=1.906,mara=1.784,cole=1.947)[k]
+k=sys.argv[1];H=dict(hero=1.906,mara=1.784,cole=1.947,thrall=1.8,ripper=1.95,brute=2.33,stalker=1.55)[k]
 z=np.load(f'g/{k}.npz');P=z['P'].astype(np.float64);T=z['T']
 u,i=np.unique(np.round(P,6),axis=0,return_inverse=True);i=i.ravel();t=i[T];ok=(t[:,0]!=t[:,1])&(t[:,1]!=t[:,2])&(t[:,0]!=t[:,2])
 s=H/(P[:,1].max()-P[:,1].min());u=u*s;u[:,1]-=u[:,1].min()

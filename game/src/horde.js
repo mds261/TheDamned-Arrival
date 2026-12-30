@@ -27,8 +27,7 @@ export class Horde {
     }));
   }
   body(v) {
-    const { geo, anim, w } = bakeClips('husk', v, 3, F),
-      m = charMaterial(),
+    const { geo, anim, w, m } = bakeClips('husk', v, 3, F),
       base = m.onBeforeCompile;
     m.fog = true;
     geo.setAttribute('iAn', new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage));
@@ -48,7 +47,7 @@ export class Horde {
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(aPose(1));')
         .replace('#include <begin_vertex>', 'vec3 transformed=aPose(0);');
     };
-    m.customProgramCacheKey = () => 'horde';
+    m.customProgramCacheKey = () => 'horde2';
     const M = new THREE.InstancedMesh(geo, m, N);
     M.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     M.layers.set(1);

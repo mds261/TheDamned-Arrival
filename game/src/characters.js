@@ -23,15 +23,15 @@ const windVS = 'transformed+=vec3(sin(uT*3.1+position.y*9.+position.x*5.),0.,cos
 const depthMat = new THREE.MeshDepthMaterial();
 depthMat.onBeforeCompile = (s) => { s.uniforms.uT = charUni.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMat; uniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + windVS); };
 // matt's characters: whole-body photo textures (color, skin/roughness/metal, relief) instead of layered materials
-const SCANNED = new Set(['hero', 'mara', 'cole']);
-const IRIS = { vamp: 0xff2408, human: 0x4a6a78, hero: 0x50646b, mara: 0x5e3a1c, cole: 0x4c5a49 };
+const FOES = new Set(['thrall', 'ripper', 'stalker', 'brute']), SCANNED = new Set(['hero', 'mara', 'cole', ...FOES]);
+const IRIS = { vamp: 0xff2408, thrall: 0xff2408, ripper: 0xff2408, stalker: 0xff2408, brute: 0xff2408, human: 0x4a6a78, hero: 0x50646b, mara: 0x5e3a1c, cole: 0x4c5a49 };
 // eyelids close by sliding the skin (and lashes) above each eye down over the ball
 const lidVS = `{ float fx=mod(floor(aMat.x*255.+.5),24.)/15.; transformed+=uTrail*fx*fx; }
   if(uLid>0.&&aCol.a>.5&&uEyeP.w>0.){ vec3 e=vec3(position.x>0.?uEyeP.x:-uEyeP.x,uEyeP.yz),d=position-e; float R=uEyeP.w,k=smoothstep(R*1.9,R*.8,abs(d.x))*smoothstep(R*1.7,R*.3,d.y)*smoothstep(-R*.2,R*.02,d.y)*step(0.,d.z)*uLid; if(k>.01){ transformed.y-=k*R*.66; vec2 q=vec2(d.x,transformed.y-e.y); transformed.z=max(transformed.z,mix(transformed.z,e.z+sqrt(max(0.,R*R*1.1-dot(q,q))),min(1.,k*3.))); } }`;
 export function charMaterial(glow = 0, skin = 'vamp') {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), u = { uTaint: { value: 0 }, uDis: { value: 0 }, uGlow: { value: glow }, uGlowC: { value: new THREE.Color(1, .2, .03) }, uFlash: { value: new THREE.Color(0, 0, 0) }, uEye: { value: skin === 'vamp' ? 1 : 0 }, uIris: { value: new THREE.Color(IRIS[skin] ?? IRIS.human) }, uLid: { value: 0 }, uEyeP: { value: new THREE.Vector4() }, uGaze: { value: new THREE.Vector2() }, uTrail: { value: new THREE.Vector3() }, uGore: { value: 0 }, uStone: { value: 0 }, uFlesh: { value: 0 }, uFleshC: { value: new THREE.Color(1, 1, 1) } };
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), u = { uTaint: { value: 0 }, uDis: { value: 0 }, uGlow: { value: glow }, uGlowC: { value: new THREE.Color(1, .2, .03) }, uFlash: { value: new THREE.Color(0, 0, 0) }, uEye: { value: skin === 'vamp' || FOES.has(skin) ? 1 : 0 }, uIris: { value: new THREE.Color(IRIS[skin] ?? IRIS.human) }, uLid: { value: 0 }, uEyeP: { value: new THREE.Vector4() }, uGaze: { value: new THREE.Vector2() }, uTrail: { value: new THREE.Vector3() }, uGore: { value: 0 }, uStone: { value: 0 }, uFlesh: { value: 0 }, uFleshC: { value: new THREE.Color(1, 1, 1) } };
   if (detail.fine) m.defines = { ...m.defines, FINE: 1 };
-  if (SCANNED.has(skin)) { m.defines = { ...m.defines, SCAN: 1 }; m.shadowSide = THREE.BackSide; }
+  if (SCANNED.has(skin)) { m.defines = { ...m.defines, SCAN: 1 }; m.shadowSide = THREE.BackSide; if (FOES.has(skin)) m.defines.FOE = 1; }
   m.userData.u = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, charUni, u, { uDet: { value: tex.detail }, uSkC: { value: tex[skin + '_c'] }, uSkH: { value: tex[skin + '_h'] }, uSkN: { value: tex[skin + '_n'] || null } });
@@ -41,6 +41,9 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       varying vec4 vMat,vCol; varying vec3 vB,vBN; varying vec2 vSk; varying float vLay; uniform mediump sampler2DArray uDet; uniform sampler2D uSkC,uSkH;
       #ifdef SCAN
       uniform sampler2D uSkN;
+      #endif
+      #ifdef FOE
+      uniform float uLid;
       #endif
       uniform vec3 uGlowC; uniform float uTaint,uDis,uGlow,uT,uWet,uEye,uGore,uStone; uniform vec3 uFlash,uIris; uniform vec2 uGaze;${F.HEAD}
       vec2 det3(vec3 p,vec3 w,float l){ vec4 a=texture(uDet,vec3(p.zy,l)),b=texture(uDet,vec3(p.xz,l)),c=texture(uDet,vec3(p.xy,l)); slope=vec3(0.,a.a-.502,a.b-.502)*w.x+vec3(b.b-.502,0.,b.a-.502)*w.y+vec3(c.b-.502,c.a-.502,0.)*w.z; return a.rg*w.x+b.rg*w.y+c.rg*w.z; }`)
@@ -54,7 +57,11 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       if(uDis>0.){ ds=det3(vB*1.3,tw,0.).r*.6+det3(vB*3.1,tw,2.).g*.55; if(ds<uDis*1.05) discard; }
       vec3 skc=vec3(0.),skh=vec3(.5); vec2 gsx=dFdx(vSk),gsy=dFdy(vSk); if(isSkin>.5){ skc=texture2D(uSkC,vSk).rgb; skh=texture2D(uSkH,vSk).rgb; }
       #ifdef SCAN
+      #ifdef FOE
+      isSkin=0.; // on the enemies this channel marks the glowing eyes
+      #else
       isSkin=step(.5,skh.r);
+      #endif
       #endif
       // hair and lashes: strands cut out of strips
       float isHair=(lay==4.&&isSkin>.5)?1.:0.; if(isHair>.5){ float ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(skh.b<.24+.4*ign) discard; isSkin=0.; gHr=1.; vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 tv=py*gsx.x-px*gsy.x; gHT=dot(tv,tv)>1e-20?normalize(tv):vec3(0.,1.,0.); }`)
@@ -64,6 +71,11 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       else { diffuseColor.rgb=vc*(.35+1.35*dt.r); }
       #ifdef SCAN
       diffuseColor.rgb=skc*vc;
+      #ifdef FOE
+      float raw=smoothstep(.08,.4,skc.r-max(skc.g,skc.b))*(1.-skh.r); // flat red skin: darker, blotched like raw meat
+      diffuseColor.rgb*=diffuse*mix(1.,.72+.56*dt.r,.7)*mix(vec3(1.),vec3(.62,.8,.7)*(.6+.8*dt.r),raw);
+      eyeE=uIris*skh.r*(1.-uLid)*(.4+2.6*skc.r*skc.r);
+      #endif
       #endif
       float worn=lay==2.?smoothstep(.62,.8,dt.r):0.; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.4,.37),worn*.5);
       if(uTaint>0. && isSkin>.5){
@@ -104,20 +116,22 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       .replace('#include <opaque_fragment>', `{ vec3 vd=normalize(vViewPosition); float fr=pow(1.-saturate(dot(normal,vd)),3.); outgoingLight+=reflectedLight.indirectDiffuse*fr*(isSkin>.5?.6:.3); if(isSkin>.5) outgoingLight+=vec3(.2,.05,.03)*reflectedLight.directDiffuse*.5*(1.-fr); }${F.FINISH}
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'actor9' + (detail.fine ? 'f' : '') + (SCANNED.has(skin) ? 's' : ''); return m;
+  m.customProgramCacheKey = () => 'actor9' + (detail.fine ? 'f' : '') + (FOES.has(skin) ? 'e' : SCANNED.has(skin) ? 's' : ''); return m;
 }
 
 /* ---------- cast ---------- */
 const U = (o) => ({ und: true, hunch: 0.1, bend: 0.08, armW: 0.22, sway: 1, reach: 0.55, curl: 0.5, stride: 1, ...o });
+// one body, three looks: colour of skin and rags, and girth
+const TONES = [[0xffffff, 1, 1.75], [0xe6ccab, 0.94, 1.9], [0xb4c4d0, 1.06, 2]];
 const CAST = {
   // how each hunter carries themselves: hip sway, stance width, arm swing, elbows held out, shoulder roll, spring in the step
   hero: { arms: 1, hunch: 0.035, step: { wide: 0, swing: 1, out: 0.02, roll: 1, bounce: 1 } }, mara: { arms: 1, sway: 1.35, step: { wide: -0.022, swing: 0.9, out: -0.05, roll: 0.75, bounce: 1.35 } }, cole: { arms: 1, sway: 1.4, hunch: 0.06, step: { wide: 0.035, swing: 1.08, out: 0.09, roll: 1.7, bounce: 0.7 } }, ines: {},
-  thrall: U({ v: ['thrall', 'thrallb', 'thrallc'], hunch: 0.26, bend: 0.15, limp: 0.55, reach: 1.1, sway: 2.4, curl: 0.35 }),
+  thrall: U({ tones: TONES, hunch: 0.14, bend: 0.15, limp: 0.55, reach: 1.1, sway: 2.4, curl: 0.35 }),
   screamer: U({ hunch: 0.16, bend: 0.1, armW: 0.34, sway: 1.8, curl: 0.45, twitch: 1 }),
-  ripper: U({ carve: 1.2, flesh: [0.5, 0x9a5a4c], hunch: 0.42, bend: 0.35, armW: 0.42, curl: 0.5 }), stalker: U({ carve: 1.2, flesh: [0.55, 0x76616c], hunch: 0.66, bend: 0.62, armW: 0.3, curl: 0.55, twitch: 0.6 }),
-  spitter: U({ hunch: 0.08, bend: 0.14, armW: 0.5, sway: 2.6, curl: 0.4 }), brute: U({ carve: 1.5, flesh: [0.92, 0x8a1c12], hunch: 0.34, bend: 0.22, armW: 0.46, sway: 1.7, curl: 0.75, stride: 0.95 }),
+  ripper: U({ hunch: 0.12, bend: 0.35, armW: 0.42, curl: 0.5 }), stalker: U({ hunch: 0.12, bend: 0.62, armW: 0.3, curl: 0.55, twitch: 0.6 }),
+  spitter: U({ hunch: 0.08, bend: 0.14, armW: 0.5, sway: 2.6, curl: 0.4 }), brute: U({ hunch: 0.2, bend: 0.22, armW: 0.46, sway: 1.7, curl: 0.75, stride: 0.95 }),
   knight: U({ hunch: 0.04, bend: 0.08, armW: 0.36, curl: 0.6 }), warlord: U({ hunch: 0.04, bend: 0.08, armW: 0.38, curl: 0.55, glow: 1.2 }), matron: U({ hunch: 0.1, bend: 0.06, armW: 0.42, curl: 0.35, sway: 1.5 }),
-  husk: U({ v: ['thrall', 'thrallb', 'thrallc'], hunch: 0.2 }),
+  husk: U({ v: ['thrall'], tones: TONES, hunch: 0.12 }),
 };
 export const KIND_NAMES = Object.keys(CAST);
 export const ACTOR_FILES = [...new Set(KIND_NAMES.flatMap((k) => CAST[k].v || [k]))];
@@ -128,7 +142,7 @@ export function kind(k, i = 0) {
   const C = CAST[k], f = C.v ? C.v[i % C.v.length] : k; if (made[k + f]) return made[k + f];
   const A = actor(f), len = (n) => Math.hypot(...A.off[BI[n]]); const p = { ul: len('shinL'), ll: len('footL'), ua: len('foreL'), fa: len('handL'), ankle: A.bind[BI.footL][10] };
   if (C.carve && !A.carved) { F.carve(A.g, A.lod, C.carve, { [BI.head]: 0.18, [BI.handL]: 0.3, [BI.handR]: 0.3 }); A.carved = true; }
-  if (C.und && k !== 'husk' && !A.adorned) { adorn(A, k, BI); A.adorned = true; }
+  if (C.und && !FOES.has(A.skin) && !A.adorned) { adorn(A, k, BI); A.adorned = true; }
   F.curve(A.g); if (!A.eye) A.eye = eyeOf(A.g);
   return (made[k + f] = { ...C, A, p, h: A.h, g: A.g });
 }
@@ -178,11 +192,12 @@ export class Character {
     const K = (this.K = kind(k, (this.v = variant ?? serial++))); this.kind = this.style = k; this.scale = scale; this.h = K.h * scale;
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.contact = contactShadow(); this.root.add(this.body, this.contact); this.root.scale.setScalar(scale);
     this.bones = RIG.map(([n], i) => { const b = new THREE.Bone(); b.name = n; b.position.fromArray(K.A.off[i]); return b; }); RIG.forEach(([, p], i) => { if (p) this.bones[BI[p]].add(this.bones[i]); }); this.b = Object.fromEntries(RIG.map(([n], i) => [n, this.bones[i]]));
-    this.mat = charMaterial(K.glow || 0, K.A.skin); this.u = this.mat.userData.u; this.u.uEyeP.value.fromArray(K.A.eye); if (K.flesh) { this.u.uFlesh.value = K.flesh[0]; this.u.uFleshC.value.set(K.flesh[1]); } const mesh = (this.mesh = new THREE.SkinnedMesh(K.g, this.mat)); mesh.userData.lod = K.A.lod; mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = depthMat; mesh.frustumCulled = false;
+    this.mat = charMaterial(K.glow || 0, K.A.skin); this.u = this.mat.userData.u; this.u.uEyeP.value.fromArray(K.A.eye); if (K.flesh) { this.u.uFlesh.value = K.flesh[0]; this.u.uFleshC.value.set(K.flesh[1]); } this.look(this.mat); const girth = K.tones?.[this.v % K.tones.length][1] || 1; this.b.hips.scale.set(girth, 1, girth); const mesh = (this.mesh = new THREE.SkinnedMesh(K.g, this.mat)); mesh.userData.lod = K.A.lod; mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = depthMat; mesh.frustumCulled = false;
     mesh.onBeforeRender = (r, s, cam) => pickLod(mesh, _g.setFromMatrixPosition(cam.matrixWorld).distanceTo(this.root.position), cam.mirror); mesh.onBeforeShadow = () => { const r = K.A.lod[Math.min(detail.shadow, K.A.lod.length - 1)]; mesh.geometry.setDrawRange(r[0], r[1]); };
     this.body.add(this.bones[0], mesh); mesh.bind(new THREE.Skeleton(this.bones, K.A.inv), new THREE.Matrix4());
     this.cur = new Float32Array(NF); this.tgt = new Float32Array(NF); this.ph = Math.random(); this.act = null; this.fall = 0; this.fallDir = 1; this.t = Math.random() * 10; this.aimW = 0; this.gripL = this.gripR = 0; this.sw = new Float32Array(16); this.py = 0; this.pv = V(); this.lp = V(); this.lag = V(); this.hx = 0; this.flinch = 0; this.fx = 0; this.fz = 1; this.run = 0; this.go = 0; this.ox = new Float32Array(NF); this.ov = new Float32Array(NF); this.last = new Float32Array(NF); this.key = ''; this.vel = V(); this.acc = V(); this.lr = 0; this.lp2 = V(NaN, 0, 0); this.feet = [0, 1].map(() => ({ on: 0, x: 0, z: 0, ox: 0, oz: 0 })); this.live = false; this.jog = 0; this.top = 0;
   }
+  look(m) { const L = this.K.tones; if (L) m.color.set(L[this.v % L.length][0]).multiplyScalar(L[this.v % L.length][2]); return m; }
   play(n, o = {}) { this.act = { id: ++acts, tr: TRACKS[n], n, t: 0, sp: o.speed || 1, hits: 0 }; return this.act; }
   // x: pushed to the side, z: 1 back from a blow to the front, -1 forward from one behind
   jolt(a = 1, x = 0, z = 1) { this.kick = Math.min(1.4, (this.kick || 0) + a); this.fx = x; this.fz = z; }
@@ -362,5 +377,5 @@ export function bakeClips(k, variant, lod, F) {
     }
   }
   geo.setAttribute('position', new THREE.BufferAttribute(base, 3)); geo.computeVertexNormals(); c.dispose();
-  const anim = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.FloatType); anim.needsUpdate = true; return { geo, anim, w };
+  const anim = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.FloatType); anim.needsUpdate = true; return { geo, anim, w, m: c.look(charMaterial(0, c.K.A.skin)) };
 }

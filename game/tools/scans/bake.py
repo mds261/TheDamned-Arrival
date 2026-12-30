@@ -57,8 +57,16 @@ def samp(im):
   for i in range(0,len(Hu),n): q=Hu[i:i+n].astype(np.float32);o.append(cv2.remap(im,(q[:,:1]*s-.5),(q[:,1:]*s-.5),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE))
   return np.concatenate(o)[:,0]
 # occlusion of the whole figure, on a coarse set of texels
-reg={'hero':[(-.02,1.66,.17,.14)],'mara':[(.0,1.6,.04,.17),(.234,.83,.035,.1),(-.222,.83,.045,.1)],'cole':[(0,1.76,.05,.2),(.316,.915,.13,.11),(-.335,.915,.045,.11)]}[k]
+EYE=dict(thrall=[(-.014,1.638),(.071,1.638)],ripper=[(-.055,1.748),(.035,1.748)],brute=[(-.048,1.993),(.004,1.993)],stalker=[(-.053,1.383),(.053,1.383)])
+reg={'hero':[(-.02,1.66,.17,.14)],'mara':[(.0,1.6,.04,.17),(.234,.83,.035,.1),(-.222,.83,.045,.1)],'cole':[(0,1.76,.05,.2),(.316,.915,.13,.11),(-.335,.915,.045,.11)]}.get(k,[])
+def eyes(c): # the eyes glow in the dark: mark them in the mask channel
+  c=c.astype(float);m=np.zeros(len(c))
+  for x,y in EYE[k]:
+    d=np.hypot((pos[:,0]-x)*.8,(pos[:,1]-y)*1.25);zf=pos[d<.03,2].max();near=np.clip((.024-d)/.008,0,1)*(pos[:,2]>zf-.05)
+    red=c[:,2]-c[:,:2].max(1);m=np.maximum(m,near*np.clip((c[:,0]-c[:,2]+18)/14,0,1)*np.clip((c.max(1)-12)/20,0,1) if k=='brute' else near*np.clip((red-14)/22,0,1))
+  print(k,'eye texels',int((m>.5).sum()));return m
 def skin(c):
+  if k in EYE: return eyes(c)
   hsv=cv2.cvtColor(c[:,None],cv2.COLOR_BGR2HSV)[:,0].astype(float);hue=(hsv[:,0]+90)%180-90;m=np.exp(-(np.maximum(0,abs(hue-7)-9)/5)**2)*np.clip((hsv[:,1]-45)/40,0,1)*np.clip((hsv[:,2]-{'hero':50,'mara':95,'cole':38}[k])/30,0,1)
   w=np.zeros(len(c))
   for x,y,z,r in reg: w=np.maximum(w,np.clip((r-np.linalg.norm(pos-[x,y,z],axis=1))/.02,0,1))
@@ -67,6 +75,6 @@ def out(vals,bg):
   im=np.zeros((S,S,3),np.uint8);im[...]=bg;im[yy,xx]=vals;mask=(F>=0)
   from scipy import ndimage
   j=ndimage.distance_transform_edt(~mask,return_distances=False,return_indices=True);return im[j[0],j[1]]
-cc=samp(C);rr=samp(R);rr[:,2]=np.round(255*skin(cc));sk=np.zeros((S,S),np.uint8);sk[yy,xx]=rr[:,2];sk=cv2.medianBlur(sk,9);rr[:,2]=cv2.GaussianBlur(sk,(0,0),2)[yy,xx]
+cc=samp(C);rr=samp(R);rr[:,2]=np.round(255*skin(cc));sk=np.zeros((S,S),np.uint8);sk[yy,xx]=rr[:,2];sk=cv2.medianBlur(sk,3 if k in EYE else 9);rr[:,2]=cv2.GaussianBlur(sk,(0,0),2)[yy,xx]
 cv2.imwrite(f'g/{k}_c.png',out(cc,0));cv2.imwrite(f'g/{k}_r.png',out(rr,0));cv2.imwrite(f'g/{k}_n.png',out(np.clip(np.round((ts*.5+.5)*255),0,255).astype(np.uint8)[:,::-1],(255,128,128)))
 print(k,'texels',len(f),'miss %.4f bad %.4f med dist %.5f'%(miss.mean(),bad.mean(),np.median(D[ok])),'flip',(sg<0).mean(),round(time.time()-t0),'s')

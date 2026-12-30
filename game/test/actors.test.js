@@ -9,10 +9,13 @@ const read = (n) => {
   return got;
 };
 
-for (const k of ['hero', 'mara', 'cole']) {
+// vampires come in crowds, so they are held to far fewer triangles than hunters
+for (const k of ['hero', 'mara', 'cole', 'thrall', 'stalker', 'ripper', 'brute']) {
+  const foe = !['hero', 'mara', 'cole'].includes(k);
   test(k + ' has a body the graphics card can index, four levels of detail and a face sheet', () => {
     const { head } = read(k);
-    assert.ok(head.n > 20000 && head.n < 65536, 'vertices ' + head.n);
+    assert.ok(head.n > (foe ? 8000 : 20000) && head.n < 65536, 'vertices ' + head.n);
+    if (foe) assert.ok(head.idx[0] <= 20000 * 3 && head.idx[3] <= 1500 * 3, 'triangles ' + head.idx);
     assert.equal(head.idx.length, 4);
     for (let i = 1; i < 4; i++) assert.ok(head.idx[i] < head.idx[i - 1] * 0.75, 'level ' + i + ' is lighter');
     assert.equal(head.skin, k);

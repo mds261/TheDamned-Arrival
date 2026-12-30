@@ -6,12 +6,6 @@ import { readFileSync } from 'node:fs';
 
 test('vampire additions share the rig, preserve original triangles and fit every draw range', async () => {
   for (const key of [
-    'thrall',
-    'thrallb',
-    'thrallc',
-    'brute',
-    'ripper',
-    'stalker',
     'spitter',
     'screamer',
     'knight',
@@ -23,13 +17,11 @@ test('vampire additions share the rig, preserve original triangles and fit every
       first = A.g.attributes.position.count,
       lod = A.lod,
       indices = A.g.index.array;
-    const variant = ['thrall', 'thrallb', 'thrallc'].indexOf(key);
-    const k = variant < 0 ? key : 'thrall';
-    const K = kind(k, variant);
+    const K = kind(key);
     const { attributes: a, index } = K.g;
     const count = a.position.count;
     assert.ok(count > first && count < 65536, key);
-    assert.equal(kind(k, variant).g, K.g);
+    assert.equal(kind(key).g, K.g);
     for (const v of Object.values(a)) assert.equal(v.count, count);
     for (let i = first; i < count; i++) {
       assert.ok(a.skinIndex.getX(i) < A.bind.length);
@@ -42,8 +34,7 @@ test('vampire additions share the rig, preserve original triangles and fit every
       assert.equal(start, total);
       assert.equal(n % 3, 0);
       assert.deepEqual(index.array.subarray(start, start + original), indices.subarray(old, old + original));
-      if (k === 'thrall' && level === 3) assert.equal(n, original);
-      else assert.ok(n > original);
+      assert.ok(n > original);
       for (let i = start + original; i < start + n; i++)
         assert.ok(index.array[i] >= first && index.array[i] < count);
       total += n;
@@ -51,8 +42,8 @@ test('vampire additions share the rig, preserve original triangles and fit every
     assert.equal(index.count, total);
   }
 });
-test('survivors keep their original geometry', async () => {
-  for (const name of ['hero', 'mara', 'cole', 'ines']) {
+test('bodies made from finished models keep their own geometry', async () => {
+  for (const name of ['hero', 'mara', 'cole', 'ines', 'thrall', 'stalker', 'ripper', 'brute']) {
     await import('../assets/actors/' + name + '.js');
     const before = actor(name).g.index;
     assert.equal(kind(name).g.index, before);
