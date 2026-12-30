@@ -11,7 +11,7 @@ Everything third-party in this repository is under a licence that allows it to b
 | Scans of mud, gravel, rusted steel, canvas, bark and roof slates | [ambientCG](https://ambientcg.com/): Ground044, Gravel017, CorrugatedSteel007C, Fabric066, Bark001, RoofingTiles003 | CC0 |
 | Soundtrack: two versions each of “Post-Apocalyptic Lurch” and “Rust and Resonance”, in `game/audio` | Made by the project owner | All rights belong to the project owner |
 | Title art and crimson standards | [Vampire by iaf619](https://www.meshy.ai/posts/vampire-01a183d2-d0b2-71c9-a838-750031a9fbb5) on Meshy | CC0 |
-| Loading screen, pale standards and metro relief | [Winged Pale Wraith Sculpture by brave.moss923](https://www.meshy.ai/posts/winged-pale-wraith-sculpture-01a1ed9f-d896-71f3-b8c3-80bfba05d53d) on Meshy | CC0 |
+| Loading screen (painted over), pale standards and metro relief | [Winged Pale Wraith Sculpture by brave.moss923](https://www.meshy.ai/posts/winged-pale-wraith-sculpture-01a1ed9f-d896-71f3-b8c3-80bfba05d53d) on Meshy | CC0 |
 | Cathedral relief above the throne | [The Ornate Count Bust by neon.cactus180](https://www.meshy.ai/posts/the-ornate-count-bust-01a2327a-fd9d-7710-abb7-fdcd6ae4c3d4) on Meshy | CC0 |
 | Renderer | [three.js](https://threejs.org/) | MIT |
 | Title and interface lettering: Anton, Barlow Condensed | Google Fonts | SIL Open Font License 1.1 |

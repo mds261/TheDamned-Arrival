@@ -362,7 +362,7 @@ footer button:hover,
   align-items: end;
   background:
     linear-gradient(0deg, #030506 1%, #06090da6 35%, #0002),
-    url(assets/meshy/wraith.webp) 80% 32% / auto min(78vh, 85vw) no-repeat,
+    url(assets/overlord.webp) 82% 30% / auto min(94vh, 100vw) no-repeat,
     radial-gradient(circle at 71% 41%, #dd311960, transparent 39%),
     url(../assets_env_bridge_skyline_00001_.png) center/cover;
 }
