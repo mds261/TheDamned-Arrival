@@ -29,6 +29,22 @@ export const whoIs = (k) => (Object.hasOwn(HUNTERS, k || '') ? k : 'hunter');
 // who waits in the metro and who waits in the courtyard, for each lead
 export const TEAM = { hunter: ['mara', 'cole'], mara: ['hunter', 'cole'], cole: ['mara', 'hunter'] };
 
+// One refit each, fitted at the workbench. Each gives up something, and fitting the other one replaces it.
+const refit = { parts: 2, scrap: 6, silver: 1 };
+export const KITS = {
+  hunter: {
+    chain: ['Chained grips', 'Each execution adds a link for 8 s, up to 3: axes hit 20% harder and 8% faster per link. Any wound breaks the chain.', refit],
+    counter: ['Counterweights', 'A parry also staggers everything close by. Dodging costs half as much stamina again.', refit]
+  },
+  mara: {
+    quiet: ['Suppressor', 'The carbine is a third as loud and hits the unaware 80% harder. Its damage is otherwise 20% lower.', refit],
+    match: ['Match barrel', 'Carbine rounds pass on into a second body and headshots hit 35% harder. Shots scatter until you have aimed for half a second.', refit]
+  },
+  cole: {
+    plates: ['Grave plates', 'Stand still to take 35% less damage and hold your ground. You sprint 10% slower.', refit],
+    wire: ['Live wire', 'Fences you mend cut and slow whatever strikes them. Each mend costs 1 more scrap.', refit]
+  }
+};
 export const WARD = { r: 4, cap: 150, cut: 0.4 };
 const SHOTS = 6,
   LUNGES = 3,
@@ -67,6 +83,19 @@ export const hunters = {
   },
   is(k) {
     return whoIs(this.S.who) === k;
+  },
+  // the refit in use: it only counts for the hunter it was made for
+  kit(k) {
+    return this.S.kit === k && Object.hasOwn(KITS[whoIs(this.S.who)], k);
+  },
+  links() {
+    return this.P.linkT > 0 && this.kit('chain') ? this.P.links : 0;
+  },
+  link() {
+    if (!this.kit('chain')) return;
+    this.P.links = Math.min(3, this.links() + 1);
+    this.P.linkT = 8;
+    this.ui.toast('Chain ×' + this.P.links);
   },
   // Red Harvest makes the Hunter stronger in several ways. The other two powers do not.
   red() {

@@ -652,7 +652,7 @@ export class Coop {
         G.noise(num(m.r, 0, 50), at(m.at));
         break;
       case 'seg':
-        if (W.segs[m.i] && G.segCost(W.segs[m.i])) G.mend(W.segs[m.i]);
+        if (W.segs[m.i] && G.segCost(W.segs[m.i])) G.mend(W.segs[m.i], m.w === 1);
         break;
       case 'slot':
         if (W.slots[m.i] && !W.slots[m.i].lvl) G.raise(W.slots[m.i]);

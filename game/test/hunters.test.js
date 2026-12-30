@@ -84,3 +84,21 @@ test('without a mouse, a tap on the aim key keeps the gun up', () => {
   G.keyUp('Aim');
   assert.ok(!G.rd);
 });
+
+test('a refit only works for the hunter it was made for, and a chain grows, caps and shows in the axes', () => {
+  const G = session('hunter');
+  G.S.kit = 'quiet';
+  assert.equal(G.kit('quiet'), false);
+  G.S.kit = 'chain';
+  const plain = G.axeDmg();
+  for (let i = 0; i < 5; i++) G.link();
+  assert.equal(G.links(), 3);
+  assert.ok(Math.abs(G.axeDmg() / plain - 1.6) < 1e-9);
+  G.P.linkT = 0;
+  assert.equal(G.axeDmg(), plain);
+  const s = { hp: 100, max: 260, n: 'wire' };
+  assert.deepEqual(G.segCost(s)[0], { wood: 1 });
+  G.S.who = 'cole';
+  G.S.kit = 'wire';
+  assert.deepEqual(G.segCost(s)[0], { wood: 1, scrap: 1 });
+});

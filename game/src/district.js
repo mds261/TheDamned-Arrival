@@ -1,4 +1,5 @@
 import { clamp, V, dist2 } from './util.js';
+import { KITS, whoIs } from './hunters.js';
 
 const stages = ['Human', 'Quickened', 'Half-blood', 'Turned', 'Ascended'];
 const effects = [
@@ -102,6 +103,7 @@ export function resetDistrict(G) {
   G.P.mist = G.P.giftT = 0;
   S.samples = Number.isInteger(S.samples) ? clamp(S.samples, 0, 12) : 0;
   if (!paths[S.who]?.some(([k]) => k === S.path)) S.path = null;
+  if (!Object.hasOwn(KITS[whoIs(S.who)], S.kit || '')) S.kit = null;
   G.districtRun = { delay: 0, wet: 0, uv: 0, pack: 0, ward: false, radio: false, signal: 0 };
   bloodSkin(G.P.c, stage(S));
   lights(G);

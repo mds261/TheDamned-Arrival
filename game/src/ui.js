@@ -7,7 +7,7 @@ import { clamp, angDiff, V } from './util.js';
 import { ITEMS, RECIPES, UPGRADES, SKILLS, GUNS, POWERS, DIFFICULTY } from './data.js';
 import { orderText } from './orders.js';
 import { SEALS } from './story.js';
-import { HUNTERS, whoIs } from './hunters.js';
+import { HUNTERS, KITS, whoIs } from './hunters.js';
 import { pad, glyphs, label as btn, padKeys } from './gamepad.js';
 import { actions, assign, keyFor, nameOf, noMouse, refused, resetKeys } from './keys.js';
 const $ = (s) => document.querySelector(s);
@@ -439,6 +439,24 @@ export class UI {
         S.up[k] = 1;
         G.a.play('hammer');
         G.recalc();
+        this.bag();
+      };
+      d.append(b);
+      U.append(d);
+    }
+    for (const [k, [n, t, c]] of Object.entries(KITS[whoIs(S.who)])) {
+      const d = document.createElement('div'),
+        on = S.kit === k;
+      d.className = 'rec';
+      d.innerHTML = `<div>${n} · ${G.who().tag}<small>${t}</small><small>${on ? '' : (S.kit ? 'Replaces the refit in use. ' : 'Choose one of two. ') + cost(c, has)}</small></div>`;
+      const b = document.createElement('button');
+      b.className = 'btn';
+      b.textContent = on ? 'Fitted' : 'Fit';
+      b.disabled = on || !bench || !G.can(c);
+      b.onclick = () => {
+        G.pay(c);
+        S.kit = k;
+        G.a.play('hammer');
         this.bag();
       };
       d.append(b);

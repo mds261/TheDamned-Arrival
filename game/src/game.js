@@ -596,6 +596,7 @@ export class Game {
       (1 + (S.up.axe1 ? 0.25 : 0) + (S.up.axe2 ? 0.25 : 0)) * (S.sk.edge ? 1.2 : 1) *
       (this.red() ? 1.5 : 1) * (1 + (S.lvl - 1) * 0.03) *
       (S.district?.vault ? 1.15 : 1) * (stage(S) >= 3 ? 1.35 : 1) *
+      (1 + this.links() * 0.2) *
       (S.path === 'berserker' && this.P.hp < this.P.max / 2 ? 1.4 : 1)
     );
   }
@@ -638,7 +639,7 @@ export class Game {
         : B.light[(P.combo = P.comboT > 0 ? ((P.combo || 0) + 1) % B.light.length : 0)];
     P.comboT = 1.3;
     P.c.play(n, {
-      speed: (k === 'heavy' ? B.speed[1] * (this.S.up.axe2 ? 1.15 : 1) : B.speed[0]) * (this.red() ? 1.22 : 1)
+      speed: (k === 'heavy' ? B.speed[1] * (this.S.up.axe2 ? 1.15 : 1) : B.speed[0]) * (this.red() ? 1.22 : 1) * (1 + this.links() * 0.08)
     });
     P.sw = { n, hit: false, k, A: this.strike() };
     let b = null,
@@ -759,7 +760,7 @@ export class Game {
         return;
       }
     }
-    if (!this.spendStamina(19)) return;
+    if (!this.spendStamina(this.kit('counter') ? 28 : 19)) return;
     const sprint = P.sp > 4.4 && (this.keys.ShiftLeft) ? 1 : 0;
     P.next = null;
     P.stD = 0.7;
@@ -811,6 +812,9 @@ export class Game {
         24
       );
       if (!e.D.boss) e.poise = 0;
+      if (this.kit('counter'))
+        for (const f of this.foes)
+          if (f !== e && !f.dead && !f.D.boss && dist2(f.p, P.p) < 3.6 && this.W.canReach(P.p, f.p)) f.hurt(4, { type: 'parry', poise: 60, a: A.id });
       e.hurt(4, { type: 'parry', poise: e.D.boss ? 85 : 999, a: A.id });
       this.slow = 0.35;
       this.shake = 0.2;
@@ -824,6 +828,9 @@ export class Game {
     if (e && this.ascendedNow()) d *= 0.7;
     d = this.shelter(P.p, d);
     if (this.S.path === 'guardian' && this.inside(P.p)) d *= 0.75;
+    const set = e && this.kit('plates') && P.sp < 0.6 && !(P.roll > 0);
+    if (set) d *= 0.65;
+    if (this.links()) ((P.linkT = 0), this.ui.toast('Chain broken'));
     wounded(this, d, e);
     P.hp -= d;
     P.hurtT = 1;
@@ -834,7 +841,7 @@ export class Game {
     if (!P.sw && !P.useT) P.c.play('hit');
     if (e) {
       _a.subVectors(P.p, e.p).setY(0).normalize();
-      P.v.addScaledVector(_a, un ? 7 : 3);
+      P.v.addScaledVector(_a, set ? 0 : un ? 7 : 3);
     }
     if (P.useT > 0 && d > 12) {
       P.useT = 0;
@@ -1005,20 +1012,25 @@ export class Game {
     this.recoil = (this.recoil || 0) + up * 0.6; // most of it settles by itself
     this.yaw += rand(-0.008, 0.008) * calm;
     this.shake = Math.max(this.shake, sg ? 0.22 : mini ? 0.13 : 0.08);
-    this.noise(I.noise);
+    const quiet = P.gun === 'carbine' && this.kit('quiet'),
+      match = P.gun === 'carbine' && !train && this.kit('match');
+    this.noise(I.noise * (quiet ? 0.35 : 1));
     this.gore.scare(P.p, 40);
     this.gore.casing(P.c.world('handR').add(V(0, 0.08, 0)), this.yaw, sg);
-    const n = sg ? 9 : 1,
+    const n = sg ? 9 : match ? 2 : 1,
       hits = new Map(),
       blown = new Map(),
       A = this.strike(),
-      sp = (sg ? (this.S.up.choke ? 0.03 : 0.045) : mini ? 0.014 : 0.003) + P.spread * (mini ? 0.02 : 0.06),
+      sp = (sg ? (this.S.up.choke ? 0.03 : 0.045) : mini ? 0.014 : 0.003) + P.spread * (mini ? 0.02 : 0.06) + (match && !(P.steadyT >= 0.5) ? 0.035 : 0),
       back = o.distanceTo(P.p) - 0.8;
+    let line = null;
     for (let i = 0; i < n; i++) {
-      const q = d
+      // the second pass of a match round goes on along the same line, if it met a body
+      if (match && i && !hits.size) break;
+      const q = (line = match && i ? line : d
           .clone()
           .add(V(rand(-sp, sp), rand(-sp, sp), rand(-sp, sp)))
-          .normalize(),
+          .normalize()),
         L = 70,
         end = o.clone().addScaledVector(q, L);
       let wall = this.W.ray(o.clone().addScaledVector(q, Math.max(0, back)), end) * (L - back) + back;
@@ -1037,7 +1049,7 @@ export class Game {
         hit = null,
         head = false;
       for (const e of this.foes) {
-        if (e.dead || !e.vis) continue;
+        if (e.dead || !e.vis || (match && hits.has(e))) continue;
         const h = struck(e, o, q, back, best);
         if (h) {
           best = h.t;
@@ -1071,7 +1083,7 @@ export class Game {
         this.g.blood(at, q.clone().negate(), 5);
       } else if (hit) {
         const h = hits.get(hit) || { d: 0, head: 0, at };
-        const f = sg ? clamp(1.35 - best / 26, 0.25, 1) : 1;
+        const f = sg ? clamp(1.35 - best / 26, 0.25, 1) : match && i ? 0.75 : 1;
         h.d += (sg ? 14 : mini ? 27 : 31) * f * (head ? 2.3 : 1) * (sg && this.S.up.choke ? 1.2 : 1);
         h.head += head ? 1 : 0;
         hits.set(hit, h);
@@ -1089,7 +1101,8 @@ export class Game {
     for (const [e, h] of hits) {
       const hd = h.head >= (sg ? 3 : 1),
         close = sg && this.is('cole') && dist2(P.p, e.p) <= 4;
-      e.hurt(h.d * this.gunDmg() * (hd && this.S.path === 'sniper' ? 1.45 : 1), {
+      const barrel = quiet ? (e.hunting || e.st === 'siege' ? 0.8 : 1.8) : match && hd ? 1.35 : 1;
+      e.hurt(h.d * barrel * this.gunDmg() * (hd && this.S.path === 'sniper' ? 1.45 : 1), {
         type: 'gun',
         dir: d.clone().setY(0).normalize(),
         at: h.at,
@@ -1132,7 +1145,7 @@ export class Game {
       c = P.c,
       W = this.W,
       s = {};
-    for (const k of ['fcd', 'comboT', 'stD', 'inv', 'hurtT']) P[k] = Math.max(0, (P[k] || 0) - dt);
+    for (const k of ['fcd', 'linkT', 'comboT', 'stD', 'inv', 'hurtT']) P[k] = Math.max(0, (P[k] || 0) - dt);
     P.parT = (P.parT ?? -1) - dt;
     if (P.stD <= 0) P.st = Math.min(P.stMax, P.st + (stage(this.S) && !hungry(this.S) ? 34 : 27) * dt);
     if (this.md && !this.aimClick && P.aim < 0.5) {
@@ -1307,7 +1320,7 @@ export class Game {
       this.show(false);
       return;
     }
-    let sp = this.autoW ? 1.5 : run ? 6.1 : heavy ? 3.4 : aim ? 1.9 : P.crouch > 0.5 ? 2.1 : 3.7;
+    let sp = this.autoW ? 1.5 : run ? (this.kit('plates') ? 5.5 : 6.1) : heavy ? 3.4 : aim ? 1.9 : P.crouch > 0.5 ? 2.1 : 3.7;
     if (this.stick && !run && !this.autoW) sp *= clamp(this.stick.m, 0.3, 1);
     if (this.red()) sp *= 1.12;
     if (this.pow('speed')) sp *= 1.38;
@@ -1705,14 +1718,20 @@ export class Game {
     this.g.scene.add(m);
     this.picks.push({ m, k, n, t: 90 });
   }
-  hitSeg(s, d) {
+  hitSeg(s, d, e) {
     if (s.broken) return;
+    if (s.wire && e) {
+      e.slow = 1.2;
+      this.g.sparks(V(e.p.x, 1.1, e.p.z), 10);
+      e.hurt(14, { type: 'trap', poise: 16 });
+    }
     s.hp -= this.shelterFence(s, d * 1.35);
     s.shake = 0.4;
     this.a.play('fence', V(s.x, 1, s.z));
     if (s.hp <= 0) {
       s.hp = 0;
       s.broken = true;
+      s.wire = 0;
       this.W.restamp(s.col, false);
       this.a.play('break', V(s.x, 1, s.z));
       this.ui.news('The ' + s.n + ' is down');
@@ -1743,11 +1762,12 @@ export class Game {
     if (!q) this.a.play('fence', V(s.x, 1, s.z));
   }
   segCost(s) {
-    const discount = this.S.path === 'engineer' ? 1 : 0;
+    const discount = this.S.path === 'engineer' ? 1 : 0,
+      wire = this.kit('wire') ? 1 : 0;
     return s.broken
-      ? [{ wood: 3 - discount, scrap: 2 }, 'Rebuild the ' + s.n]
+      ? [{ wood: 3 - discount, scrap: 2 + wire }, 'Rebuild the ' + s.n]
       : s.hp < s.max * 0.97
-        ? [{ wood: 1 - discount }, 'Repair the ' + s.n]
+        ? [wire ? { wood: 1 - discount, scrap: 1 } : { wood: 1 - discount }, 'Repair the ' + s.n]
         : s.lvl < 3
           ? [{ wood: 4, scrap: 1 }, 'Brace the ' + s.n]
           : null;
@@ -1764,11 +1784,13 @@ export class Game {
     }
     if (!s.broken && s.hp >= s.max * 0.97) this.xp(10, 'built');
     this.checkBuilt();
-    if (!this.co?.guest) return this.mend(s);
+    const wire = this.kit('wire');
+    if (!this.co?.guest) return this.mend(s, wire);
     this.a.play('hammer', V(s.x, 1, s.z));
-    this.co.send({ t: 'seg', i: this.W.segs.indexOf(s) });
+    this.co.send({ t: 'seg', i: this.W.segs.indexOf(s), w: wire ? 1 : 0 });
   }
-  mend(s) {
+  mend(s, wire) {
+    if (wire) s.wire = 1;
     this.a.play('hammer', V(s.x, 1, s.z));
     if (s.broken) {
       s.broken = false;
@@ -2262,6 +2284,7 @@ export class Game {
         P.lungeT = 1;
       }
       e.hurt(dm, { type: 'exec', silent: sil, big: 1, a: A.id, dir, poise: sil && (e.D.armor || e.D.heavy) ? 999 : 0 });
+      this.link();
       if (S.sk.feast) P.hp = Math.min(P.max, P.hp + 25);
     };
     P.sw = P.next = null;
@@ -2941,7 +2964,7 @@ export class Game {
       W = this.W;
     S.hp = Math.max(40, this.P.hp);
     S.mag = this.P.mag;
-    S.segs = W.segs.map((s) => [s.hp, s.max, s.lvl, s.broken]);
+    S.segs = W.segs.map((s) => [s.hp, s.max, s.lvl, s.broken, s.wire ? 1 : 0]);
     S.slots = W.slots.map((s) => [s.lvl, s.hp]);
     if (!S.world) S.world = makeWorld();
     S.world.nests = this.nests.serialize();
@@ -3021,6 +3044,7 @@ export class Game {
       torch: false,
       pd: 0,
       comboT: 0,
+      linkT: 0,
       stD: 0,
       parT: -1,
       roll: 0,
@@ -3081,6 +3105,7 @@ export class Game {
     W.notes.forEach((n, i) => (n.got = S.notes.includes(i)));
     W.segs.forEach((s, i) => {
       const q = S.segs?.[i] || [260, 260, 0, false];
+      s.wire = q[4] ? 1 : 0;
       s.hp = q[0];
       s.max = q[1];
       s.lvl = q[2];
