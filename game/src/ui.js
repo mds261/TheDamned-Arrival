@@ -61,8 +61,20 @@ export class UI {
     setTimeout(() => p.remove(), 3200);
   }
   say(who, text, t, at) {
-    this.subs.push({ who, text, t: t || 1.6 + text.length * 0.052, at });
-    this.G.a.speech.fetch(who, text);
+    const ready = this.G.a.speech.fetch(who, text);
+    this.subs.push({ who, text, t: t || 1.6 + text.length * 0.052, at, ready });
+  }
+  async speak(n) {
+    // Keep subtitles immediate. A late download must never interrupt the next line.
+    if (n.ready) await n.ready;
+    if (this.cs !== n) return;
+    const G = this.G, S = G.S;
+    const close = n.who !== 'INES' || (S.home && G.atHome());
+    const mate = G.allies.find((a) => a.on && a.tag === n.who),
+      spoken = G.a.speech.start(n.who, n.text, n.at || (n.who !== 'INES' && mate ? mate.p.clone().setY(mate.p.y + 1.6) : close && G.ines && n.who === 'INES' ? V(G.ines.p?.x ?? 0, 1.6, G.ines.p?.z ?? 85) : null));
+    // a recording may run longer than the subtitle was going to stay
+    if (spoken) n.t = Math.max(n.t, spoken + 0.4);
+    else if (n.who !== 'A VOICE') G.a.play(!n.who ? 'page' : close ? 'voice' : 'radio');
   }
   clearSubs() {
     this.G.a.speech.stop();
@@ -295,12 +307,7 @@ export class UI {
     if (!this.cs || (this.cs.t -= dt) <= 0) {
       const n = (this.cs = this.subs.shift() || null);
       if (n) {
-        const close = n.who !== 'INES' || (S.home && G.atHome());
-        const mate = G.allies.find((a) => a.on && a.tag === n.who),
-          spoken = G.a.speech.start(n.who, n.text, n.at || (n.who !== 'INES' && mate ? mate.p.clone().setY(mate.p.y + 1.6) : close && G.ines && n.who === 'INES' ? V(G.ines.p?.x ?? 0, 1.6, G.ines.p?.z ?? 85) : null));
-        // a recording may run longer than the subtitle was going to stay
-        if (spoken) n.t = Math.max(n.t, spoken + 0.4);
-        else if (n.who !== 'A VOICE') G.a.play(!n.who ? 'page' : close ? 'voice' : 'radio');
+        this.speak(n);
         if (n.who && !n.at) logEvent(S.world, 'radio', n.who, n.text);
       }
       $('#sub').innerHTML = n ? (n.who ? `<b>${n.who}</b>` : '') + n.text : '';

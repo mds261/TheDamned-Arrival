@@ -13,7 +13,7 @@ const NAMES = {
 // keyboard name -> controller buttons
 const MAP = {
   'W A S D': ['LS'], MOUSE: ['RS'], SHIFT: ['L3'], SPACE: ['A'], C: ['B'], E: ['X'], F: ['Y'], R: ['X'], Q: ['LB'], V: ['RB'],
-  'LEFT CLICK': ['RT'], 'RIGHT CLICK': ['LT'], B: ['↓'], H: ['↑'], G: ['→'], T: ['←'], Z: ['Hold ←'], X: ['R3'], Y: ['L3', 'R3'],
+  'LEFT CLICK': ['RT'], 'RIGHT CLICK': ['LT'], B: ['↓'], H: ['↑'], G: ['→'], T: ['←'], Z: ['Hold ←'], X: ['R3'], N: ['Hold R3'], Y: ['L3', 'R3'],
   1: ['Y'], 2: ['Y'], 3: ['Y'], 4: ['↓'], 5: ['Hold →'], TAB: ['VIEW'], M: ['Hold VIEW'], J: ['Hold VIEW'], ESC: ['B'], ENTER: ['A']
 };
 const name = (b) => b.replace(/\b(A|B|X|Y|LB|RB|LT|RT|L3|R3|VIEW|MENU)\b/, (k) => NAMES[pad.kind][k]);

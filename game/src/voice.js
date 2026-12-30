@@ -88,19 +88,26 @@ export class Speech {
   constructor(audio) {
     this.a = audio;
     this.vol = 1;
+    this.pending = new Map();
     this.got = new Map(); // id: a sound buffer, or null when it could not be had
   }
   // fetched while the line waits its turn, so that nothing ever waits for the network
-  async fetch(who, text) {
+  fetch(who, text) {
     const id = lineId(who, text);
     if (!RECORDED.includes(id) || this.got.has(id) || !this.a.x) return;
-    this.got.set(id, null);
+    if (!this.pending.has(id)) this.pending.set(id, this.load(id));
+    return this.pending.get(id);
+  }
+  async load(id) {
     try {
       const r = await fetch(FOLDER + id + '.m4a');
       if (!r.ok) throw new Error(r.status);
       this.got.set(id, await this.a.x.decodeAudioData(await r.arrayBuffer()));
     } catch (e) {
+      this.got.set(id, null);
       console.warn('No recording for ' + id, e.message);
+    } finally {
+      this.pending.delete(id);
     }
   }
   // seconds of speech started, or 0 when there is only the subtitle
@@ -123,7 +130,7 @@ export class Speech {
     } else s.connect(G);
     G.connect(at ? this.a.node(at, 0.25) : this.a.out);
     s.start();
-    this.now = { s, end: x.currentTime + b.duration };
+    this.now = { s, gain: G.gain, end: x.currentTime + b.duration };
     return b.duration;
   }
   stop() {
@@ -132,7 +139,14 @@ export class Speech {
     } catch {}
     this.now = null;
   }
+  get vol() {
+    return this.volume;
+  }
+  set vol(value) {
+    this.volume = value;
+    if (this.now) this.now.gain.value = value;
+  }
   get talking() {
-    return Boolean(this.now && this.a.x.currentTime < this.now.end);
+    return Boolean(this.vol > 0 && this.now && this.a.x.currentTime < this.now.end);
   }
 }

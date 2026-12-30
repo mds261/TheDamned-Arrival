@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BANTER, CUES, lineId, Speech, voice } from '../src/voice.js';
 import { RECORDED } from '../src/recordings.js';
+import { UI } from '../src/ui.js';
 
 const game = () => {
   const said = [];
@@ -43,4 +44,45 @@ test('a missing recording is only a missing sound, and one that is not listed is
   assert.equal(S.talking, false);
   RECORDED.pop();
   [globalThis.fetch, console.warn] = old;
+});
+
+test('cold voice clips play only for the active subtitle and follow the live volume', async () => {
+  const old = globalThis.fetch, gain = {};
+  let started = 0, requests = 0;
+  const speech = new Speech({ x: {
+    currentTime: 0,
+    decodeAudioData: async () => ({ duration: 4 }),
+    createBufferSource: () => ({ connect() {}, start() { started++; }, stop() {} }),
+    createGain: () => ({ gain, connect() {} })
+  } });
+  const ui = Object.assign(Object.create(UI.prototype), { G: { a: { speech }, allies: [] }, subs: [] });
+  const line = ['MARA', 'Mind the gap.'];
+  RECORDED.push(lineId(...line));
+  globalThis.fetch = async () => {
+    requests++;
+    return { ok: true, arrayBuffer: async () => new ArrayBuffer(0) };
+  };
+  try {
+    ui.say(...line, 1);
+    const first = ui.speak(ui.cs = ui.subs.shift());
+    ui.clearSubs();
+    ui.say(...line, 1);
+    const active = ui.cs = ui.subs.shift();
+    await Promise.all([first, ui.speak(active)]);
+    assert.equal(requests, 1);
+    assert.equal(started, 1);
+    assert.equal(active.t, 4.4);
+    assert.equal(speech.talking, true);
+    speech.vol = 0;
+    assert.equal(gain.value, 0);
+    assert.equal(speech.talking, false);
+    speech.vol = 0.5;
+    assert.equal(gain.value, 0.5);
+    assert.equal(speech.talking, true);
+    ui.clearSubs();
+    assert.equal(speech.talking, false);
+  } finally {
+    RECORDED.pop();
+    globalThis.fetch = old;
+  }
 });

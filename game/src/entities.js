@@ -797,8 +797,9 @@ export class Foe extends Body {
       G.shake = 0.5;
       G.a.play('slam', this.p);
       G.g.puff(c.world('chest'), 30, { c: [0.2, 0.18, 0.15], a: 0.5, sp: 5, s: 0.16, life: 0.9, g: 3, grow: 0.5 });
-      if (seg) G.hitSeg(seg, 70);
+      if (seg) G.hitSeg(seg, 70, this);
       this.chg = null;
+      if (this.dead) return;
       this.st1 = this.st === 'siege' ? 'siege' : 'hunt';
       this.st = 'stag';
       this.stT = this.D.boss ? 2.6 : 2.4;

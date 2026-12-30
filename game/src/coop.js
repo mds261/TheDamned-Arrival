@@ -197,12 +197,14 @@ class Mate extends Body {
     this.crouch = s.crouch;
     this.sync();
     c.update(dt, s);
+    c.root.visible = !this.mist;
+    if (this.mist && dist2(this.p, G.P.p) < 40 && Math.random() < dt * 60) G.g.puff(this.p.clone().setY(this.p.y + Math.random() * 1.6), 1, { c: [0.2, 0.09, 0.32], a: 0.6, sp: 0.5, s: 0.32, life: 0.8, g: -0.2, grow: 0.6, j: 0.4 });
     if (/^(slash|cleave|heavy|throw)/.test(fresh || '')) G.a.play('swing', this.p);
     const dodge = Boolean(s.roll || s.hop);
     if (dodge && !this.rolled) G.a.play('swing', this.p);
     this.rolled = dodge;
     if (c.step) G.a.play('step', this.p);
-    this.aim = damp(this.aim, s.aim && !dodge ? 1 : 0, 13, dt);
+    this.aim = this.mist ? 0 : damp(this.aim, s.aim && !dodge ? 1 : 0, 13, dt);
     this.kick = this.kick || 0;
     this.show(s);
   }
@@ -315,8 +317,7 @@ class Puppet extends Foe {
     }
     this.dist = this.p.distanceTo(P.p);
     this.vis = this.dist < 58;
-    c.root.visible = this.dist < 80 && !this.mist;
-    if (this.mist && this.dist < 40 && Math.random() < dt * 60) G.g.puff(this.p.clone().setY(this.p.y + Math.random() * 1.6), 1, { c: [0.2, 0.09, 0.32], a: 0.6, sp: 0.5, s: 0.32, life: 0.8, g: -0.2, grow: 0.6, j: 0.4 });
+    c.root.visible = this.dist < 80;
     this.t += dt;
     this.healthT -= dt;
     if (this.fl > 0 && (this.fl -= dt) <= 0) c.u.uFlash.value.setRGB(0, 0, 0);
@@ -524,7 +525,7 @@ export class Coop {
     return {
       district: packDistrict(S),
       signal: Math.ceil(this.G.districtRun.signal),
-      segs: W.segs.map((s) => [Math.ceil(s.hp), s.max, s.lvl, s.broken ? 1 : 0, s.open ? 1 : 0]),
+      segs: W.segs.map((s) => [Math.ceil(s.hp), s.max, s.lvl, s.broken ? 1 : 0, s.open ? 1 : 0, s.wire ? 1 : 0]),
       slots: W.slots.map((s) => [s.lvl, Math.ceil(s.hp / 10) * 10]),
       nests: nests.list.map((n) => [n.active ? 1 : 0, n.dead ? 1 : 0]),
       stash: Object.fromEntries(Object.entries(S.stash).filter(([, n]) => n > 0)),
@@ -886,6 +887,7 @@ export class Coop {
         [s.hp, s.max, s.lvl] = q;
         s.broken = Boolean(q[3]);
         s.open = Boolean(q[4]);
+        s.wire = q[5] ? 1 : 0;
         const on = !s.broken && !s.open;
         if (s.col.on !== on) W.restamp(s.col, on);
         if (lvl !== s.lvl) G.boards(s);

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useKeys, assign, resetKeys, translate, nameOf, keyFor, refused, actions } from '../src/keys.js';
-import { glyphs } from '../src/gamepad.js';
+import { glyphs, label, pad } from '../src/gamepad.js';
 
 test('standard keys, with the arrows walking only while the mouse looks', () => {
   const opt = {};
@@ -50,4 +50,23 @@ test('damaged choices and browser keys are ignored', () => {
   useKeys({ keys: { KeyR: 5, nothing: 'KeyW' } });
   assert.deepEqual([translate('KeyR'), translate('KeyW')], ['KeyR', 'KeyW']);
   for (const k of ['Escape', 'F5', 'ControlLeft', 'MetaLeft', '']) assert.ok(refused(k));
+});
+
+test('blood gift hints follow the keyboard binding and the held stick button', () => {
+  useKeys({});
+  const was = pad.on;
+  try {
+    pad.on = false;
+    assert.equal(label('N'), 'N');
+    assign('KeyN', 'KeyL');
+    assert.equal(label('N'), 'L');
+    assert.equal(glyphs('<kbd>N</kbd>'), '<kbd>L</kbd>');
+    pad.on = true;
+    assert.equal(label('N'), 'Hold R3');
+    assert.match(glyphs('<kbd>N</kbd>'), />Hold R3</);
+    assert.equal(label('X'), 'R3');
+  } finally {
+    pad.on = was;
+    resetKeys();
+  }
 });
