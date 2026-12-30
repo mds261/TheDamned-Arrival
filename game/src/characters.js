@@ -127,7 +127,7 @@ export const RUNG = 0.32, LADDER = 0.4;
 export const TONES = [[0xffffff, 1, 1.75], [0xe6ccab, 0.94, 1.9], [0xb4c4d0, 1.06, 2]];
 const CAST = {
   // how each hunter carries themselves: hip sway, stance width, arm swing, elbows held out, shoulder roll, spring in the step
-  hero: { arms: 1, hunch: 0.035, step: { wide: 0, swing: 1, out: 0.02, roll: 1, bounce: 1 } }, mara: { arms: 1, sway: 1.35, step: { wide: -0.022, swing: 0.9, out: -0.05, roll: 0.75, bounce: 1.35 } }, cole: { arms: 1, sway: 1.4, hunch: 0.06, step: { wide: 0.035, swing: 1.08, out: 0.09, roll: 1.7, bounce: 0.7 } }, ines: {},
+  hero: { arms: 1, sway: 1.35, hunch: 0.05, step: { wide: 0.01, swing: 1.1, out: 0.05, roll: 1.7, bounce: 1.4 } }, mara: { arms: 1, sway: 1.35, step: { wide: -0.022, swing: 0.9, out: -0.05, roll: 0.75, bounce: 1.35 } }, cole: { arms: 1, sway: 1.4, hunch: 0.06, step: { wide: 0.035, swing: 1.08, out: 0.09, roll: 1.7, bounce: 0.7 } }, ines: {},
   thrall: U({ tones: TONES, hunch: 0.14, bend: 0.15, limp: 0.55, reach: 1.1, sway: 2.4, curl: 0.35 }),
   screamer: U({ hunch: 0.16, bend: 0.1, armW: 0.34, sway: 1.8, curl: 0.45, twitch: 1 }),
   ripper: U({ hunch: 0.12, bend: 0.35, armW: 0.42, curl: 0.5 }), stalker: U({ hunch: 0.12, bend: 0.62, armW: 0.3, curl: 0.55, twitch: 0.6 }),
@@ -237,7 +237,7 @@ export class Character {
     // one leg at phase t: thigh, shin and foot angles
     const pose = (t, q, z) => {
       const drag = q === 'R' ? 1 - limp * 0.55 : 1, H = mix(W.hip(t), J.hip(t), R.hip(t)) * amp * drag, kn = mix(W.knee(t), J.knee(t), R.knee(t)) * amp * (q === 'R' ? 1 - limp * 0.8 : 1), st = cr > 0.5 ? (q === 'L' ? 0.32 : -0.18) * (1 - go) * (cr - 0.5) * 2 : 0, stag = idle * (und ? 0.1 : 0.06) * z;
-      const front = act?.tr.front === q ? 1 : -1, e = Math.max(0, env) * (1 - cr * 0.7), wind = Math.max(0, -env) * (1 - cr * 0.7), dp = act?.tr.deep || 1;
+      const front = act?.tr.front === q ? 1 : -1, e = Math.max(0, env) * (1 - cr * 0.7), wind = Math.max(0, -env) * (1 - cr * 0.7), dp = (act?.tr.deep || 1) * (und ? 1 : 1.3);
       const th = -H * f - bend * (q === 'L' ? 1.06 : 0.94) - st - stag + (front > 0 ? -0.62 : 0.34) * e * dp + (front > 0 ? 0.1 : -0.3) * wind, sh = kn * lerp(0.55, 1, f) + bend * 1.78 + (q === 'R' ? 0.35 * (1 - go) * Math.max(0, cr - 0.5) * 2 : 0) + Math.max(0, stag) * 1.5 + (front > 0 ? 0.66 : 0.3) * e * dp + 0.32 * wind;
       const flat = clamp(-(th + sh) * lerp(0.92, 0.5, go * (1 - cr)) - W.ank(t) * amp + (q === 'R' ? limp * go * 0.35 : 0), -0.8, 0.75), ft = lerp(flat, clamp(lerp(J.pitch(t), R.pitch(t), fast) * amp - (th + sh), -1.1, 0.95), jog);
       return [th, sh, e || wind ? lerp(ft, -(th + sh) + (front > 0 ? 0 : 0.45 * e), Math.min(1, e + wind)) : ft, H];
@@ -248,16 +248,17 @@ export class Character {
       c.set('thigh' + q, a[0], 0, a[3] * sd * 0.5 + z * wide); c.set('shin' + q, a[1]); c.set('foot' + q, a[2], z * (0.13 + (s.aim ? 0.1 : 0)), -z * wide * 0.8); c.set('toe' + q, -mix(W.toe(t), J.toe(t), R.toe(t)) * amp);
     }
     const a1 = c.ph * 6.283, SI = Math.cos(a1 - 0.3 * jog), CO = Math.cos(a1 * 2), tw = Math.cos(a1) * amp * f, tc = Math.cos(a1 - 0.22 * jog) * amp * f, lat = Math.sin(a1 + 0.35) * amp, bob = Math.sin(a1 * 2 + 0.6) * amp * jog * st.bounce;
-    c.set('hips', run * 0.08 + lf * 0.5, -tw * lerp(0.09, 0.2, run) - sd * 0.25 * go, lat * lerp(0.045, 0.06, run) * sway + shift * 0.03 - ls2);
-    c.set('spine', lean * 0.55 + run * 0.13 * f + cr * 0.3 + br + lf * 0.5 + bob * 0.03, tw * lerp(0.08, 0.2, run) + sd * 0.12 * go, -lat * 0.05 * sway - shift * 0.02 + ls2 * 0.15); c.set('chest', lean * 0.55 + run * 0.08 + cr * 0.2 + br * 1.3 - CO * 0.012 * go + lf * 0.3 + bob * 0.045, tc * lerp(0.1, 0.3, run) + sd * 0.12 * go, -lat * 0.03 * sway + ls2 * 0.2);
-    c.set('neck', -lean * 0.45 - cr * 0.22 - run * 0.09 - lf * 0.5, -tc * 0.14, lat * 0.02 + ls2 * 0.3); c.set('head', -lean * 0.5 - run * 0.1 - cr * 0.22 - lf * 0.5 - bob * 0.05, clamp(c.lk, -0.95, 0.95) - tc * 0.1 + idle * Math.sin(c.t * 0.31) * 0.1, (K.limp ? Math.sin(c.t * 0.9) * 0.16 : 0) + lat * 0.02 + ls2 * 0.3);
+    const ahead = Math.max(-0.3, Math.cos(s.rel || 0)) * (1 - aim * 0.7), tip = und ? 0 : (jog * 0.09 + fast * 0.15) * ahead, turnK = und ? 1 : 1.4;
+    c.set('hips', run * 0.08 + lf * 0.5, -tw * turnK * lerp(0.09, 0.2, run) - sd * 0.25 * go, lat * lerp(0.045, 0.06, run) * sway + shift * 0.03 - ls2);
+    c.set('spine', lean * 0.55 + run * 0.13 * f + tip * 0.62 + cr * 0.3 + br + lf * 0.5 + bob * 0.03, tw * turnK * lerp(0.08, 0.2, run) + sd * 0.12 * go, -lat * 0.05 * sway - shift * 0.02 + ls2 * 0.15); c.set('chest', lean * 0.55 + run * 0.08 + tip * 0.38 + cr * 0.2 + br * 1.3 - CO * 0.012 * go + lf * 0.3 + bob * 0.045, tc * turnK * lerp(0.1, 0.3, run) + sd * 0.12 * go, -lat * 0.03 * sway + ls2 * 0.2);
+    c.set('neck', -lean * 0.45 - cr * 0.22 - run * 0.09 - tip * 0.42 - lf * 0.5, -tc * 0.14, lat * 0.02 + ls2 * 0.3); c.set('head', -lean * 0.5 - run * 0.1 - tip * 0.42 - cr * 0.22 - lf * 0.5 - bob * 0.05, clamp(c.lk, -0.95, 0.95) - tc * 0.1 + idle * Math.sin(c.t * 0.31) * 0.1, (K.limp ? Math.sin(c.t * 0.9) * 0.16 : 0) + lat * 0.02 + ls2 * 0.3);
     if (K.twitch) { const w = Math.sin(c.t * 1.7) * Math.sin(c.t * 0.61 + 1); if (w > 0.72) { c.add('head', Math.sin(c.t * 41) * 0.09, Math.sin(c.t * 37) * 0.12, Math.sin(c.t * 29) * 0.14); c.add('handL', Math.sin(c.t * 43) * 0.2); } }
     if (!und) c.alive(dt, s, idle, amp, a1, run);
     const swing = lerp(0.42, 0.86, run) * amp * st.swing, hunt = s.alert ? 1 : 0;
     if (und) {
       const aw = K.armW, w1 = Math.sin(c.t * 1.3) * 0.06, w2 = Math.cos(c.t * 1.1) * 0.06; c.set('jaw', 0.1 + hunt * 0.22 + Math.sin(c.t * 5) * 0.035); c.set('armL', SI * swing - hunt * K.reach + w1 + 0.06, 0, aw + run * 0.1); c.set('armR', -SI * swing - hunt * K.reach * 0.84 + w2 + 0.06, 0, -aw - run * 0.1); c.set('foreL', -0.38 - hunt * 0.45 - run * 0.4 - Math.max(0, -SI) * swing * 0.5); c.set('foreR', -0.38 - hunt * 0.36 - run * 0.4 - Math.max(0, SI) * swing * 0.5); c.set('handL', -0.1 - hunt * 0.3, 0, -0.1); c.set('handR', -0.1 - hunt * 0.3, 0, 0.1);
       if (s.alert && (K.hunch > 0.35)) { c.add('clavL', 0, 0, 0.16); c.add('clavR', 0, 0, -0.16); }
-    } else { const cc = K.arms ? 1 : 0; for (const [q, z, k] of [['L', 1, SI], ['R', -1, -SI]]) { c.set('arm' + q, k * swing * 1.05 + 0.05 + run * 0.16 - cr * 0.3 - idle * 0.02 + bob * 0.08, -z * run * 0.12, z * (0.17 + st.out + run * 0.1 + idle * 0.03 + Math.max(0, k) * run * 0.1)); c.set('fore' + q, -0.28 - run * 1.02 - fast * 0.16 - cr * 0.5 - Math.max(0, -k) * swing * 0.8 + Math.max(0, k) * swing * 0.25 - idle * 0.12 - bob * 0.1); c.set('hand' + q, cc * (0.55 - run * 0.3) * (c['grip' + q] > 0.5 ? 1 : 0), 0, -z * 0.06); } }
+    } else { const cc = K.arms ? 1 : 0, SL = Math.cos(a1 - 0.3 * jog - 0.5); for (const [q, z, k, k2] of [['L', 1, SI, SL], ['R', -1, -SI, -SL]]) { c.set('arm' + q, k * swing * (k > 0 ? 0.72 : 1.1) + 0.05 + run * 0.1 - cr * 0.3 - idle * 0.02 + bob * 0.08, -z * run * 0.12, z * (0.17 + st.out + run * 0.1 + idle * 0.03 + Math.max(0, k) * run * 0.1)); c.set('fore' + q, -0.28 - run * 0.66 - fast * 0.34 - cr * 0.5 - Math.max(0, -k2) * swing * 0.75 + Math.max(0, k2) * swing * 0.3 - idle * 0.12 - bob * 0.1); c.set('hand' + q, cc * (0.55 + run * 0.4 + k2 * 0.16 * amp) * (c['grip' + q] > 0.5 ? 1 : 0), 0, -z * 0.06); } }
     for (const [q, z, k] of [['L', 1, SI], ['R', -1, -SI]]) c.add('clav' + q, 0, k * 0.1 * amp * z * st.roll, z * (run * 0.05 + Math.abs(br) + Math.max(0, k) * 0.05 * amp * st.roll));
     if (!und && guard > 0.01) { const g = guard * (1 - run * 0.6); c.add('spine', 0.1 * g); c.add('chest', 0.07 * g, 0.1 * g, 0); c.add('neck', -0.08 * g); c.add('head', -0.08 * g); c.add('armL', -0.34 * g, 0, 0.05 * g); c.add('armR', -0.2 * g, 0, -0.07 * g); c.add('foreL', -0.72 * g); c.add('foreR', -0.6 * g); }
     if (tired > 0.01) { c.add('spine', 0.1 * tired); c.add('chest', 0.06 * tired); c.add('head', -0.05 * tired); }
@@ -280,10 +281,11 @@ export class Character {
     if (s.dead) { const k = smooth(0, 0.26, c.dt || 0) * (1 - smooth(0.4, 1, c.fall)); if (k > 0.001) { for (const [q, a, b] of [['L', -0.12, 1.62], ['R', -0.5, 1.8]]) { const i = BI['thigh' + q] * 3, j = BI['shin' + q] * 3, m = BI['foot' + q] * 3; c.tgt[i] = lerp(c.tgt[i], a, k); c.tgt[j] = lerp(c.tgt[j], b, k); c.tgt[m] = lerp(c.tgt[m], 0.5, k); } c.add('spine', 0.35 * k * c.fallDir, 0.15 * k); c.add('chest', 0.3 * k * c.fallDir); c.add('head', 0.45 * k, 0, 0.25 * k); } }
     let open = 0; if (c.act) {
       const a = c.act; a.t += dt * a.sp; const tr = a.tr; tr.map ||= mapT(tr); for (const n in tr.map) { const ks = tr.map[n], t = a.t + (LEAD[n] || 0) * Math.min(1.6, tr.dur); c.set(n, keyed(ks, t, 0), keyed(ks, t, 1), keyed(ks, t, 2)); }
-      if (tr.front && !tr.map.hips) c.add('hips', Math.max(0, env) * 0.08, (tr.front === 'R' ? 1 : -1) * env * 0.26, 0);
+      if (tr.front && !tr.map.hips) c.add('hips', Math.max(0, env) * (und ? 0.08 : 0.13), (tr.front === 'R' ? 1 : -1) * env * (und ? 0.26 : 0.38), 0);
       // shoulders travel with a raised arm, claws spread before a strike
       for (const [q, z] of [['L', 1], ['R', -1]]) if (tr.map['arm' + q]) { const x = c.tgt[BI['arm' + q] * 3]; c.add('clav' + q, 0, z * clamp(-x * 0.1, -0.2, 0.2), z * clamp(-x * 0.16, 0, 0.42)); } open = und ? 1 : 0; if (a.t >= tr.dur) c.act = null;
     }
+    if (!und && c.live) c.loosen(dt, s, lf, ls2, amp, free);
     // fingers: weapons are gripped, claws stay hooked and open as they swing
     const tw2 = Math.sin(c.t * 2.3); for (const [q, z] of [['L', -1], ['R', 1]]) { const g = c['grip' + q], base = und ? K.curl * (1 - open * 0.6) : 0.32, a = lerp(base * (0.75 + 0.1 * tw2), 1.35, g), b = lerp(base * 1.35, 1.5, g); for (let i = 2; i < 6; i++) { const sp2 = (i - 3.4) * (0.05 + open * 0.13) * (1 - g); c.set(`f${i}a${q}`, sp2 + (und ? 0 : 0), 0, z * (a + i * 0.045 * (1 - g))); c.set(`f${i}b${q}`, 0, 0, z * b); } c.set(`f1a${q}`, lerp(0.1, 0.35, g), 0, z * lerp(0.15, 0.55, g)); c.set(`f1b${q}`, 0, 0, z * lerp(0.2, 0.75, g)); }
     c.kick = damp(c.kick || 0, 0, 11, dt); c.flinch = damp(c.flinch, c.kick, 34, dt); if (c.flinch > 0.01) { const k = c.flinch, z = k * c.fz; c.add('chest', -0.32 * z, c.fx * 0.4 * k, 0); c.add('head', -0.4 * z, -c.fx * 0.3 * k, c.fx * 0.3 * k); c.add('spine', -0.14 * z, c.fx * 0.2 * k, 0); }
@@ -296,7 +298,7 @@ export class Character {
     const rl = reach('L'), rr = reach('R'); let top = Math.max(rl, rr) + 0.028 * Math.log(1 + Math.exp(-Math.abs(rl - rr) / 0.028)) * go; const duty = mix(W.duty, J.duty, R.duty);
     if (jog > 0.02 && free) { const h = (c.ph * 2 - Math.floor(c.ph * 2)) / 2, left = Math.floor(c.ph * 2) % 2 === 0, q = left ? 'L' : 'R', z = left ? 1 : -1; let y; if (h < duty) y = left ? rl : rr; else { const a = pose(duty, q, z), b = pose(0, left ? 'R' : 'L', -z), u = (h - duty) / (0.5 - duty); y = lerp(span(a[0], a[1], a[2], 0), span(b[0], b[1], b[2], 0), u) + lerp(J.lift, R.lift, fast) * 4 * u * (1 - u) * amp; } top = lerp(top, y, jog * Math.min(1, go * 1.2)); }
     if (s.climb) top = p.hip;
-    c.top = c.top && dt < 0.2 && !s.dead ? damp(c.top, top, 60, dt) : top; c.hx = damp(c.hx, (lat * 0.022 * sway + shift * 0.018) * (1 - (s.dead ? 1 : 0)), 12, dt); const H = c.bones[0]; H.position.set(c.hx + Math.sin(ls2) * c.top, c.top * Math.cos(ls2) + (s.cling || s.air ? 0.2 : 0), Math.sin(lf * 0.5) * c.top * 0.5 + Math.max(0, env) * 0.1);
+    c.top = c.top && dt < 0.2 && !s.dead ? damp(c.top, top, 60, dt) : top; c.hx = damp(c.hx, (lat * 0.022 * sway + shift * 0.018) * (1 - (s.dead ? 1 : 0)), 12, dt); const H = c.bones[0]; H.position.set(c.hx + Math.sin(ls2) * c.top, c.top * Math.cos(ls2) + (s.cling || s.air ? 0.2 : 0), Math.sin(lf * 0.5) * c.top * 0.5 + Math.max(0, env) * (und ? 0.1 : 0.19));
     c.secondary(dt, s); for (let i = 0; i < NB; i++) c.bones[i].rotation.set(cu[i * 3], cu[i * 3 + 1], cu[i * 3 + 2]);
     // hands that were on a gun leave it smoothly
     if (c.ikd) { c.hb = 0.16; c.ikd = 0; } if (c.hb > 0) { const w = smooth(0, 0.16, c.hb); for (const n of ARMS) if (c.hold?.[n]) c.b[n].quaternion.slerp(c.hold[n], w); c.hb -= dt; }
@@ -346,6 +348,18 @@ export class Character {
     }
   }
   // coat tails, rags and capes: damped springs pulled by the legs, the wind and the body's own movement
+  // The upper body rides the hips on a loose spring: it swings past every stop and turn, gives at each footfall and rolls on after a blow.
+  loosen(dt, s, lf, side, amp, free) {
+    const c = this, w = (c.lo ||= new Float32Array(8)), h = Math.min(dt, 0.033), a = c.act, yaw = c.root.rotation.y;
+    const yr = dt > 1e-4 ? Math.atan2(Math.sin(yaw - (c.ly ?? yaw)), Math.cos(yaw - (c.ly ?? yaw))) / dt : 0; c.ly = yaw;
+    if (c.step) w[5] += 0.5 * amp;
+    if (a && a.tr.hit && a.id !== c.struck && a.t >= a.tr.hit[0]) { c.struck = a.id; w[1] += a.tr.dur > 0.8 ? 0.7 : 1.5; w[5] += 0.8; }
+    const k = free * (1 - (c.aimW || 0) * 0.8), T = [lf * 1.5 * k, side * 1.2 * k, clamp(-yr * 0.03, -0.32, 0.32) * k];
+    for (const [i, t, f, d] of [[0, T[0], 130, 8], [2, T[1], 130, 8], [4, 0, 240, 13], [6, T[2], 110, 9]]) { w[i + 1] += ((t - w[i]) * f - w[i + 1] * d) * h; w[i] = clamp(w[i] + w[i + 1] * h, -0.45, 0.45); }
+    const [x, , z, , dip, , y] = w;
+    c.add('spine', x * 0.4 + dip * 0.5, y * 0.35, -z * 0.3); c.add('chest', x * 0.45 + dip * 0.6, y * 0.5, -z * 0.35); c.add('neck', -x * 0.35 - dip * 0.4, -y * 0.3, z * 0.2); c.add('head', -x * 0.35 - dip * 0.5, -y * 0.45, z * 0.3);
+    if (!a) for (const [q, m] of [['L', 1], ['R', -1]]) { c.add('arm' + q, x * 0.9 + y * m * 0.5, 0, -z * 0.5 + m * (Math.abs(y) * 0.3 + dip * 0.5)); c.add('fore' + q, -Math.abs(x) * 0.5 - dip * 0.9); }
+  }
   secondary(dt, s) {
     const c = this, cu = c.cur, P = c.root.position, yaw = c.root.rotation.y, h = Math.min(dt, 0.033); _e.copy(P).sub(c.lp); c.lp.copy(P); if (_e.lengthSq() > 4) _e.set(0, 0, 0); _e.multiplyScalar(1 / Math.max(dt, 1e-3)); const ca = Math.cos(yaw), sa = Math.sin(yaw), vz = (_e.x * sa + _e.z * ca) / c.scale, vx = (_e.x * ca - _e.z * sa) / c.scale; let dy = yaw - c.py; c.py = yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)) / Math.max(dt, 1e-3);
     const lx = cu[BI.thighL * 3], rx = cu[BI.thighR * 3], ls = cu[BI.shinL * 3], rs = cu[BI.shinR * 3], hip = cu[BI.hips * 3], wind = Math.sin(c.t * 2.1) * 0.03 + Math.sin(c.t * 5.3) * 0.015, drag = clamp(vz * 0.085, -0.4, 0.55), side = clamp(vx * 0.07, -0.3, 0.3), spin = clamp(dy * 0.035, -0.35, 0.35);

@@ -101,48 +101,48 @@ const TRAIL = { steel: new THREE.Color(0.3, 0.35, 0.4), rage: new THREE.Color(2.
 const LIGHT = {
   dusk: {
     fog: 0x526672,
-    den: 0.0147,
+    den: 0.0162,
     top: 0x172630,
     hor: 0x936658,
     gl: 1.14,
     fire: 1.83,
-    hemi: 1.52,
+    hemi: 1.2,
     hc: 0x9bb6c6,
     gc: 0x45352c,
-    sun: 2.5,
+    sun: 2.7,
     sc: 0xffc798,
     exp: 1.19,
-    env: 0.93
+    env: 0.76
   },
   late: {
     fog: 0x394b54,
-    den: 0.018,
+    den: 0.02,
     top: 0x0c1216,
     hor: 0x32444c,
     gl: 0.64,
     fire: 1.28,
-    hemi: 1.08,
+    hemi: 0.82,
     hc: 0x7490a0,
     gc: 0x1a1816,
     sun: 1.18,
     sc: 0x92a8b6,
     exp: 1.16,
-    env: 0.68
+    env: 0.52
   },
   night: {
-    fog: 0x22363f,
-    den: 0.019,
+    fog: 0x2f4956,
+    den: 0.027,
     top: 0x05080b,
-    hor: 0x142028,
+    hor: 0x101a21,
     gl: 0.2,
     fire: 1.55,
-    hemi: 1.12,
+    hemi: 0.84,
     hc: 0x86b0bf,
     gc: 0x121014,
-    sun: 0.68,
+    sun: 0.86,
     sc: 0x9cc2d0,
     exp: 1.38,
-    env: 0.42
+    env: 0.32
   },
   dawn: {
     fog: 0x8d8377,
@@ -1346,8 +1346,10 @@ export class Game {
         else if (P.face != null) P.yaw = turnTo(P.yaw, P.face, 14 * dt);
         const d = P.lock ? dist2(P.p, P.lock.p) - P.lock.r : 9,
           q = A.t < h + 0.03 && d > 0.75 ? A.tr.push * (P.lock ? clamp(d / 1.5, 0.4, 1.7) : 0.5) : 0;
-        P.v.x = damp(P.v.x, Math.sin(P.yaw) * q, 16, dt);
-        P.v.z = damp(P.v.z, Math.cos(P.yaw) * q, 16, dt);
+        // the feet keep moving a little under a swing, so an attack flows out of a walk and back into it
+        const drift = w ? sp * (P.sw.k === 'heavy' ? 0.16 : 0.3) : 0;
+        P.v.x = damp(P.v.x, Math.sin(P.yaw) * q + _d.x * drift, 16, dt);
+        P.v.z = damp(P.v.z, Math.cos(P.yaw) * q + _d.z * drift, 16, dt);
         // a heavy blow is heard as it falls, not while it is still being raised
         if (P.sw.k === 'heavy' && !P.sw.heard && A.t >= h - 0.15) {
           P.sw.heard = true;
@@ -3263,7 +3265,8 @@ export class Game {
     ));
     for (const q in a) {
       if (c[q].isColor) c[q].lerp(C3(a[q]), k);
-      else c[q] = lerp(c[q], a[q], k);
+      // thicker fog creeps in over the street instead of switching on
+      else c[q] = lerp(c[q], a[q], q === 'den' && k < 1 && z < 0 && a.den > c.den ? k * 0.15 : k);
     }
     g.scene.fog.color.copy(c.fog);
     g.scene.fog.density = c.den;
@@ -3289,7 +3292,7 @@ export class Game {
     }
     if (S.map) {
       // sea air: a little clearer than the city, except when the fog comes in
-      const thick = (S.night && omen(S.nights) === 'fog' ? 1.75 : 0.82) * (this.P.lamp ? 0.5 : 1) * (1 + 0.35 * (W.swell || 0));
+      const thick = (S.night && omen(S.nights) === 'fog' ? 1.35 : 0.8) * (this.P.lamp ? 0.5 : 1) * (1 + 0.35 * (W.swell || 0));
       this.air = lerp(this.air ?? thick, thick, k);
       g.scene.fog.density *= this.air;
     }

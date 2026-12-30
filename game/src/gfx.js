@@ -14,11 +14,11 @@ export const U = { uContact: { value:null }, uT: { value: 0 }, uFogC: { value: n
 
 /* ---------- procedural surfaces ---------- */
 export const TX = {};
-// Fog that thins with height, so rooftops and spires stand clear of the street haze.
+// Fog that thins with height, so rooftops and spires stand clear of the street haze, and lies thickest around the ankles.
 THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth; varying float vFogY;\n#endif';
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = -mvPosition.z; vFogY = dot(viewMatrix[1].xyz, mvPosition.xyz - viewMatrix[3].xyz);\n#endif';
 THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 fogColor; varying float vFogDepth; varying float vFogY; uniform float fogDensity;\n#endif';
-THREE.ShaderChunk.fog_fragment = '#ifdef USE_FOG\n float fd = fogDensity * mix(1., .4, smoothstep(3., 34., vFogY)); float fogFactor = 1. - exp(-fd * fd * vFogDepth * vFogDepth); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * mix(1., .55, smoothstep(2., 30., vFogY)), fogFactor * mix(1., .86, smoothstep(8., 40., vFogY)));\n#endif';
+THREE.ShaderChunk.fog_fragment = '#ifdef USE_FOG\n float fd = fogDensity * mix(1., .4, smoothstep(3., 34., vFogY)) * mix(1.45, 1., smoothstep(0., 2.2, vFogY)); float fogFactor = 1. - exp(-fd * fd * vFogDepth * vFogDepth); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * mix(1., .55, smoothstep(2., 30., vFogY)), fogFactor * mix(1., .86, smoothstep(8., 40., vFogY)));\n#endif';
 // Lamps as a real loop that skips any lamp out of reach. Three writes each lamp out in full, which took the graphics
 // driver over a second for every material, and shaded lamps that add nothing. No lamp here casts a real shadow.
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
