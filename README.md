@@ -37,7 +37,7 @@ Cross the bridge, light the safehouse, and survive three nights. Two hunters are
 - Spitters lob acid that pools on the ground. Brutes charge in a straight line and will go through a fence. Dodge a charge near a wall and they stun themselves.
 - Stalkers strike and run for the dark, and click before they come back. Some thralls only play dead: a real body turns to ash. Dread Knights go for your lamps and guns. From the second day something may track you, and a gun pointed at it keeps it back.
 - Each hunter has two workbench refits and can use one at a time.
-- Above 75% corruption hunger grows. Finishers feed it. Staying human makes dressings and allies stronger. At 100%, with 8 samples and one night survived, you can choose to Ascend.
+- Hunger starts at 75% corruption. Finishers reduce it. Staying human makes dressings and allies stronger. At 100%, with 8 samples and one night survived, you can choose to Ascend. Leap is available immediately. Feed three times while Ascended to unlock Mist and six times in total to unlock Climb.
 - Fire bottles burn a patch of ground. The crossbow is quiet and its bolts can be picked up again. Both are made in the satchel.
 
 - Open the map with M or J. Click an open street to mark it. The compass follows your waypoint until you reach it or clear it.

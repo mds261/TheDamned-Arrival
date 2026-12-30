@@ -242,3 +242,19 @@ test('staying human pays: better dressings and a crew that trusts you', () => {
   assert.deepEqual([at(0), at(30), at(80), at(0, true), at(80, true)].map(dressing), [70, 55, 28, 90, 28]);
   assert.ok(trust(at(0)) > trust(at(30)) && trust(at(30)) > trust(at(80)));
 });
+
+test('fence snapshots carry Live wire and older rows default to unwired', () => {
+  const G = session(), guest = session();
+  G.W.segs = [{ hp: 200, max: 260, lvl: 1, wire: 1 }];
+  G.nests = { list: [] };
+  G.props = { state: () => [] };
+  G.allies = [];
+  G.director.eventKind = () => null;
+  const segment = { lvl: 1, col: { on: true } };
+  guest.W.segs = [segment];
+  const { segs } = Coop.prototype.parts.call({ G });
+  Coop.prototype.apply.call({ G: guest }, { segs }, true);
+  assert.equal(segment.wire, 1);
+  Coop.prototype.apply.call({ G: guest }, { segs: [segs[0].slice(0, 5)] }, true);
+  assert.equal(segment.wire, 0);
+});

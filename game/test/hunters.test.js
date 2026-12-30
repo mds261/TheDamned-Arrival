@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
+import { Foe } from '../src/entities.js';
 import { HUNTERS, TEAM, WHO, WARD } from '../src/hunters.js';
 import { V } from '../src/util.js';
 
@@ -101,4 +102,40 @@ test('a refit only works for the hunter it was made for, and a chain grows, caps
   G.S.who = 'cole';
   G.S.kit = 'wire';
   assert.deepEqual(G.segCost(s)[0], { wood: 1, scrap: 1 });
+});
+
+test('Live wire requires a repair or rebuild and survives a later brace', () => {
+  const G = session('cole'), s = { hp: 260, max: 260, lvl: 0 };
+  G.boards = () => {};
+  G.W = { restamp() {} };
+  G.mend(s, true);
+  assert.ok(!s.wire);
+  s.hp -= 50;
+  G.mend(s, true);
+  assert.equal(s.wire, 1);
+  G.mend(s, false);
+  assert.equal(s.wire, 1);
+  Object.assign(s, { wire: 0, broken: true, hp: 0 });
+  G.mend(s, true);
+  assert.equal(s.wire, 1);
+  assert.equal(s.broken, false);
+});
+
+test('a charging brute takes Live wire damage and a lethal shock cannot turn into a stagger', () => {
+  const G = session('cole'), seg = { col: { y1: 2 }, hp: 260, wire: 1 };
+  G.W = { segs: [seg] };
+  G.party = () => [];
+  G.g = { puff() {}, sparks() {} };
+  G.shelterFence = (_, damage) => damage;
+  const brute = {
+    G, chg: { t: 1, d: V(1, 0, 0) }, p: V(), v: V(), hp: 14,
+    c: { world: () => V() },
+    step() { this.hitCol = seg.col; },
+    hurt(d) { this.dead = (this.hp -= d) <= 0; }
+  };
+  Foe.prototype.charge.call(brute, 1 / 30, {});
+  assert.equal(brute.hp, 0);
+  assert.equal(brute.slow, 1.2);
+  assert.ok(seg.hp < 260);
+  assert.notEqual(brute.st, 'stag');
 });

@@ -1,4 +1,5 @@
 import { clamp, V, dist2 } from './util.js';
+import { label } from './gamepad.js';
 import { KITS, whoIs } from './hunters.js';
 
 const stages = ['Human', 'Quickened', 'Half-blood', 'Turned', 'Ascended'];
@@ -7,8 +8,9 @@ const effects = [
   'Faster stamina recovery and longer senses. The crew no longer goes the extra mile.',
   'Regenerate outside combat. UV burns.',
   'Blades hit 35% harder and you heal fast. Hunger grows: feed with finishers. Dressings half work, UV sears, the crew keeps its distance.',
-  'All of Turned, claws do 30% less, blades drink, and N leaps, climbs or turns you to mist. Every gift costs hunger. UV burns worst of all.'
+  'All of Turned, 30% less claw damage and healing from blade hits. Every gift costs hunger. UV burns worst of all.'
 ];
+const effect = (n) => effects[n] + (n === 4 ? ` Use ${label('N')} to leap, climb or turn to mist.` : '');
 // Hunger only belongs to the Turned and the Ascended: full in about six minutes, never deadly by itself.
 export const HUNGER = { rate: 100 / 360, slow: 60, fed: 45 };
 export const hungry = (S) => stage(S) >= 3 && (S.hunger || 0) >= HUNGER.slow;
@@ -63,7 +65,7 @@ export function foretell(S, amount) {
   const to = { ...S, corruption: clamp((S.corruption || 0) + amount, 0, 100) };
   return stage(to) === stage(S)
     ? `Stays ${stages[stage(S)]} at ${Math.floor(to.corruption)}%.`
-    : `Becomes ${stages[stage(to)]} at ${Math.floor(to.corruption)}%: ${effects[stage(to)]}`;
+    : `Becomes ${stages[stage(to)]} at ${Math.floor(to.corruption)}%: ${effect(stage(to))}`;
 }
 export const inCrypt = (p) => p.x > 17 && p.x < 31 && p.z < -100 && p.z > -135;
 export const nextSite = (S) =>
@@ -122,7 +124,7 @@ export function infect(G, amount) {
   if (stage(S) !== before) {
     bloodSkin(G.P.c, stage(S));
     G.ui.news(bloodLabel(S));
-    G.ui.toast(effects[stage(S)]);
+    G.ui.toast(effect(stage(S)));
     G.a.play(amount > 0 ? 'growl' : 'heal', G.P.p);
     G.g.puff(G.P.p.clone().add(V(0, 1, 0)), 20, {
       c: amount > 0 ? [2, 0.08, 0.02] : [0.13, 0.82, 0.8],
@@ -440,7 +442,7 @@ export function renderDistrict(G, refresh) {
   };
   title(
     'Corruption · ' + bloodLabel(S),
-    effects[stage(S)] + (stage(S) >= 3 ? ` Hunger ${Math.floor(S.hunger || 0)}%.` : '') + ' Stages change at 25, 50 and 75%.'
+    effect(stage(S)) + (stage(S) >= 3 ? ` Hunger ${Math.floor(S.hunger || 0)}%.` : '') + ' Stages change at 25, 50 and 75%.'
   );
   option(
     'Embrace · +25%',
@@ -470,7 +472,7 @@ export function renderDistrict(G, refresh) {
   if (stage(S) === 3 && !S.ascended)
     option(
       'Ascend',
-      `At 100%, with 8 samples and one night survived. ${S.samples} / 8. ${effects[4]} Suppress at any time to come back.`,
+      `At 100%, with 8 samples and one night survived. ${S.samples} / 8. ${effect(4)} Suppress at any time to come back.`,
       'Ascend',
       S.corruption >= 100 && S.samples >= 8 && S.nights > 0,
       () => {

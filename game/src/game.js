@@ -1187,7 +1187,7 @@ export class Game {
     const w = this.wish(_d),
       heavy = Boolean(GUNS[P.gun].power),
       // a heavy weapon is always up, except on the run
-      aim = (this.rd || this.shotBuffer > 0 || (heavy && (this.md || !K.ShiftLeft))) && !P.sw && !this.busy();
+      aim = !(P.mist > 0) && (this.rd || this.shotBuffer > 0 || (heavy && (this.md || !K.ShiftLeft))) && !P.sw && !this.busy();
     P.aim = damp(P.aim, aim ? 1 : 0, 13, dt);
     if (P.aim < 0.01) P.aim = 0;
     P.crouch = damp(P.crouch, P.wantC ? 1 : 0, 10, dt);
@@ -1791,7 +1791,7 @@ export class Game {
     this.co.send({ t: 'seg', i: this.W.segs.indexOf(s), w: wire ? 1 : 0 });
   }
   mend(s, wire) {
-    if (wire) s.wire = 1;
+    if (wire && (s.broken || s.hp < s.max * 0.97)) s.wire = 1;
     this.a.play('hammer', V(s.x, 1, s.z));
     if (s.broken) {
       s.broken = false;
@@ -2233,7 +2233,7 @@ export class Game {
               pr.push({
                 k: 'B',
                 t: c[1],
-                s: cost(c[0], (k) => this.have(k)) + ` &nbsp; ${Math.ceil(s.hp)}/${s.max}`,
+                s: cost(c[0], (k) => this.have(k)) + ` &nbsp; ${Math.ceil(s.hp)}/${s.max}` + (s.wire ? ' · Live wire' : ''),
                 no: !this.can(c[0])
               });
               build = { id: 'f' + s.n + s.lvl, f: () => this.doSeg(s), d: this.is('cole') && (s.broken || s.hp < s.max * 0.97) ? 0.525 : 0.7 };
