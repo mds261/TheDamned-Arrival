@@ -6,6 +6,7 @@ import { V, clamp, lerp, rng, noise2, dist2 } from './util.js';
 import { Batch, MAT, groundMat, U, flat } from './gfx.js';
 import { bake, charMaterial } from './characters.js';
 import * as city from './city.js';
+import * as props from './props.js';
 import { dress, flameMesh } from './dressing.js';
 import { sacGeo } from './kit.js';
 import { staging } from './staging.js';
@@ -117,37 +118,11 @@ export class World {
   // walls: each face gets floors of recessed windows with real trim
   building(...a) { city.building(this, ...a); }
   car(...a) { city.car(this, ...a); }
-  truck(x, z, ry, c = 0x4a4d3c) {
-    const B = this.B, M = new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z), put = (m, g, px, py, pz, col, rx = 0, rz = 0) => { const q = g.clone().applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, 0, rz)).setPosition(px, py, pz)).applyMatrix4(M); B.add(m, q, new THREE.Color(col)); }, bx = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-    const hull = (pts, w) => { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(...p))); const e = new THREE.ExtrudeGeometry(s, { depth: w - .1, bevelEnabled: true, bevelSize: .05, bevelThickness: .05, bevelSegments: 1 }); e.translate(0, 0, -w / 2 + .05); e.rotateY(-PI / 2); const uv = e.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .3, uv.getY(i) * .3); return e; };
-    put('metal', hull([[-3, .8], [-3, 2.5], [-2.6, 2.75], [.6, 2.75], [1.3, 1.95], [2.9, 1.75], [3.1, 1.3], [3.05, .8]], 2.3), 0, 0, 0, c); put('dark', bx(2, .35, 5.6), 0, .62, 0, 0x151614); put('metal', bx(1.1, .5, 1.1), 0, 3, -1, c); put('metal', new THREE.CylinderGeometry(.04, .05, 1.5, 8), 0, 3.1, .2, 0x222222, PI / 2); put('glass', bx(1.9, .55, .04), 0, 2.36, .98, 0xffffff, -.86); put('dark', bx(1.3, .5, .1), 0, 1.35, 3.1, 0x101010); put('dark', bx(2.4, .25, .2), 0, .85, 3.15, 0x1a1a18);
-    // Vented rear hatch, step, marker lights and wraparound armour.
-    put('metal',bx(2.36,.18,.3),0,.78,-3.11,0x454846);
-    put('metal',bx(1.48,1.52,.08),0,1.65,-3.06,0x58594a);
-    for (let i=0;i<5;i++) put('dark',bx(1.18,.035,.08),0,1.72+i*.095,-3.115,0x141715);
-    for (const side of [-1,1]) {
-      put('lit',bx(.22,.088,.045),side*.965,1.05,-3.075,new THREE.Color(1.8,.042,.01));
-      put('metal',bx(.05,1.53,.05),side*.71,1.65,-3.125,0x2d332d);
-      put('metal',bx(.22,.11,5.86),side*1.2,1.17,0,0x51594f);
-      for(let i=0;i<6;i++) put('dark',bx(.025,.057,.052),side*1.215,1.8,-2.05+.172*i,0x1d2120);
-    }
-    for (const q of [1, -1]) { put('glass', bx(.03, .45, .8), q * 1.17, 2.2, .1, 0xffffff); for (const w of [2.1, -.7, -2]) { put('dark', new THREE.CylinderGeometry(.56, .56, .36, 26), q * 1.05, .56, w, 0x0c0c0c, 0, PI / 2); put('metal', new THREE.CylinderGeometry(.3, .24, .4, 16), q * 1.05, .56, w, c, 0, PI / 2); put('metal', new THREE.CylinderGeometry(.1, .1, .44, 10), q * 1.05, .56, w, 0x2a2c28, 0, PI / 2); for (let i = 0; i < 6; i++) put('metal', new THREE.CylinderGeometry(.022, .022, .42, 5), q * 1.05, .56 + Math.sin(i * 1.047) * .17, w + Math.cos(i * 1.047) * .17, 0x777770, 0, PI / 2); } put('metal', bx(.04, .6, 1.1), q * 1.18, 1.6, -1.6, 0x3c3f32); put('lit', bx(.22, .18, .05), q * .85, 1.45, 3.12, new THREE.Color(.1, .1, .1)); } this.col(x, z, 2.5, 6.3, 2.7, { rot: ry });
-  }
+  truck(x, z, ry, c) { props.truck(this, x, z, ry, c); this.col(x, z, 2.5, 6.3, 2.7, { rot: ry }); }
   barrier(x, z, ry, red = 1) { const s = this.barS ||= (() => { const p = new THREE.Shape([[-.32, 0], [.32, 0], [.32, .16], [.14, .42], [.1, .95], [-.1, .95], [-.14, .42], [-.32, .16]].map(a => new THREE.Vector2(...a))); const g = new THREE.ExtrudeGeometry(p, { depth: 2.2, bevelEnabled: false }); g.translate(0, 0, -1.1); g.rotateY(PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .3, uv.getY(i) * .3); return g; })(); this.B.geo('concrete', s, x, 0, z, { ry, c: red ? 0xc22a1a : 0xd8d8d4 }); this.col(x, z, 2.2, .5, .95, { rot: ry }); }
-  crate(x, z, s = .9, ry = 0, y = 0, c = 0xa89880) { const B = this.B; B.box('wood', x, y, z, s, s, s, c, ry); for (const q of [0, s - .1]) B.box('wood', x, y + q, z, s + .06, .1, s + .06, 0x6e6354, ry); this.col(x, z, s, s, y + s, { rot: ry, y0: y }); }
+  crate(x, z, s = .9, ry = 0, y = 0, c = 0xa89880) { props.crate(this, x, y, z, s, s, s, ry, c); this.col(x, z, s, s, y + s, { rot: ry, y0: y }); }
   barrel(x, z, c = 0x6b3a2a, burn) { this.B.geo('metal', new THREE.CylinderGeometry(.3, .3, .9, 14), x, .45, z, { c }); for (const y of [.02, .3, .6, .88]) this.B.geo('metal', new THREE.TorusGeometry(.3, .018, 5, 16), x, y, z, { rx: PI / 2, c: 0x444444 }); this.col(x, z, .55, .55, .9); if (burn) this.fire(x, .8, z, .62, { smoke: 0 }); }
-  rubble(x, z, r, n, mat = 'concrete') {
-    const R = this.R;
-    for(let i=0;i<n;i++){
-      const a = R()*7, d = Math.sqrt(R())*r, s = R.range(.06,.34)*(1.18-d/r*.6);
-      const g = new THREE.IcosahedronGeometry(1,0);
-      g.scale(s*R.range(.65,1.18),s*.46,s*R.range(.5,.87));
-      const c = new THREE.Color(i%6 === 0 ? 0x6e4636 : 0x5e5f5a).multiplyScalar(R.range(.36,.95));
-      g.rotateY(R()*7).rotateX(R.range(-.36,.36)).rotateZ(R.range(-.31,.31));
-      g.translate(x+Math.cos(a)*d,s*.16,z+Math.sin(a)*d);
-      this.B.add(mat,g,c);
-    }
-  }
+  rubble(x, z, r, n, mat) { props.rubble(this, x, z, r, n, mat); }
   tree(x, z, h = 7) { const R = this.R, B = this.B, br = (p, d, l, r, n) => { const e = p.clone().addScaledVector(d, l), g = new THREE.CylinderGeometry(r * .62, r, l, n > 2 ? 7 : 4), q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d); g.applyMatrix4(new THREE.Matrix4().compose(p.clone().lerp(e, .5), q, V(1, 1, 1))); B.add('bark', g, new THREE.Color(0x6a635c)); if (n) for (let i = 0; i < (n > 2 ? 3 : 2); i++) br(e, d.clone().add(V(R.range(-.75, .75), R.range(-.1, .5), R.range(-.75, .75))).normalize(), l * R.range(.6, .8), r * .6, n - 1); }; br(V(x, -.1, z), V(R.range(-.1, .1), 1, R.range(-.1, .1)).normalize(), h * .34, h * .032, 4); this.col(x, z, .45, .45, 5); }
   fenceTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.strokeStyle = '#b5babd'; x.lineWidth = 5; for (let i = -1; i < 3; i++) { x.beginPath(); x.moveTo(i * 64, 0); x.lineTo(i * 64 + 128, 128); x.moveTo(i * 64 + 128, 0); x.lineTo(i * 64, 128); x.stroke(); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = 1000; t.anisotropy = 8; return t; }
   fenceMesh(L, h = 3.2) { this.fMat ||= new THREE.MeshStandardMaterial({ map: this.fenceTex(), alphaTest: .32, side: 2, roughness: .4, metalness: .8, color: 0x9aa2a6 }); this.pMat ||= new THREE.MeshStandardMaterial({ color: 0x6f767a, roughness: .4, metalness: .85 }); const g = new THREE.Group(), pg = new THREE.PlaneGeometry(L, h), uv = pg.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * L / .32, uv.getY(i) * h / .32); const p = new THREE.Mesh(pg, this.fMat); p.position.y = h / 2; p.castShadow = true; g.add(p); const n = Math.max(1, Math.round(L / 3)); for (let i = 0; i <= n; i++) { const q = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, h + .1, 8), this.pMat); q.position.set(-L / 2 + L * i / n, h / 2, 0); q.castShadow = true; const a = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .7, 6), this.pMat); a.position.set(-L / 2 + L * i / n, h + .28, .2); a.rotation.x = .65; g.add(q, a); } for (const y of [.1, h]) { const q = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, L, 6), this.pMat); q.rotation.z = PI / 2; q.position.y = y; g.add(q); } g.add(this.wire(L, h + .45, .22)); return flat(g); }

@@ -69,12 +69,23 @@ export function carParts(type = 'sedan', paint = 0x3b4148, { police = false, med
     const half = [[w * 0.86, sill], [w * 0.985, Math.max(sill + 0.05, a)], [w * 1.01, Math.max(sill + 0.2, a + 0.02)], [w * 1.005, Math.max(lerp(sill, t, 0.62), a + 0.03)], [w * 0.985, t - 0.085 - e * 0.03], [w * 0.93, t - 0.02 - e * 0.05], [w * 0.62, t + cr * 0.6 - e * 0.03], [0, t + cr - e * 0.02]]; half[0][1] = lo;
     return [...half.map(([x, y]) => [x, y, z]), ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y, z])];
   });
-  out.push(['paint', loft(rows, { caps: true, colour: tone }).applyMatrix4(new THREE.Matrix4()), null]);
+  const skin = police || medic ? 'paint' : 'worn';
+  out.push([skin, loft(rows, { caps: true, colour: tone }), null]);
+  // shut lines, bonnet creases and wipers follow the pressed metal
+  const skinY = (u, z) => { const w = wide(z), e = smooth(0.9, 1, Math.abs(z) / H), a = Math.abs(u), cr = 0.045 * (1 - e), t = top(z); return a < w * 0.62 ? lerp(t + cr - e * 0.02, t + cr * 0.6 - e * 0.03, a / (w * 0.62)) : lerp(t + cr * 0.6 - e * 0.03, t - 0.02 - e * 0.05, (a - w * 0.62) / (w * 0.31)); };
+  const seam = (list, d = 0.008, m = 'dark', c = 0x050505, up = 0.001) => { for (let i = 1; i < list.length; i++) { const A = V(list[i - 1][0], skinY(...list[i - 1]) + up, list[i - 1][1]), Bv = V(list[i][0], skinY(...list[i]) + up, list[i][1]), v = Bv.clone().sub(A), g = new THREE.CylinderGeometry(d / 2, d / 2, v.length() * 1.02, 5); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), v.normalize())); A.lerp(Bv, 0.5); put(m, g, A.x, A.y, A.z, c); } };
+  const span = (a, b, n, f) => Array.from({ length: n + 1 }, (_, i) => f(lerp(a, b, i / n)));
+  if (type !== 'van') {
+    for (const s of [1, -1]) { seam(span(K.cowl + 0.1, H - 0.2, 7, (z) => [s * wide(z) * 0.86, z])); }
+    seam(span(-0.86, 0.86, 8, (u) => [u * wide(H - 0.2), H - 0.2])); seam(span(-0.86, 0.86, 8, (u) => [u * wide(K.cowl + 0.1), K.cowl + 0.1]), 0.03);
+    if (type === 'sedan') seam(span(-0.86, 0.86, 8, (u) => [u * wide(K.back - 0.06), K.back - 0.06]));
+    for (const s of [1, -1]) put('dark', box(0.5, 0.012, 0.018), s * 0.3 - 0.06, K.belt + 0.075, K.cowl - 0.05, 0x080808, 0, 0.1, 0.05);
+  }
   // greenhouse: a glass shell, a painted roof skin and pillars
   const gz = type === 'van' ? [0.05, 0.5, K.ws, lerp(K.ws, K.cowl, 0.5), K.cowl] : [K.back, lerp(K.back, K.rs, 0.5), K.rs, lerp(K.rs, K.ws, 0.33), lerp(K.rs, K.ws, 0.66), K.ws, lerp(K.ws, K.cowl, 0.5), K.cowl], lift = (z) => (z < K.rs ? smooth(K.back - 0.12, K.rs + 0.05, z) : z > K.ws ? smooth(K.cowl + 0.12, K.ws - 0.05, z) : 1), hw = (z) => wide(z) * 0.93;
   const sec = (z, k = 0) => { const l = lift(z), y0 = top(z) - 0.03, y1 = lerp(y0, K.roof, l) + k, w0 = hw(z) + k, w1 = lerp(w0, wide(z) * 0.72 + k, l); const h = [[w0, y0], [lerp(w0, w1, 0.5) + 0.012, lerp(y0, y1, 0.52)], [w1, y1 - 0.055 * l], [w1 * 0.86, y1 - 0.012], [0, y1 + 0.02]]; return [...h.map(([x, y]) => [x, y, z]), ...h.slice(0, -1).reverse().map(([x, y]) => [-x, y, z])]; };
   out.push(['glass', loft(gz.map((z) => sec(z)), { caps: true }), col(0xffffff)]);
-  const rz = [K.rs - 0.05, ...[0.2, 0.5, 0.8].map((t) => lerp(K.rs, K.ws, t)), K.ws + 0.05]; out.push(['paint', loft(rz.map((z) => sec(clamp(z, K.rs, K.ws), 0.014).slice(2, 7).map((p) => [p[0], p[1], z])), { colour: tone }), null]);
+  const rz = [K.rs - 0.05, ...[0.2, 0.5, 0.8].map((t) => lerp(K.rs, K.ws, t)), K.ws + 0.05]; out.push([skin, loft(rz.map((z) => sec(clamp(z, K.rs, K.ws), 0.014).slice(2, 7).map((p) => [p[0], p[1], z])), { colour: tone }), null]);
   if (type === 'van') { const q = [K.back, lerp(K.back, K.rs, 0.5), K.rs, -1.6, -0.8, 0.12]; out.push(['paint', loft(q.map((z) => sec(z, 0.012)), { caps: true, colour: tone }), null]); for (const s of [1, -1]) put('glass', box(0.62, 0.5, 0.02), s * 0.36, 1.72, K.back - 0.05); put('dark', box(0.02, 1.5, 0.03), 0, 1.3, K.back - 0.09, 0x080808); }
   const strut = (z0, z1, w = 0.07) => { for (const s of [1, -1]) { const a = sec(z0, 0.012)[0], b = sec(z1, 0.012)[2], A = V(a[0] * s, a[1], z0), Bv = V(b[0] * s, b[1], z1), d = Bv.clone().sub(A), g = box(0.03, d.length() + 0.05, w); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize())); g.translate(...A.add(Bv).multiplyScalar(0.5).toArray()); out.push(['paint', g, base.clone().multiplyScalar(medic ? 1 : 0.8)]); } };
   strut(K.cowl, K.ws, 0.08); strut(lerp(K.rs, K.ws, 0.5), lerp(K.rs, K.ws, 0.5), 0.09); if (type !== 'van') strut(K.back + 0.05, K.rs, 0.16); if (type === 'van' || type === 'wagon') { if (type !== 'van') strut(-1.2, -1.2, 0.1); if (medic) for (const s of [1, -1]) put('paint', box(0.012, 0.16, 4.1), s * (K.W + 0.02), 0.92, -0.2, 0x8a100c); }

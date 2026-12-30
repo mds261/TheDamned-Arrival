@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { V, rng } from './util.js';
 import * as K from './kit.js';
 import { bench, cable, cross, sandbags, candles } from './dressing.js';
+import { barricade } from './props.js';
 
 const PI = Math.PI;
 const cyl = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, n);
@@ -576,16 +577,7 @@ function wilds(W) {
   W.flare(-6, 105.6);
   // gaps in the old streets
   const B = W.B;
-  for (const [x, z, r] of [[-1.6, 14, 0.7], [2.6, -28, 2.2], [-1.4, -52, 0.4], [-30, -31, 1.9], [38, 13, 0.3], [-66, 1.4, 1.2], [76, -1.2, 0.8], [26, 1.5, 1.7]]) {
-    const f = frame(W, x, z, r);
-    // a barricade somebody pulled together from furniture
-    f.box('wood', -0.7, 0, 0, 1.1, 0.95, 0.5, 0x5e4a36, 0, 0.08);
-    f.box('wood', 0.55, 0, 0.15, 0.9, 0.5, 0.9, 0x6b5540, 0.2);
-    f.box('wood', 0.5, 0.52, 0.1, 1.3, 0.08, 0.7, 0x4f3e2e, 0.1, -0.18);
-    f.box('sheet', -0.2, 0.9, 0, 1.5, 0.12, 0.7, 0x4a4840, 0.1, 0.12);
-    f.box('metal', 1.15, 0, -0.35, 0.05, 1.1, 0.05, 0x55585a, 0.3);
-    f.col(0, 0, 2.2, 0.8, 0.95);
-  }
+  for (const [x, z, r] of [[-1.6, 14, 0.7], [2.6, -28, 2.2], [-1.4, -52, 0.4], [-30, -31, 1.9], [38, 13, 0.3], [-66, 1.4, 1.2], [76, -1.2, 0.8], [26, 1.5, 1.7]]) barricade(W, x, z, r);
   for (const [x, z] of [[0.6, 2.8], [-3, -64], [-13, -78], [15, -77], [40, 16], [-70, -2.6]]) for (let i = 0; i < 9; i++) B.box(R.pick(['wood', 'sheet', 'dark']), x + R.range(-2, 2), 0.01, z + R.range(-2, 2), R.range(0.15, 0.6), R.range(0.02, 0.14), R.range(0.1, 0.4), R.pick([0x5a4a3a, 0x6a6458, 0x3a3c3e, 0x7a6a50]), R() * 3);
 }
 
