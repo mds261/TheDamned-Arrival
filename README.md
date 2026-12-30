@@ -35,6 +35,9 @@ Cross the bridge, light the safehouse, and survive three nights. Two hunters are
 - Choose Story, Hunter or Damned difficulty in Settings.
 - Light blows, parries, close dodges, gun kills and finishers fill the Fury bar. Press Y when it is full to trigger Red Harvest, Last Train or Graveyard Shift, depending on your hunter.
 - Spitters lob acid that pools on the ground. Brutes charge in a straight line and will go through a fence. Dodge a charge near a wall and they stun themselves.
+- Stalkers strike and run for the dark, and click before they come back. Some thralls only play dead: a real body turns to ash. Dread Knights go for your lamps and guns. From the second day something may track you, and a gun pointed at it keeps it back.
+- Each hunter has two workbench refits and can use one at a time.
+- Above 75% corruption hunger grows. Finishers feed it. Staying human makes dressings and allies stronger. At 100%, with 8 samples and one night survived, you can choose to Ascend.
 - Fire bottles burn a patch of ground. The crossbow is quiet and its bolts can be picked up again. Both are made in the satchel.
 
 - Open the map with M or J. Click an open street to mark it. The compass follows your waypoint until you reach it or clear it.
@@ -42,7 +45,7 @@ Cross the bridge, light the safehouse, and survive three nights. Two hunters are
 - Interrupt a Screamer by landing a hit while its call meter fills. At night a successful call speeds up nearby enemies for five seconds.
 - Click inventory stacks in the safehouse to move them into storage. Click stored supplies to take them out. Crafting there draws from storage first.
 - The soundtrack follows what you are doing: quiet pieces while you explore, full tracks for fights, sieges and bosses. It was made for this game by the project owner.
-- Use the settings menu to adjust brightness, music, camera motion and lightning. You can also turn severed limbs off there.
+- Use the settings menu to adjust brightness, music, voices, camera motion and lightning. You can also turn severed limbs off there.
 
 ## Run locally
 
@@ -116,6 +119,7 @@ For optional performance diagnostics, open the game with `?perf=1`. See [Measuri
 | Satchel, crafting and skills | Tab or I |
 | Map and field journal | M or J |
 | Hunter sense, flashlight, ally orders | X, T, Z |
+| Blood gift, once Ascended | N |
 | Pause and settings | P or Esc |
 
 Near enemies, or while aiming, dodging sideways or backward is a short quick step that keeps you facing them. Dodging forward, sprinting, or dodging with no danger near is a roll. Both cost the same stamina and protect you for the same time.
@@ -148,6 +152,7 @@ Xbox, PlayStation, Switch Pro and other standard controllers work over USB or Bl
 | Search, talk, climb, revive, or reload | X | Square |
 | Silent kill, leap kill, finisher, or next gun | Y | Triangle |
 | Fury, hunter sense | L3 + R3, R3 | L3 + R3, R3 |
+| Blood gift, once Ascended | Hold R3 | Hold R3 |
 | Use a dressing | D-pad up | D-pad up |
 | Build, brace or repair (hold), or change blade | D-pad down | D-pad down |
 | Throw, change what you throw (hold) | D-pad right | D-pad right |

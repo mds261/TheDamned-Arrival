@@ -45,3 +45,20 @@ A short automated pass moved the invulnerable test hunter east in 24 position st
 | Saint 09 siege, 12 live foes | 23 | 0.23 | 4,049.8 | 9,316.4 | 10,316.3 | 979 |
 
 The warm, in-session Hold the Line launch took 15,482 ms to first render and control. Both scenes ended at 480 × 270 internally. These short samples include extreme software-renderer stalls. Repeat on a physical GPU before making quality or framerate decisions.
+
+## Hardware runs
+
+Windows 11, Intel Core i5-1155G7, Intel Iris Xe (ANGLE Direct3D 11), 12 GB, Chrome 159 headless with GPU, 1920 × 1080 output, motion effects off, one run per column. "Before" is the build this diagnostics page was written for. The siege has 36 live foes.
+
+| Measure | Before, Medium | After, Medium | After, Auto (chose Low) |
+| --- | ---: | ---: | ---: |
+| New Game to control, cold | 24.9 s | 13.9 s | 9.7 s |
+| Longest freeze while starting | 13.9 s | 1.2 s | 1.2 s |
+| Continue to control | 6.5 s | 5.7 s | 5.5 s |
+| Bridge, mean FPS | 15 | 24.0 | 30.9 |
+| Bridge, median / p95 ms | 50 / 100 | 33.4 / 83.2 | 33.2 / 50.0 |
+| Siege, mean FPS | 20.5 | 32.5 | 39.8 |
+| Siege, median / p95 ms | 49.9 / 66.7 | 33.2 / 49.9 | 32.9 / 33.4 |
+| Internal size, siege | n/a | 1020 × 573 | 1100 × 618 |
+
+The internal size falls when frames are late, so Medium trades sharpness for speed on this chip. The remote timeout did not reproduce. A PC with a dedicated card has not been measured.

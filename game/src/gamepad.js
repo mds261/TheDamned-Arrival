@@ -33,7 +33,7 @@ export const padKeys = () =>
     ['Move, look', 'LS, RS'], ['Sprint', 'L3'], ['Crouch', 'B'], ['Dodge, climb over', 'A'],
     ['Axe attack', 'RT'], ['Heavy axe attack', 'RB'], ['Parry', 'LB'], ['Aim gun', 'LT'], ['Fire while aiming', 'RT'],
     ['Use, loot, revive, or reload', 'X'], ['Finish, silent kill, leap, or next gun', 'Y'],
-    ['Fury, when the bar is full', 'L3 + R3'], ['Hunter sense', 'R3'],
+    ['Fury, when the bar is full', 'L3 + R3'], ['Hunter sense', 'R3'], ['Blood gift, once Ascended', 'Hold R3'],
     ['Use dressing', 'D-pad ↑'], ['Throw', 'D-pad →'], ['Purge charge or fire bottle', 'Hold D-pad →'],
     ['Flashlight', 'D-pad ←'], ['Orders for your allies', 'Hold D-pad ←'],
     ['Build or repair, or change blade', 'D-pad ↓'], ['Satchel, craft, skills', 'VIEW'], ['Map and journal', 'Hold VIEW'], ['Pause', 'MENU']
