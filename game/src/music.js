@@ -16,11 +16,11 @@ export const CUES = {
   warlord: { f: 'lurch-1', from: 145.5, loop: [37.05, 189.06], vol: 0.55 },
   end: { f: 'lurch-1', from: 190, to: 222.5, vol: 0.5 },
   // Harrow House: nothing but unease, until the one under the roof wakes and the band comes in on the beat
-  house: { f: 'uneven-1', from: 0, loop: [0, 129], vol: 0.26, soft: 1 },
-  upstairs: { f: 'uneven-2', from: 0, loop: [0, 150], vol: 0.28, soft: 1 },
-  door: { f: 'door', from: 0, loop: [0, 106], vol: 0.26, soft: 1 },
+  house: { f: 'uneven-1', from: 0, loop: [0, 129], vol: 0.34, soft: 1 },
+  upstairs: { f: 'uneven-2', from: 0, loop: [0, 150], vol: 0.36, soft: 1 },
+  door: { f: 'door', from: 0, loop: [0, 106], vol: 0.36, soft: 1 },
   // a cut from lurch-2 that starts on the first blow, so it needs no seeking and loads quickly
-  risen: { f: 'risen', from: 0, to: 50, vol: 0.62, hit: 1 }
+  risen: { f: 'risen', from: 0, to: 50, vol: 0.9, hit: 1 }
 };
 const CALM = ['calm1', 'calm2', 'calm3', 'calm4', 'calm5'];
 

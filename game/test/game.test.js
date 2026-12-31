@@ -6,7 +6,7 @@ import { BLADES } from '../src/arsenal.js';
 import { World } from '../src/world.js';
 import { V } from '../src/util.js';
 import { RECIPES, FOES } from '../src/data.js';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { cleanCode, cleanName, makeCode, packet, packets } from '../src/link.js';
 import { Coop, Stream, pose, unpose } from '../src/coop.js';
 import { dodgeKind, dodgeSpeed, heading, ROLL_TIME, steer, travel } from '../src/motion.js';
@@ -203,7 +203,8 @@ test('every music cue has a file, loops inside it, and follows the action', () =
     removeAttribute() {}
   };
   for (const [name, c] of Object.entries(CUES)) {
-    assert.ok(existsSync(new URL(`../audio/${c.f}.m4a`, import.meta.url)), name);
+    // silence packs down to almost nothing
+    assert.ok(statSync(new URL(`../audio/${c.f}.m4a`, import.meta.url)).size > 2e5, name);
     if (c.loop) assert.ok(c.loop[0] < c.loop[1] && c.loop[1] < 217, name);
   }
   const m = new Music({ vol: 0.8, musv: 1 });
