@@ -126,7 +126,7 @@ export class Audio {
       S.next += beat; S.n++; if (S.n % 16 === 0) { S.bar++; if (want !== S.lvl) { S.bar = 0; S.lvl = want > S.lvl ? want : Math.max(want, S.lvl - 1); } } else if (want > S.lvl && S.n % 4 === 0) { S.lvl = want; S.n = 0; S.bar = 0; }
     }
   }
-  tick(dt, { cam, danger = 0, inside = false, gen = null, hp = 1, boss = false, siege = false, film = false, cue = null, night = 0 }) {
+  tick(dt, { cam, danger = 0, inside = false, gen = null, hp = 1, boss = false, siege = false, film = false, cue = null, night = 0, hush = false }) {
     this.music.set(cue, { night, duck: hp <= 0 ? .25 : this.speech.talking ? .45 : film && cue !== 'end' ? .8 : 1 });
     if (!this.x) return;
     this.cam = cam; cam.updateMatrixWorld();
@@ -135,7 +135,7 @@ export class Audio {
     const fx = -e[8], fy = -e[9], fz = -e[10], ux = e[4], uy = e[5], uz = e[6];
     if (l.forwardX) { l.forwardX.value = fx; l.forwardY.value = fy; l.forwardZ.value = fz; l.upX.value = ux; l.upY.value = uy; l.upZ.value = uz; } else l.setOrientation(fx, fy, fz, ux, uy, uz);
     this.tension += (danger - this.tension) * (1 - Math.exp(-dt * .9)); const t = this.x.currentTime, T = this.tension, k = (p, v) => p.setTargetAtTime(v, t, .3); k(this.rain1.G.gain, inside ? .008 : .055); k(this.rain2.G.gain, inside ? .05 : .05); k(this.rvg.gain, inside ? .55 : .2); k(this.wind.b.frequency, 200 + Math.sin(t * .23) * 90 + Math.sin(t * .61) * 50); this.dr.forEach((d, i) => { k(d.b.frequency, 130 + T * 620); if (i > 2) k(d.G.gain, d.g + (i === 5 ? .028 : .022) * T); }); 
-    const rec = this.music.playing; k(this.mus.gain, rec ? 0 : (.36 + T * .2) * (this.musv ?? 1)); if (!rec) this.score(0, T, film);
+    const rec = this.music.playing; k(this.mus.gain, rec || hush ? 0 : (.36 + T * .2) * (this.musv ?? 1)); if (!rec) this.score(0, T, film);
     if (gen) { this.gt = (this.gt || 0) - dt; if (this.gt <= 0) { this.gt = .09; this.tone(gen, { f: 74, f2: 58, t: .08, g: .09, type: 'square', wet: .05 }); } } if (hp < .3 && hp > 0) { this.ht = (this.ht || 0) - dt; if (this.ht <= 0) { this.ht = .85; this.play('heart'); } }
   }
 }

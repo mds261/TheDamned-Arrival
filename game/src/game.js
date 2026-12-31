@@ -3529,7 +3529,7 @@ export class Game {
     // a fight keeps its music for a while after the last enemy drops, so it does not flicker on and off
     this.fightT = near ? 9 : Math.max(0, (this.fightT || 0) - rdt);
     this.a.tick(rdt, {
-      cue: this.outro ? 'end' : this.boss && !this.boss.dead ? (this.boss.k === 'warlord' ? 'warlord' : 'boss') : S.night ? 'siege' : this.fightT > 0 ? 'fight' : 'calm',
+      cue: this.outro ? 'end' : S.house ? this.houseCue() : this.boss && !this.boss.dead ? (this.boss.k === 'warlord' ? 'warlord' : 'boss') : S.night ? 'siege' : this.fightT > 0 ? 'fight' : 'calm',
       night: S.nights,
       cam: this.g.cam,
       danger: this.boss && !this.boss.dead ? 1 : clamp(near / 5 + (near ? 0.3 : 0) + (S.night ? 0.25 : 0)),
@@ -3537,6 +3537,7 @@ export class Game {
       boss: Boolean(this.boss && !this.boss.dead),
       siege: Boolean(S.night),
       film: Boolean(this.movie),
+      hush: Boolean(S.house && S.hs === 6),
       gen: this.W.gen.on && dist2(P.p, this.W.gen) < 40 ? V(0, 1, 80) : null,
       hp: P.hp / P.max
     });

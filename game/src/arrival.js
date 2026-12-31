@@ -57,6 +57,7 @@ export const arrival = {
     this.eyes = null;
     this.burnK = this.omenT = this.rockT = this.failT = 0;
     W.fail = 1;
+    this.risen = false;
     this.flight = null;
     this.quiet = 12;
     W.force = null;
@@ -203,6 +204,12 @@ export const arrival = {
       o.visible = false;
       E.done?.();
     }
+  },
+
+  // rain alone in the yard, unease in the house, silence when he stirs, and the band when he lands
+  houseCue() {
+    const n = this.S.hs;
+    return n === 6 ? (this.risen ? 'risen' : null) : !n ? null : n < 3 ? 'house' : 'upstairs';
   },
 
   /* ---------- through ---------- */
@@ -426,6 +433,7 @@ export const arrival = {
       landed = false,
       gone = false;
     S.hs = 6;
+    a.music.warm('risen');
     this.eyes = null;
     W.eyes.visible = false;
     W.fail = 1;
@@ -445,7 +453,7 @@ export const arrival = {
       r.position.set(lerp(HANG.x, at.x, u), lerp(HANG.y - L.stand, UP + L.stand, u * u), 0);
       r.rotation.set(-0.7 * Math.sin(u * PI), -PI / 2, PI * (1 - smooth(0.05, 0.85, u)));
       if (u === 1 && !landed) {
-        landed = true;
+        landed = this.risen = true;
         a.play('slam', at);
         this.shake = 0.9;
         g.shockwave(V(at.x, UP + 0.1, 0), 0x9a7a66, 0.6);

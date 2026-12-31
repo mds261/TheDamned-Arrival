@@ -14,7 +14,11 @@ export const CUES = {
   fight: { f: 'rust-1', from: 28.735, loop: [28.735, 154.924], vol: 0.44, back: 1 },
   boss: { f: 'rust-2', from: 22.75, loop: [30.43, 202.873], vol: 0.52 },
   warlord: { f: 'lurch-1', from: 145.5, loop: [37.05, 189.06], vol: 0.55 },
-  end: { f: 'lurch-1', from: 190, to: 222.5, vol: 0.5 }
+  end: { f: 'lurch-1', from: 190, to: 222.5, vol: 0.5 },
+  // Harrow House: nothing but unease, until the one under the roof wakes and the band comes in on the beat
+  house: { f: 'uneven-1', from: 0, loop: [0, 129], vol: 0.26, soft: 1 },
+  upstairs: { f: 'uneven-2', from: 0, loop: [0, 150], vol: 0.28, soft: 1 },
+  risen: { f: 'lurch-2', from: 162.57, to: 215, vol: 0.62, hit: 1 }
 };
 const CALM = ['calm1', 'calm2', 'calm3', 'calm4', 'calm5'];
 
@@ -41,22 +45,30 @@ export class Music {
   get playing() {
     return this.live.some((v) => !v.out && v.g > 0.05);
   }
-  // state: menu, calm, siege, fight, boss, warlord, end, or null for silence
+  // state: menu, calm, siege, fight, boss, warlord, end, one of the house, or null for silence
   set(state, o = {}) {
     if (o.duck !== undefined) this.duck = o.duck;
     if (state === this.want) return;
-    const loud = state && state !== 'calm' && state !== 'menu';
+    const loud = state && state !== 'calm' && state !== 'menu' && !CUES[state]?.soft;
     this.want = state;
     for (const v of this.live) this.leave(v, loud ? 0.9 : 3.5);
     this.rest = state === 'calm' ? 6 : 0;
     if (!state || state === 'calm') return;
-    this.begin(state === 'siege' && o.night % 2 ? 'siege2' : state, loud ? 0.25 : 1.5);
+    this.begin(state === 'siege' && o.night % 2 ? 'siege2' : state, CUES[state]?.hit ? 0.04 : loud ? 0.25 : CUES[state]?.soft ? 5 : 1.5);
+  }
+  // fetches a piece ahead of time, for one that has to come in on the moment
+  warm(name) {
+    const e = new window.Audio();
+    e.preload = 'auto';
+    e.src = DIR + CUES[name].f + '.m4a';
+    e.currentTime = CUES[name].from;
+    this.hot = { name, e };
   }
   begin(name, fade, pos) {
+    if (this.hot?.name !== name) this.warm(name);
     const C = CUES[name],
-      e = new window.Audio();
-    e.preload = 'auto';
-    e.src = DIR + C.f + '.m4a';
+      { e } = this.hot;
+    this.hot = null;
     e.volume = 0;
     const v = { e, C, name, g: 0, up: 1 / fade, out: 0 };
     e.currentTime = pos ?? ((C.back && this.at[name]) || C.from);
