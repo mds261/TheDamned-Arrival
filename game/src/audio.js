@@ -157,7 +157,7 @@ export class Audio {
     }
   }
   tick(dt, { cam, danger = 0, inside = false, gen = null, hp = 1, boss = false, siege = false, film = false, cue = null, night = 0, hush = false }) {
-    this.music.set(cue, { night, duck: hp <= 0 ? .25 : this.speech.talking ? .45 : film && cue !== 'end' ? .8 : 1 });
+    this.music.set(cue, { night, duck: hp <= 0 ? .25 : this.speech.talking ? (cue === 'risen' ? .2 : .45) : film && cue !== 'end' ? .8 : 1 });
     if (!this.x) return;
     this.cam = cam; cam.updateMatrixWorld();
     const l = this.x.listener, e = cam.matrixWorld.elements, p = cam.position;
