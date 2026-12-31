@@ -73,6 +73,7 @@ export const arrival = {
     W.fireL.out = true;
     W.growth.visible = n < 3;
     W.restamp(W.growC, n < 3);
+    this.P.torch = n > 0; // nobody should wake up blind
     W.gate(W.front, !n);
     W.gate(W.short, Boolean(S.short));
     W.gate(W.doors, n > 4);
@@ -220,7 +221,6 @@ export const arrival = {
       pr.push({ k: 'E', t: 'Open the doors' });
       this.use = () => {
         S.hs = 5;
-        P.torch = false;
         this.open(W.doors, 3.4);
       };
     }

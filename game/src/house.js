@@ -130,8 +130,9 @@ const MOON = [V(1, 0.345, -0.44).normalize(), V(46, 37, -19).normalize()],
   BEHIND = [V(1, 0.27, -0.015).normalize(), V(1, 0.62, -0.05).normalize()];
 const AIR = {
   yard: { rim: 0.55, fog: 0x2a3a44, den: 0.017, top: 0x060a10, hor: 0x16222a, gl: 0.25, fire: 0.25, hemi: 1.15, hc: 0x7d9fb4, gc: 0x1c1a16, sun: 1.7, sc: 0xa9c4d8, exp: 1.4, env: 0.3 },
-  rooms: { rim: 0.05, fog: 0x11161a, den: 0.012, top: 0x060a10, hor: 0x16222a, gl: 0.25, fire: 0.25, hemi: 1.25, hc: 0x8fa6b4, gc: 0x4a3828, sun: 3.6, sc: 0xa9c4d8, exp: 1.6, env: 0.42 },
-  chamber: { rim: 0.05, fog: 0x18222a, den: 0.014, top: 0x060a10, hor: 0x16222a, gl: 0.25, fire: 0.25, hemi: 0.9, hc: 0x8fa6b4, gc: 0x3c281e, sun: 4.4, sc: 0xb4cbdc, exp: 1.55, env: 0.3 }
+  // next to nothing without a light: the torch, a candle, or a thin patch of moon
+  rooms: { rim: 0, fog: 0x030405, den: 0.012, top: 0x060a10, hor: 0x16222a, gl: 0.25, fire: 0.25, hemi: 0.07, hc: 0x8fa6b4, gc: 0x4a3828, sun: 0.9, sc: 0xa9c4d8, exp: 1.6, env: 0.025 },
+  chamber: { rim: 0.05, fog: 0x080b0e, den: 0.014, top: 0x060a10, hor: 0x16222a, gl: 0.25, fire: 0.25, hemi: 0.14, hc: 0x8fa6b4, gc: 0x3c281e, sun: 3, sc: 0xb4cbdc, exp: 1.55, env: 0.05 }
 };
 AIR.sky = { ...AIR.yard, den: 0.006, exp: 1.5 };
 AIR.red = { ...AIR.sky, sc: 0xff6a48, sun: 3, fog: 0x2a1c20 };
@@ -214,6 +215,8 @@ export class House extends World {
     g.sunDir.copy(MOON[1]);
     g.base = null;
     g.dry = false;
+    g.torch.angle = 0.46;
+    g.torch.penumbra = 0.55;
     g.reach();
     this.room = null;
   }
@@ -261,7 +264,9 @@ export class House extends World {
     put({ B: k.B }, mat, g, k.M, c);
   }
   lamp_(room, x, y, z, c = 0xff9a48, i = 7, r = 6, flick = 0.22) {
-    const e = this.g.light(V(x, y, z), c, i * 2.4, r * 1.15, flick);
+    // indoors a flame lights its own corner and no more
+    const near = room === 'yard' || room === 'chamber' ? 1 : 0.55,
+      e = this.g.light(V(x, y, z), c, i * 2.4 * near, r * (near < 1 ? 0.95 : 1.15), flick);
     e.room = room;
     this.lit.push(e);
     return e;
@@ -962,12 +967,15 @@ export class House extends World {
       b = T.position,
       down = a.y - b.y > 0.01 ? (a.y - (p.y > 2 ? UP : 0)) / (a.y - b.y) : 1,
       far = a.distanceTo(b) * Math.min(1, this.ray(a, b), Math.max(0, down));
-    this.torch = lerp(this.torch || 80, clamp(8 * far * far, 14, this.tight ? 80 : 150), 0.12);
+    this.torch = lerp(this.torch || 80, clamp(10 * far * far, 50, this.tight ? 95 : 150), 0.12);
+    // a wider beam, because indoors it is all there is
+    this.g.torch.angle = room === 'yard' ? 0.46 : 0.58;
+    this.g.torch.penumbra = room === 'yard' ? 0.55 : 0.85;
     if (room !== this.room) this.show(room);
     this.moteU.uC.value.copy(this.g.cam.position);
-    this.moteU.uK.value += ((room === 'yard' ? 0 : 0.5) - this.moteU.uK.value) * 0.03;
+    this.moteU.uK.value += ((room === 'yard' ? 0 : 0.2) - this.moteU.uK.value) * 0.03;
     const red = 1 - this.g.skyU.uPale.value;
-    this.beamU.uTint.value.setRGB(0.55 + 0.1 * red, 0.68 - 0.5 * red, 0.8 - 0.68 * red);
+    this.beamU.uTint.value.setRGB(0.55 + 0.1 * red, 0.68 - 0.5 * red, 0.8 - 0.68 * red).multiplyScalar(this.tight ? 0.3 : 1);
     if (this.alive) this.alive(t);
   }
   // the candles round him, until his wings put them out
