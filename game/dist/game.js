@@ -5566,7 +5566,7 @@ ${i}`)},n.customProgramCacheKey=()=>"house-"+t,n}var $d=(n,t,e,i={})=>{let s=doc
     vec2 q=vec2(vWp.x+vWp.z*.71,vWp.y+vWp.z*.7); float a=texture2D(uNoise,q*.06+.4).r, b=texture2D(uNoise,q*.21).g, e=texture2D(uNoise,q*.9).b;
     diffuseColor.rgb*=1.15*(.5+.65*b); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.5,.42,.3),.8*smoothstep(.45,.75,a*.6+b*.4));
     diffuseColor.rgb*=1.-.5*smoothstep(.012,.0,abs(texture2D(uNoise,q*.35+b*.2).r-.5));
-    float p=smoothstep(0.,.012,a*.55+b*.33+e*.12-.66); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.01,.008,.007),vec3(.085,.06,.04)*(.6+.8*e),step(.3,fract((vWp.x+vWp.y)*18.))),p); gK=p;`),s),i("varnish",na(e({...t,color:10849657,envMapIntensity:.9}),"varnish",`
+    float p=smoothstep(0.,.012,a*.55+b*.33+e*.12-.66); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.01,.008,.007),vec3(.062,.042,.027)*(.6+.8*e),smoothstep(.12,.24,fract(vWp.y*21.))),p); gK=p;`),s),i("varnish",na(e({...t,color:10849657,envMapIntensity:.9}),"varnish",`
     float a=texture2D(uNoise,vec2(vWp.x+vWp.z,vWp.y)*.23).r, b=texture2D(uNoise,vec2(vWp.x-vWp.z,vWp.y*.4)*1.1).g;
     diffuseColor.rgb*=.6+.62*a; diffuseColor.rgb*=1.-.35*smoothstep(.5,.8,b); gK=smoothstep(.45,.8,b);`,"roughnessFactor*=mix(.52,.95,gK);"),n*.55),i("rug",na(e({map:$d(1024,640,iA),normalMap:Gi.canvas?.normalMap||Gi.concrete.normalMap,side:2,envMapIntensity:.25}),"rug",`
     float a=texture2D(uNoise,vWp.xz*.16).r, b=texture2D(uNoise,vWp.xz*.72).g, w=smoothstep(.5,.72,a*.6+b*.4);
