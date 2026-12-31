@@ -38,10 +38,10 @@ The id contains a sum of the text, so a rewritten line needs a new take. A line 
 | By day, close to the collapsed triage | BEHIND THE WALL | Is somebody there? No, do not dig. It comes down if you dig. Just tell them we were here. | Hoarse, trying not to be heard by anything else | Once in a run, quiet only | `behind-the-wall-is-somebody-there-no-do-wm4z` |  |
 | By day, close to the sealed shelter | BEHIND THE DOOR | Keep walking. We heard the last one ask nicely as well. | A frightened order through a thick door | Once in a run, quiet only | `behind-the-door-keep-walking-we-heard-the-3h25` |  |
 | By day, on the east side of the plaza | UPSTAIRS WINDOW | You have the lights on over there? We can see them from here. Leave them on tonight. Please. | A loud whisper from above, almost cheerful | Once in a run, quiet only | `upstairs-window-you-have-the-lights-on-hu96` |  |
-| Corruption at Half-blood or above, nobody hunting | A VOICE | You can hear them breathing. So can we. | Intimate, behind the ear, no breath in it | Not again for 170 s, then the next line, quiet only | `a-voice-you-can-hear-them-breathing-qnka` |  |
-| Corruption at Half-blood or above, nobody hunting | A VOICE | They will ask you to stay human. They will not ask what it costs. | Intimate, behind the ear, no breath in it | Not again for 170 s, then the next line, quiet only | `a-voice-they-will-ask-you-to-hn2f` |  |
-| Corruption at Half-blood or above, nobody hunting | A VOICE | You are only cold because you are still fighting it. | Intimate, behind the ear, no breath in it | Not again for 170 s, then the next line, quiet only | `a-voice-you-are-only-cold-because-7xa2` |  |
-| Corruption at Half-blood or above, nobody hunting | A VOICE | Open the gate. It would be so quiet. | Intimate, behind the ear, no breath in it | Not again for 170 s, then the next line, quiet only | `a-voice-open-the-gate-it-would-j89s` |  |
+| Corruption at Half-blood or above, nobody hunting | A VOICE | You can hear them breathing. So can we. | Intimate, behind the ear, no breath in it | Not again for 170 s, then the next line, quiet only | `a-voice-you-can-hear-them-breathing-qnka` | yes |
+| Corruption at Half-blood or above, nobody hunting | A VOICE | They will ask you to stay human. They will not ask what it costs. | Intimate, behind the ear, no breath in it | Not again for 170 s, then the next line, quiet only | `a-voice-they-will-ask-you-to-hn2f` | yes |
+| Corruption at Half-blood or above, nobody hunting | A VOICE | You are only cold because you are still fighting it. | Intimate, behind the ear, no breath in it | Not again for 170 s, then the next line, quiet only | `a-voice-you-are-only-cold-because-7xa2` | yes |
+| Corruption at Half-blood or above, nobody hunting | A VOICE | Open the gate. It would be so quiet. | Intimate, behind the ear, no breath in it | Not again for 170 s, then the next line, quiet only | `a-voice-open-the-gate-it-would-j89s` | yes |
 | Ascended, nobody hunting | A VOICE | They step back when you come home. Have you noticed? | The same voice, now respectful | Not again for 170 s, then the next line, quiet only | `a-voice-they-step-back-when-you-p7xy` |  |
 | Ascended, nobody hunting | A VOICE | We do not call you any more. We listen. | The same voice, now respectful | Not again for 170 s, then the next line, quiet only | `a-voice-we-do-not-call-you-pfps` |  |
 
@@ -99,6 +99,9 @@ Triggers are in the named source file. Lines with a name or number filled in whi
 | COLE | Third time I have buried him. Take his blade. He will not be needing it, again. | story.js | `cole-third-time-i-have-buried-6zea` |  |
 | COLE | There is. It is worse. | story.js | `cole-there-is-it-is-worse-ipwq` |  |
 | COLE | Stone does not burn. | story.js | `cole-stone-does-not-burn-046j` |  |
+| HUNTER | There is nothing east but Saint 09. | arrival.js | `hunter-there-is-nothing-east-but-n956` | yes |
+| INES | If anyone can hear this, stay off the bridge. | arrival.js | `ines-if-anyone-can-hear-this-mquw` |  |
+| INES | If you are already on it, do not stop walking. | arrival.js | `ines-if-you-are-already-on-dpo0` |  |
 | INES | You made it to the light. The lamp still turns, but its glass is broken. Three pieces are out there in the harbour. | blackwater.js | `ines-you-made-it-to-the-srjx` |  |
 | INES | He will have seen that. The Ferryman always answers a whole light. Take his coin. | blackwater.js | `ines-he-will-have-seen-that-4cp9` |  |
 | INES | I see her lamps! She cannot come in until first light. Hold one more night. | blackwater.js | `ines-i-see-her-lamps-she-jcyy` |  |
@@ -126,8 +129,6 @@ Triggers are in the named source file. Lines with a name or number filled in whi
 | INES | Welcome to what is left. The generator is dead, and at nightfall so are we. | game.js | `ines-welcome-to-what-is-left-fnxm` |  |
 | INES | Fuel yard is north-east. The army camp, north-west, has parts. Take what you can carry. | game.js | `ines-fuel-yard-is-north-east-br55` |  |
 | INES | Someone is transmitting from the metro. Try the aerial above Fuel. I marked it on your map. | game.js | `ines-someone-is-transmitting-from-the-xc3w` |  |
-| INES | If anyone can hear this, stay off the bridge. | game.js | `ines-if-anyone-can-hear-this-mquw` |  |
-| INES | If you are already on it, do not stop walking. | game.js | `ines-if-you-are-already-on-dpo0` |  |
 | INES | That is one. The gardener buried it under the roses. She said nothing would grow there after. | story.js | `ines-that-is-one-the-gardener-8ki6` |  |
 | INES | The chaplain had his men sleep in a ring around it. It was not to protect them from outside. | story.js | `ines-the-chaplain-had-his-men-9moq` |  |
 | INES | He tried to fly it out. Of course he did. Some things do not want to leave. | story.js | `ines-he-tried-to-fly-it-ep9m` |  |

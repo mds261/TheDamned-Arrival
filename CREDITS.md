@@ -11,6 +11,8 @@ Everything third-party in this repository is under a licence that allows it to b
 | Photo-scanned surfaces, street props and sky lighting | [Poly Haven](https://polyhaven.com/) | CC0 |
 | Scans of mud, gravel, rusted steel, canvas, bark and roof slates | [ambientCG](https://ambientcg.com/): Ground044, Gravel017, CorrugatedSteel007C, Fabric066, Bark001, RoofingTiles003 | CC0 |
 | Soundtrack: two versions each of “Post-Apocalyptic Lurch” and “Rust and Resonance”, in `game/audio` | Made by the project owner | All rights belong to the project owner |
+| Music of Harrow House: two versions of “Uneven Pulse” and the piece for the last corridor (`uneven-1`, `uneven-2` and `door` in `game/audio`) | Made by the project owner with [Suno](https://suno.com/), paid plan | Commercial use allowed by Suno for songs made on a paid plan |
+| Voices in `game/audio/voice` and sounds in `game/audio/house` | Made by the project owner with Suno, paid plan. The voices are generated and belong to no real person | As above |
 | Title art and crimson standards | [Vampire by iaf619](https://www.meshy.ai/posts/vampire-01a183d2-d0b2-71c9-a838-750031a9fbb5) on Meshy | CC0 |
 | Loading screen (painted over), pale standards and metro relief | [Winged Pale Wraith Sculpture by brave.moss923](https://www.meshy.ai/posts/winged-pale-wraith-sculpture-01a1ed9f-d896-71f3-b8c3-80bfba05d53d) on Meshy | CC0 |
 | Cathedral relief above the throne | [The Ornate Count Bust by neon.cactus180](https://www.meshy.ai/posts/the-ornate-count-bust-01a2327a-fd9d-7710-abb7-fdcd6ae4c3d4) on Meshy | CC0 |

@@ -49,7 +49,9 @@ export const film = {
     if (!m) return;
     m.t += dt;
     m.T += dt;
-    if (m.t >= m.shots[m.i].dur) this.nextShot();
+    // a shot marked `wait` stays until its recorded lines are spoken
+    const s = m.shots[m.i];
+    if (m.t >= s.dur && !(s.wait && (this.ui.cs || this.ui.subs.length))) this.nextShot();
   },
   filmCamera() {
     const m = this.movie,

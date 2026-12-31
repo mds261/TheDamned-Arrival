@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BANTER, CUES, lineId, Speech, voice } from '../src/voice.js';
+import { readdirSync } from 'node:fs';
+import { TAKES } from '../src/audio.js';
 import { RECORDED } from '../src/recordings.js';
 import { UI } from '../src/ui.js';
 
@@ -85,4 +87,10 @@ test('cold voice clips play only for the active subtitle and follow the live vol
     RECORDED.pop();
     globalThis.fetch = old;
   }
+});
+
+test('every recording that is listed is on disk, and nothing else is', () => {
+  const files = (d) => readdirSync(new URL(`../audio/${d}/`, import.meta.url)).map((f) => f.replace('.m4a', '')).sort();
+  assert.deepEqual(files('voice'), [...RECORDED].sort());
+  assert.deepEqual(files('house'), Object.entries(TAKES).flatMap(([k, [n]]) => Array.from({ length: n }, (_, i) => `${k}-${i + 1}`)).sort());
 });

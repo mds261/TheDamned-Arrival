@@ -3,7 +3,7 @@ import { clamp, rand } from './util.js';
 import { Music } from './music.js';
 import { Speech } from './voice.js';
 // recordings that replace the made-up sounds inside Harrow House: how many takes there are, and how loud they play
-export const TAKES = {};
+export const TAKES = { tread: [4, 0.8], weep: [4, 0.6], whisper: [3, 0.9], growl: [1, 1.2], cry: [1, 3], creak: [2, 0.5], wing: [1, 1.3] };
 export class Audio {
   constructor() { this.vol = .8; this.x = null; this.tension = 0; this.beat = 0; this.music = new Music(this); this.speech = new Speech(this); }
   start() {
@@ -46,18 +46,22 @@ export class Audio {
   }
   take(k, p) {
     const L = this.inHouse && this.takes?.[k];
-    if (!L) return false;
+    if (!L) return null;
     const s = this.x.createBufferSource(),
       G = this.x.createGain();
     s.buffer = L[Math.floor(Math.random() * L.length)];
     G.gain.value = TAKES[k][1];
     s.connect(G).connect(this.node(p, 0.45));
     s.start();
-    return true;
+    return s;
   }
   play(k, p) {
     this.tap?.(k, p);
-    if (!this.x || this.take(k, p)) return; const N = o => this.noise(p, o), T = o => this.tone(p, o), r = rand(.9, 1.1);
+    if (!this.x) return;
+    const real = this.take(k, p);
+    if (real) return real;
+    if (k === 'tread') k = 'heavy';
+    const N = o => this.noise(p, o), T = o => this.tone(p, o), r = rand(.9, 1.1);
     switch (k) {
       case 'shotgun': N({ f: 1800, f2: 180, q: .4, t: .55, g: 1.5, type: 'lowpass', wet: .9 }); T({ f: 130, f2: 32, t: .35, g: 1.2 }); N({ f: 1500, t: .05, g: .3, delay: .42 }); N({ f: 1100, t: .06, g: .3, delay: .56 }); break;
       case 'carbine': N({ f: 3200, f2: 400, q: .5, t: .28, g: 1, type: 'lowpass', wet: .8 }); T({ f: 180, f2: 45, t: .16, g: .7 }); break;

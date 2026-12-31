@@ -42,8 +42,8 @@ export const arrival = {
     }
     this.film(
       [
-        { from: V(-35.2, 6.4, -8.5), to: V(-34.6, 4.6, -5.6), look: V(-2, 7, -2.4), look2: V(-2, 5.6, -1.6), dur: 6, fov: 54, fov2: 49, dof: 0, title: ['Harrow House', 'Eleven miles from Saint 09'], say: [first] },
-        { from: V(-35.7, 1.5, 0.9), to: V(-35.1, 1.62, 0.65), look: V(-20, 2.6, 0), look2: V(-20, 2.2, 0), dur: 4, fov: 50, dof: 0, say: [then] }
+        { from: V(-35.2, 6.4, -8.5), to: V(-34.6, 4.6, -5.6), look: V(-2, 7, -2.4), look2: V(-2, 5.6, -1.6), dur: 7.6, wait: 1, fov: 54, fov2: 49, dof: 0, title: ['Harrow House', 'Eleven miles from Saint 09'], say: [first] },
+        { from: V(-35.7, 1.5, 0.9), to: V(-35.1, 1.62, 0.65), look: V(-20, 2.6, 0), look2: V(-20, 2.2, 0), dur: 5.2, wait: 1, fov: 50, dof: 0, say: [then] }
       ],
       go
     );
@@ -128,7 +128,7 @@ export const arrival = {
     for (let i = 0; i < n; i++)
       this.after(i * gap, () => {
         const at = from.clone().lerp(to, i / (n - 1));
-        this.a.play('heavy', at);
+        this.a.play('tread', at);
         this.dust(V(at.x, at.y - 0.3, at.z), 4, 0.4);
       });
   },
@@ -185,8 +185,9 @@ export const arrival = {
     // somebody is crying in the bedroom, until you go in
     if (S.hs === 3 && W.room === 'gallery' && !S.seen.in_bedroom && (this.weepT = (this.weepT || 0) - dt) < 0) {
       this.weepT = 4.5;
-      a.play('weep', V(5.6, UP + 1, 10));
+      this.sob = a.play('weep', V(5.6, UP + 1, 10));
     }
+    if (this.sob && S.seen.in_bedroom) this.sob = this.sob.stop();
     this.failT = Math.max(0, this.failT - dt);
     const edge = this.failT > 3.1 || this.failT < 0.4;
     W.fail = !this.failT ? 1 : edge && this.opt.motion && Math.random() < 0.4 ? 0.6 : 0;
@@ -209,7 +210,7 @@ export const arrival = {
   // rain alone in the yard, unease in the house, silence when he stirs, and the band when he lands
   houseCue() {
     const n = this.S.hs;
-    return n === 6 ? (this.risen ? 'risen' : null) : !n ? null : n < 3 ? 'house' : 'upstairs';
+    return n === 6 ? (this.risen ? 'risen' : null) : !n ? null : n < 3 ? 'house' : n === 3 ? 'upstairs' : 'door';
   },
 
   /* ---------- through ---------- */
@@ -387,7 +388,7 @@ export const arrival = {
         this.shake = 0.7;
         for (let i = 0; i < 40; i++) g.puff(V(rand(1, 13), rand(3, 7.3), rand(-4.8, 4.8)), 1, { c: [0.24, 0.21, 0.17], a: 0.4, sp: 0.3, s: 0.1, life: 2.2, g: 1.6, grow: 0.5 });
         S.hs = 3;
-        this.stare(V(13.2, UP + 2, 0), 1.6, () => a.play('heavy', V(14, UP, 0)));
+        this.stare(V(13.2, UP + 2, 0), 1.6, () => a.play('tread', V(14, UP, 0)));
         this.ui.say(this.who().tag, 'It felt that. Something heavy just moved upstairs.');
         this.checkpoint(V(4.3, 0, 0));
       }
@@ -564,7 +565,8 @@ export const arrival = {
           to: V(36.4, 6.3, 0.4),
           look: V(80, 17.6, -0.4),
           look2: V(80, 18.2, -0.4),
-          dur: 5.4,
+          dur: 7.4,
+          wait: 1,
           fov: 46,
           fov2: 40,
           dof: 0,
@@ -586,12 +588,14 @@ export const arrival = {
           to: V(41.4, 6.2, 0.3),
           look: V(35.6, 5.42, -1.8),
           look2: V(35.6, 5.5, -1.6),
-          dur: 7.2,
+          dur: 9.4,
+          wait: 1,
           fov: 34,
           dof: 0.3,
           fn: () => (W.beamU.uK.value = 0.3),
           say: [
-            [two, 'He is heading east. There is nothing east but Saint 09.', 3.4],
+            [two, 'He is heading east.', 1.4],
+            ['HUNTER', 'There is nothing east but Saint 09.', 2.4],
             [lead, 'Then we go in by every road there is. I will take the bridge.', 3.6]
           ]
         }
