@@ -3161,6 +3161,7 @@ export class Game {
       if (a.on) a.p.set(pos[0] + (i ? 2 : -2), pos[1], pos[2] + 0.5);
       else a.p.set(home[i][0], 0, home[i][1]);
     });
+    this.a.real(Boolean(S.house));
     if (S.house) this.houseSet();
     if (S.church) {
       this.clearFoes();

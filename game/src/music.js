@@ -18,7 +18,8 @@ export const CUES = {
   // Harrow House: nothing but unease, until the one under the roof wakes and the band comes in on the beat
   house: { f: 'uneven-1', from: 0, loop: [0, 129], vol: 0.26, soft: 1 },
   upstairs: { f: 'uneven-2', from: 0, loop: [0, 150], vol: 0.28, soft: 1 },
-  risen: { f: 'lurch-2', from: 162.57, to: 215, vol: 0.62, hit: 1 }
+  // a cut from lurch-2 that starts on the first blow, so it needs no seeking and loads quickly
+  risen: { f: 'risen', from: 0, to: 50, vol: 0.62, hit: 1 }
 };
 const CALM = ['calm1', 'calm2', 'calm3', 'calm4', 'calm5'];
 

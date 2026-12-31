@@ -2,6 +2,8 @@
 import { clamp, rand } from './util.js';
 import { Music } from './music.js';
 import { Speech } from './voice.js';
+// recordings that replace the made-up sounds inside Harrow House: how many takes there are, and how loud they play
+export const TAKES = {};
 export class Audio {
   constructor() { this.vol = .8; this.x = null; this.tension = 0; this.beat = 0; this.music = new Music(this); this.speech = new Speech(this); }
   start() {
@@ -29,9 +31,33 @@ export class Audio {
   }
   noise(p, { f = 1000, f2, q = 1, t = .2, g = .5, type = 'bandpass', a = .003, wet = .3, delay = 0 } = {}) { if (!this.x) return; const x = this.x, n = x.currentTime + delay, s = x.createBufferSource(), b = x.createBiquadFilter(), G = x.createGain(); s.buffer = this.nb; b.type = type; b.frequency.setValueAtTime(f, n); if (f2) b.frequency.exponentialRampToValueAtTime(f2, n + t); b.Q.value = q; G.gain.setValueAtTime(.0001, n); G.gain.linearRampToValueAtTime(g, n + a); G.gain.exponentialRampToValueAtTime(.0008, n + t); s.connect(b).connect(G).connect(this.node(p, wet)); s.start(n, Math.random() * 2, t + .05); }
   tone(p, { f = 100, f2, t = .3, g = .4, type = 'sine', a = .004, wet = .3, delay = 0, vib = 0 } = {}) { if (!this.x) return; const x = this.x, n = x.currentTime + delay, o = x.createOscillator(), G = x.createGain(); o.type = type; o.frequency.setValueAtTime(f, n); if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(1, f2), n + t); if (vib) { const l = x.createOscillator(), lg = x.createGain(); l.frequency.value = vib; lg.gain.value = f * .25; l.connect(lg).connect(o.frequency); l.start(n); l.stop(n + t); } G.gain.setValueAtTime(.0001, n); G.gain.linearRampToValueAtTime(g, n + a); G.gain.exponentialRampToValueAtTime(.0008, n + t); o.connect(G).connect(this.node(p, wet)); o.start(n); o.stop(n + t + .05); }
+  // the recordings are fetched on the way to the house. Until one is there, its made-up twin plays
+  real(on) {
+    this.inHouse = on;
+    if (!on || this.takes || !this.x) return;
+    this.takes = {};
+    for (const [k, [n]] of Object.entries(TAKES))
+      for (let i = 1; i <= n; i++)
+        fetch(`game/audio/house/${k}-${i}.m4a`)
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+          .then((b) => this.x.decodeAudioData(b))
+          .then((b) => (this.takes[k] ||= []).push(b))
+          .catch((e) => console.warn(`No recording for ${k}`, e.message));
+  }
+  take(k, p) {
+    const L = this.inHouse && this.takes?.[k];
+    if (!L) return false;
+    const s = this.x.createBufferSource(),
+      G = this.x.createGain();
+    s.buffer = L[Math.floor(Math.random() * L.length)];
+    G.gain.value = TAKES[k][1];
+    s.connect(G).connect(this.node(p, 0.45));
+    s.start();
+    return true;
+  }
   play(k, p) {
     this.tap?.(k, p);
-    if (!this.x) return; const N = o => this.noise(p, o), T = o => this.tone(p, o), r = rand(.9, 1.1);
+    if (!this.x || this.take(k, p)) return; const N = o => this.noise(p, o), T = o => this.tone(p, o), r = rand(.9, 1.1);
     switch (k) {
       case 'shotgun': N({ f: 1800, f2: 180, q: .4, t: .55, g: 1.5, type: 'lowpass', wet: .9 }); T({ f: 130, f2: 32, t: .35, g: 1.2 }); N({ f: 1500, t: .05, g: .3, delay: .42 }); N({ f: 1100, t: .06, g: .3, delay: .56 }); break;
       case 'carbine': N({ f: 3200, f2: 400, q: .5, t: .28, g: 1, type: 'lowpass', wet: .8 }); T({ f: 180, f2: 45, t: .16, g: .7 }); break;
