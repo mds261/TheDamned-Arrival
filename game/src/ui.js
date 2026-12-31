@@ -162,11 +162,11 @@ export class UI {
       owned = Object.keys(GUNS).filter((k) => G.owns(k));
     this.set(
       '#gun',
-      `<div>${I.name}</div>
+      `${G.S.house ? `<div>${G.blade().name}</div>` : `<div>${I.name}</div>
       <strong class="${mag ? '' : 'empty'}">${String(mag).padStart(2, '0')}</strong>
-      <span>${I.power ? 'seconds' : '/ ' + String(ammo).padStart(2, '0')}</span>
+      <span>${I.power ? 'seconds' : '/ ' + String(ammo).padStart(2, '0')}</span>`}
       <div class="quick"><kbd>H</kbd> Dressing <b>${G.count('medkit')}</b> <kbd>G</kbd> ${thr === 'purge' ? 'Purge' : 'Fire bottle'} <b>${G.count(thr)}</b></div>
-      <div class="belt">${owned.map((k, i) => `<i class="${k === P.gun ? 'on' : ''}">${GUNS[k].power ? GUNS[k].name : Object.keys(GUNS).indexOf(k) + 1}</i>`).join('')}${G.ownsBig() ? `<i class="on">4 ${G.blade().name}</i>` : ''}</div>`
+      <div class="belt">${owned.map((k, i) => `<i class="${k === P.gun ? 'on' : ''}">${GUNS[k].power ? GUNS[k].name : Object.keys(GUNS).indexOf(k) + 1}</i>`).join('')}${G.ownsBig() && !G.S.house ? `<i class="on">4 ${G.blade().name}</i>` : ''}</div>`
     );
     const H = G.who(),
       ward = G.wards.find((w) => w.by === (G.co ? G.co.id : 0)),

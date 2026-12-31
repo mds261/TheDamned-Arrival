@@ -1015,7 +1015,8 @@ export function bed(k, w = 1.7, L = 2.1, o = {}) {
   for (let j = 0; j <= 10; j++) for (let i = 0; i <= 10; i++) { const a = i / 10 - 0.5, b = j / 10 - 0.5; Q.push(a * w, H + 0.01 - 0.2 * Math.cos(a * PI) * Math.cos(b * PI) * (0.6 + noise2(i * 0.6, j * 0.6 + 5) * 0.8), b * L); S.push(a * 3, b * 3); }
   for (let j = 0; j < 10; j++) for (let i = 0; i < 10; i++) { const a = j * 11 + i; if (noise2(i * 0.9 + 3, j * 0.9 + 7) < 0.72) J.push(a, a + 11, a + 1, a + 11, a + 12, a + 1); }
   k.put('cloth', mesh(Q, null, S, J), C3(cloth).multiplyScalar(0.8));
-  for (const x of [-1, 1]) for (const z of [-1, 1]) drape(k.at((x * w) / 2, 0, (z * L) / 2, z > 0 ? 0 : PI), 0, H - 0.05, 0.42, 1.85 + k.R() * 0.3, x * z > 0 ? -1 : 1, { c: cloth, tie: 0, z: 0, rag: 0.3, folds: 3 });
+  // the one at the foot, on the left, is pushed back to its post
+  for (const x of [-1, 1]) for (const z of [-1, 1]) drape(k.at((x * w) / 2, 0, (z * L) / 2, z > 0 ? 0 : PI), 0, H - 0.05, x < 0 && z > 0 ? 0.13 : 0.42, 1.85 + k.R() * 0.3, x * z > 0 ? -1 : 1, { c: cloth, tie: 0, z: 0, rag: 0.3, folds: 3 });
 }
 export function cradle(k, c = OAK) {
   for (const z of [-0.42, 0.42]) {

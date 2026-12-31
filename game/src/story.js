@@ -157,9 +157,9 @@ export const story = {
   // loose pages lying about, for whichever map is being set
   pages(list) {
     const map = written(),
-      dim = this.S.house ? 0.4 : 1, // a torch at arm's length needs no help
-      paper = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: new THREE.Color(0x7a6a48).multiplyScalar(dim * dim), roughness: 0.9, side: 2 });
-    paper.color.setScalar(dim);
+      house = this.W.id === 'house', // a torch at arm's length needs no help
+      paper = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: house ? 0 : 0x7a6a48, roughness: 0.9, side: 2 });
+    paper.color.setScalar(house ? 0.4 : 1);
     for (const n of list) {
       n.m = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.32).rotateX(-Math.PI / 2 + 0.12), paper);
       // a page with a height of its own lies on a table: it stays where it was put
@@ -168,6 +168,7 @@ export const story = {
       n.z = p.z;
       n.m.position.set(n.x, n.y ?? 0.07 + this.W.floor(n.x, n.z, 1), n.z);
       n.m.rotation.y = n.x * 3;
+      n.m.receiveShadow = house;
       this.g.scene.add(n.m);
     }
   },

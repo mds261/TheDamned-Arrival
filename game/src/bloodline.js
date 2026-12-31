@@ -249,5 +249,6 @@ export function adorn(A, name, joints) {
     return range;
   });
   g.setIndex(new THREE.BufferAttribute(next, 1));
+  A.extra = indices.length; // at the end of every range
   addition.dispose();
 }

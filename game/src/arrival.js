@@ -9,7 +9,12 @@ import { makeWorld } from './state.js';
 
 const _e = V(),
   _f = V(),
-  PI = Math.PI;
+  PI = Math.PI,
+  CANDLES = ['yard', 'hall', 'parlour', 'library', 'dining', 'kitchen'], // where something burns when you arrive
+  LETTERS = [[2, 'Nursery'], [3, 'Bedroom']], // what has to be read before his doors open, by its place in W.notes
+  BED = V(9.6, UP + 1.2, 9.6),
+  POSTS = [[8.43, 8.68], [8.43, 10.1], [8.43, 10.3], [8.43, 10.52], [10.57, 8.68], [10.57, 10.52]], // of the bed, and the ends of its curtains
+  CUP = V(12.1, 1, 0.5);
 
 // lists that count things by their place in one map mean nothing in the next
 export function leaveHouse(S, hp) {
@@ -34,7 +39,7 @@ export const arrival = {
       then = [this.who().tag, 'Stay on the road. If I am not out by dawn, burn it.', 3.8],
       go = () => {
         this.S.seen.h1 = 1;
-        this.ui.hint('<kbd>W A S D</kbd> move, <kbd>Shift</kbd> sprint, <kbd>Mouse</kbd> look.<br>Follow the gold diamond. <kbd>M</kbd> opens your map.');
+        this.ui.hint('<kbd>W A S D</kbd> move, <kbd>Mouse</kbd> look.<br>Follow the gold diamond. <kbd>M</kbd> opens your map.');
       };
     if (seen) {
       for (const l of [first, then]) this.ui.say(...l);
@@ -55,14 +60,13 @@ export const arrival = {
     this.turning = [];
     this.waiting = [];
     this.eyes = null;
-    this.burnK = this.omenT = this.rockT = this.failT = 0;
+    this.burnK = this.omenT = this.rockT = this.failT = this.bedT = 0;
     W.fail = 1;
     this.risen = false;
     this.flight = null;
     this.quiet = 12;
     W.force = null;
     W.burnU.value = 0;
-    W.fireL.out = true;
     W.growth.visible = n < 3;
     W.restamp(W.growC, n < 3);
     this.P.torch = n > 0; // nobody should wake up blind
@@ -74,9 +78,14 @@ export const arrival = {
     W.omen.material.opacity = 1;
     W.tracery.visible = W.thin.rose.visible = true;
     W.beamU.uK.value = 1;
-    for (const q of ['chamber', 'library', 'bedroom']) W.snuff(false, q);
-    W.snuff(n > 1, 'kitchen');
-    W.satchel.stock = { purge: 1, shells: 4, medkit: 1 };
+    W.snuff(false);
+    for (const q of CANDLES) W.snuff(Boolean(S.seen.in_gallery || (q === 'kitchen' && n > 1)), q);
+    W.fireL.out = true;
+    W.fireL.on = false;
+    W.swing(W.cup, S.seen.cup ? 0 : 0.6, 0);
+    for (const o of W.guest) o.visible = false;
+    W.notes[3].nights = S.seen.bed ? 0 : 1; // no night passes here: it is out of reach until she has been
+    W.satchel.stock = { purge: 1, medkit: 1 };
     g.skyU.uPale.value = 1;
     // he is in his place from the start, and seen only from the last two rooms
     if (!W.lord) {
@@ -160,10 +169,13 @@ export const arrival = {
             this.after(1.5, () => a.play('growl', W.eyes.position));
           }),
         kitchen: () => [2.5, 2.8, 3.4].forEach((t) => this.after(t, () => a.play('tink', V(14, 2.2, 8)))),
-        bedroom: () => {
-          this.after(0.8, () => W.snuff(true, 'bedroom'));
-          this.after(2.4, () => a.play('whisper', behind()));
+        // halfway up the stairs every flame in the house goes out, and from here on there is only the torch
+        gallery: () => {
+          for (const q of CANDLES) W.snuff(true, q);
+          a.play('whisper', behind());
+          this.weepT = 5;
         },
+        bedroom: () => this.after(0.5, () => a.play('creak', BED)),
         // a rocking horse with nobody on it
         nursery: () => {
           this.rockT = 9;
@@ -173,6 +185,60 @@ export const arrival = {
     if (!does[room] || S.seen['in_' + room]) return;
     S.seen['in_' + room] = 1;
     does[room]();
+  },
+  sees(at, k = 0.95) {
+    const cam = this.g.cam,
+      to = _e.copy(at).sub(cam.position);
+    return to.dot(cam.getWorldDirection(_f)) > to.length() * k && this.W.ray(cam.position, at) > 0.97;
+  },
+  // the place on the bed that is in plain view: not behind the hunter's own back, a post or a curtain
+  clearest() {
+    const p = this.P.p,
+      c = this.g.cam.position;
+    let best = null,
+      most = 0.36; // metres to each side of her
+    for (const x of [10, 9.7, 9.4, 9.1])
+      for (const z of [9.3, 9.6, 9.9]) {
+        const at = V(x, UP + 1.2, z),
+          dx = x - c.x,
+          dz = z - c.z,
+          l = Math.hypot(dx, dz),
+          room = Math.min(...[[p.x, p.z], ...POSTS].filter(([a, b]) => (a - c.x) * dx + (b - c.z) * dz < l * l).map(([a, b]) => Math.abs((a - c.x) * dz - (b - c.z) * dx) / l));
+        if (room > most && this.sees(at, 0.93)) {
+          most = room;
+          best = at;
+        }
+      }
+    return best;
+  },
+  // Somebody sits on the bed when the torch comes back, and the next time she is on her feet. Then it stays dark for a
+  // while, and only a letter is left. Gives back how bright the torch is.
+  visit(dt) {
+    const { S, W, P, a } = this,
+      was = this.bedT,
+      t = (this.bedT += dt),
+      at = (q, f) => was < q && t >= q && f(),
+      [sits, stands] = W.guest;
+    at(0.2, () => {
+      P.torch = true;
+      this.wail = a.play('weep', BED);
+    });
+    at(0.95, () => this.wail?.stop());
+    at(1.2, () => {
+      a.play('growl', BED);
+      this.shake = 0.3;
+    });
+    at(2, () => {
+      S.seen.bed = 1;
+      W.notes[3].nights = 0;
+      a.play('creak', BED);
+    });
+    at(2.6, () => a.play('whisper', V(P.p.x - Math.sin(this.yaw), P.p.y + 1.6, P.p.z - Math.cos(this.yaw))));
+    sits.visible = t > 0.2 && t < 1.08;
+    stands.visible = t >= 1.08 && t < 1.95;
+    if (this.opt.motion) stands.rotation.z = Math.sin(t * 53) * 0.02;
+    if (t > 3.4) this.bedT = 0;
+    return t < 0.2 || (t > 0.9 && t < 1.2) || (t > 1.65 && t < 3) ? 0 : t < 3 ? 1 : 0.4;
   },
   hauntTick(dt) {
     const { S, W, P, g, a } = this,
@@ -190,13 +256,30 @@ export const arrival = {
     if (this.sob && S.seen.in_bedroom) this.sob = this.sob.stop();
     this.failT = Math.max(0, this.failT - dt);
     const edge = this.failT > 3.1 || this.failT < 0.4;
-    W.fail = !this.failT ? 1 : edge && this.opt.motion && Math.random() < 0.4 ? 0.6 : 0;
+    W.fail = this.bedT ? this.visit(dt) : !this.failT ? 1 : edge && this.opt.motion && Math.random() < 0.4 ? 0.6 : 0;
+    this.inT = W.room === this.inR ? this.inT + dt : 0;
+    this.inR = W.room;
+    if (W.room === 'bedroom' && !S.seen.bed && this.inT > 1.4 && !this.bedT) {
+      const at = this.clearest() || (this.inT > 15 && BED); // the letter has to come, even to somebody who never looks
+      if (at) {
+        for (const q of W.guest) {
+          q.position.set(at.x, UP + 0.66, at.z);
+          q.rotation.y = Math.atan2(g.cam.position.x - at.x, g.cam.position.z - at.z);
+        }
+        this.bedT = 0.001;
+      }
+    }
+    // the cupboard under the stairs shuts itself when it is found open
+    if (!S.seen.cup && W.room === 'hall' && P.p.y < 1 && P.p.x > 12.3 && this.sees(CUP, 0.85)) {
+      S.seen.cup = 1;
+      a.play('creak', CUP);
+      this.turnTo(W.cup, 0, 0, 1.5, () => a.play('thunk', CUP));
+    }
     o.visible = Boolean(E);
     if (!E) return;
-    const to = _e.copy(o.position).sub(g.cam.position),
-      d = to.length();
+    const d = o.position.distanceTo(g.cam.position);
     E.t += dt;
-    if (to.dot(g.cam.getWorldDirection(_f)) > d * 0.95 && W.ray(g.cam.position, o.position) > 0.97) E.seen += dt;
+    if (this.sees(o.position)) E.seen += dt;
     o.quaternion.copy(g.cam.quaternion);
     const far = Math.max(1, d / 7); // still to be seen across the hall
     o.scale.set(far, E.t % 3.7 < 0.12 ? 0.1 : far, far);
@@ -214,6 +297,9 @@ export const arrival = {
   },
 
   /* ---------- through ---------- */
+  unread() {
+    return LETTERS.filter(([i]) => !this.S.notes.includes(i));
+  },
   houseGoal(M, once) {
     const { S, P, W, ui, a } = this,
       p = P.p,
@@ -275,6 +361,30 @@ export const arrival = {
       }
       return this.count('purge') || this.burnK ? { t: 'Burn the growth on the stairs', d: 'Whatever is up there will know', m: [M(5.4, 0, 'Stairs')] } : { t: 'Find another purge charge', d: 'Look in the satchel again', m: [M(W.satchel.x, W.satchel.z, 'Satchel')] };
     }
+    if (S.hs === 3 || S.hs === 4) {
+      const left = this.unread(),
+        read = LETTERS.length - left.length;
+      if (read > (S.seen.read || 0)) {
+        S.seen.read = read;
+        // the last of them is read: a long way off, something is drawn back
+        if (!left.length) {
+          this.after(1.2, () => a.play('slam', V(20, UP + 1.4, 0)));
+          this.after(2.2, () => a.play('creak', V(lerp(p.x, 20, 0.6), UP + 1.4, p.z * 0.4)));
+        }
+        this.checkpoint();
+      }
+      if (left.length) {
+        // it knows you are there
+        if (room === 'ante' && p.x > 17) once('locked', () => [0.6, 1.7, 2.8].forEach((t) => this.after(t, () => a.play('thunk', V(20.2, UP + 1.5, 0)))));
+        if (!S.seen.locked) return { t: 'Follow the roots', d: 'They all run to one door', m: [M(14.2, 0, 'Door', UP + 2.2)] };
+        return {
+          t: 'Find out what opens the doors',
+          d: `Read what was left in the ${left.map(([, n]) => n.toLowerCase()).join(' and the ')}`,
+          // the way to the rooms is shown; what is in them you find for yourself, or are shown after a while
+          m: left.filter(([, n]) => room !== n.toLowerCase() || this.inT > 14).map(([i, n]) => M(W.notes[i].x, W.notes[i].z, n, UP + 1.4))
+        };
+      }
+    }
     if (S.hs === 3) {
       if (p.y > 3.5 && room === 'ante') {
         step(4);
@@ -282,7 +392,7 @@ export const arrival = {
         a.play('whisper', V(20, 5.5, 0));
         ui.say('A VOICE', 'Come in out of the rain.', 3.4);
       }
-      return { t: 'Follow the roots', d: 'They all run to one door', m: [M(14.2, 0, 'Door', UP + 2.2)] };
+      return { t: 'Go to the doors', d: 'Something has unlocked them', m: [M(19.9, 0, 'Doors', UP + 2.2)] };
     }
     if (S.hs === 4) return { t: 'Open the doors', d: '', m: [M(19.9, 0, 'Doors', UP + 2.2)] };
     if (S.hs === 5 && p.x > 23.2 && room === 'chamber') this.wake();
@@ -314,7 +424,10 @@ export const arrival = {
         }
       }
     }
-    if (S.hs === 4 && near({ x: 19.5, z: 0, y: UP }, 1.8)) {
+    if (S.seen.cup && y < 1 && near({ x: 12.4, z: 0.5, y }, 1)) pr.push({ k: 'E', t: 'It will not open', no: 1 });
+    const left = this.unread().length;
+    if (left && S.hs > 2 && S.hs < 5 && near({ x: 19.5, z: 0, y: UP }, 1.8)) pr.push({ k: 'E', t: 'Locked', s: left > 1 ? 'Two letters still unread' : 'One letter still unread', no: 1 });
+    if (!left && S.hs === 4 && near({ x: 19.5, z: 0, y: UP }, 1.8)) {
       pr.push({ k: 'E', t: 'Open the doors' });
       this.use = () => {
         S.hs = 5;
@@ -352,6 +465,12 @@ export const arrival = {
       p = P.p,
       L = W.lord,
       inside = W.room !== 'yard';
+    // what a hunter expects to be able to do, and cannot do here
+    for (const [k, on, t] of [['slow', this.keys.ShiftLeft, 'Nobody runs at Harrow House.'], ['bare', this.rd, `You brought no gun, only the ${this.blade().name.toLowerCase()}.`]])
+      if (on && !S.seen[k] && !(this.ui.ht > 0)) {
+        S.seen[k] = 1;
+        this.ui.hint(t);
+      }
     // the candle over the porch goes out as you come near
     if (W.omen.visible && (p.x > -12 || S.hs)) {
       this.omenT += dt;

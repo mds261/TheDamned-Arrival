@@ -14,6 +14,7 @@ export const arsenal = {
     return GUNS[this.P.gun];
   },
   owns(k) {
+    if (this.S.house) return false; // nothing but blades until the bridge
     if (GUNS[k]?.power) return this.P.power?.k === k;
     return k === 'shotgun' ? this.S.shotgun !== false : Boolean(this.S[k]);
   },

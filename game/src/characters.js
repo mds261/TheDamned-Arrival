@@ -400,8 +400,8 @@ export class Character {
 }
 function mapT(tr) { const m = {}; for (const [t, p] of tr.keys) for (const n in p) (m[n] ||= []).push([t, p[n]]); return m; }
 // Freeze a posed character into plain geometry (corpses, distant hordes)
-export function bake(k, pose, scale = 1, lod = 1) {
-  const c = new Character(k, scale); pose(c); c.root.updateMatrixWorld(true); const g = c.K.g, L = c.K.A.lod, [at, n] = L[Math.min(lod, L.length - 1)], src = g.index.array, map = new Map(), idx = new Uint16Array(n); for (let i = 0; i < n; i++) { const v = src[at + i]; let o = map.get(v); if (o === undefined) { o = map.size; map.set(v, o); } idx[i] = o; }
+export function bake(k, pose, scale = 1, lod = 1, plain = false) {
+  const c = new Character(k, scale); pose(c); c.root.updateMatrixWorld(true); const g = c.K.g, L = c.K.A.lod, [at, all] = L[Math.min(lod, L.length - 1)], n = all - (plain ? c.K.A.extra : 0), src = g.index.array, map = new Map(), idx = new Uint16Array(n); for (let i = 0; i < n; i++) { const v = src[at + i]; let o = map.get(v); if (o === undefined) { o = map.size; map.set(v, o); } idx[i] = o; }
   const N = map.size, pos = new Float32Array(N * 3), copy = {}; for (const a of ['uv', 'aCol', 'aMat']) { const A = g.attributes[a]; copy[a] = new THREE.BufferAttribute(new A.array.constructor(N * A.itemSize), A.itemSize, true); } const v = V();
   for (const [i, o] of map) { v.fromBufferAttribute(g.attributes.position, i); c.mesh.applyBoneTransform(i, v); v.applyMatrix4(c.mesh.matrixWorld); pos.set([v.x, v.y, v.z], o * 3); for (const a in copy) { const z = copy[a].itemSize; for (let q = 0; q < z; q++) copy[a].array[o * z + q] = g.attributes[a].array[i * z + q]; } copy.aMat.array[o * 4] = Math.floor(copy.aMat.array[o * 4] / 24) * 24; }
   const G2 = new THREE.BufferGeometry(); G2.setAttribute('position', new THREE.BufferAttribute(pos, 3)); for (const a in copy) G2.setAttribute(a, copy[a]); G2.setIndex(new THREE.BufferAttribute(idx, 1)); G2.computeVertexNormals(); c.dispose(); return G2;

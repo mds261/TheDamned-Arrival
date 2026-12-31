@@ -9,7 +9,7 @@ import { atlas, glowMeshes, put } from './city.js';
 import { flameMesh } from './dressing.js';
 import * as K from './kit.js';
 import * as H from './housekit.js';
-import { furnish, yard, growOver, dead, finds } from './housefill.js';
+import { furnish, yard, growOver, dead, guest, finds } from './housefill.js';
 
 const { Kit, OAK, WALNUT, BRASS, IRON } = H,
   PI = Math.PI,
@@ -175,12 +175,14 @@ export class House extends World {
     this.roofing();
     this.interior();
     this.stairs();
+    this.under();
     this.chamber();
     this.solids();
     furnish(this);
     yard(this);
     growOver(this);
     dead(this);
+    guest(this);
     finds(this);
     this.tris = B.build();
     this.tk.B.build();
@@ -599,6 +601,35 @@ export class House extends World {
     for (const [x, z] of [[a, c], [a, d], [b, c], [b, d]]) H.newel(k, x, UP, z, 1.05);
     for (const [x, z, w, e] of [[(a + b) / 2, c, b - a, 0.14], [(a + b) / 2, d, b - a, 0.14], [a, 0, 0.14, d - c], [b, (c - W) / 2, 0.14, d - W], [b, (d + W) / 2, 0.14, d - W]]) this.col(x, z, w, e, UP + 1.05, { y0: UP, thin: 1 });
   }
+  // the back of the stairs is panelled, and there is a cupboard in it, which is not quite shut
+  under() {
+    const k = new Kit(this.B, undefined, rng(5)),
+      top = 3.72,
+      h = 1.9,
+      c = C3(OAK).multiplyScalar(0.8),
+      q = k.at(VOID[2], 0, 0, PI / 2);
+    for (const [x0, x1, y0] of [[-1.5, -0.92, 0], [-0.92, -0.12, h], [-0.12, 1.5, 0]]) {
+      const x = (x0 + x1) / 2,
+        w = x1 - x0,
+        n = w > 1 ? 2 : 1;
+      q.box('varnish', x, y0, 0, w, top - y0, 0.04, c);
+      if (!y0) q.box('varnish', x, 0, 0.03, w, 0.2, 0.04, OAK);
+      for (let i = 0; i < n; i++)
+        for (const [a, b] of [[0.3, h - 0.1], [h + 0.2, top - 0.2]]) if (a > y0) q.soft('varnish', x0 + (w / n) * (i + 0.5), a, 0.022, w / n - 0.24, b - a, 0.03, 0.01, C3(OAK).multiplyScalar(0.92));
+    }
+    for (const x of [-1.46, -0.965, -0.075, 0.69, 1.46]) q.box('varnish', x, 0, 0.03, 0.09, top, 0.045, OAK);
+    for (const [y, d] of [[h, 0.06], [top - 0.12, 0.09]]) q.box('varnish', 0, y, 0.03, 3, 0.12, d, OAK);
+    H.picture(q.at(0.31, 1.32, 0.05), 0, 0, 0.5, 0.66, 4, { tilt: -0.07 });
+    // the third of the nursery chairs, turned to the wall
+    H.chair(k.at(11.15, 0, -0.6, -2.5, 0, 0, 0.62), 0x9a968a, 0x5c6470);
+    const g = new THREE.Group(),
+      B = new Batch(g, Infinity);
+    H.leaf(new Kit(B, undefined, rng(6)), 0.79, h - 0.02, OAK, { torn: 1 });
+    B.build();
+    g.position.set(VOID[2] + 0.02, 0.01, 0.125);
+    this.scene.add(g);
+    this.cup = { h: { at: 12, y: 0, a: 0.12, b: 0.92 }, s: 1, L: [g] };
+  }
   solids() {
     for (const [ax, at, t, u0, u1, y0, y1] of WALLS) {
       const put = (a, b, lo, hi) => {
@@ -678,7 +709,7 @@ export class House extends World {
   swing(p, a, b) {
     p.now = [a, b];
     p.L[0].rotation.y = p.s * a - PI / 2;
-    p.L[1].rotation.y = PI / 2 - p.s * b;
+    if (p.L[1]) p.L[1].rotation.y = PI / 2 - p.s * b;
   }
 
   /* ---------- his room ---------- */

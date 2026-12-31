@@ -356,7 +356,7 @@ export class Game {
   press() {
     this.md = true;
     this.mdT = 0;
-    this.aimClick = this.rd || this.P.aim > 0.5 || Boolean(GUNS[this.P.gun].power);
+    this.aimClick = !this.S.house && (this.rd || this.P.aim > 0.5 || Boolean(GUNS[this.P.gun].power));
     if (this.aimClick) this.shotBuffer = 0.2;
   }
   letGo() {
@@ -732,6 +732,7 @@ export class Game {
   }
   dodge() {
     const P = this.P;
+    if (this.S.house) return; // it would only be another way to run
     if (P.roll > 0 || P.ex) return this.later('dodge');
     if (this.busy()) return;
     const f = this.wish(_a) ? Math.atan2(_a.x, _a.z) : this.yaw;
@@ -909,7 +910,7 @@ export class Game {
   reload() {
     const P = this.P,
       I = GUNS[P.gun];
-    if (I.power || P.sw || P.reT > 0 || P.mag[P.gun] >= I.mag || !this.count(I.ammo) || this.busy()) return;
+    if (this.S.house || I.power || P.sw || P.reT > 0 || P.mag[P.gun] >= I.mag || !this.count(I.ammo) || this.busy()) return;
     P.reT = P.reloadDuration = I.load * (this.S.sk.quick ? 0.6 : 1) * (this.pow('speed') ? 0.6 : 1) * (this.S.tn?.salt ? 0.7 : 1) * (this.red() ? 0.6 : 1) * (this.is('cole') ? 1.15 : 1);
     if (P.gun === 'crossbow') this.a.play('crank', P.p);
   }
@@ -1187,12 +1188,12 @@ export class Game {
     const w = this.wish(_d),
       heavy = Boolean(GUNS[P.gun].power),
       // a heavy weapon is always up, except on the run
-      aim = !(P.mist > 0) && (this.rd || this.shotBuffer > 0 || (heavy && (this.md || !K.ShiftLeft))) && !P.sw && !this.busy();
+      aim = !S.house && !(P.mist > 0) && (this.rd || this.shotBuffer > 0 || (heavy && (this.md || !K.ShiftLeft))) && !P.sw && !this.busy();
     P.aim = damp(P.aim, aim ? 1 : 0, 13, dt);
     if (P.aim < 0.01) P.aim = 0;
     P.crouch = damp(P.crouch, P.wantC ? 1 : 0, 10, dt);
     if (P.st >= 20) P.winded = false;
-    const run = w && K.ShiftLeft && !aim && !P.winded && P.st > 1 && !P.sw && !this.busy();
+    const run = w && K.ShiftLeft && !S.house && !aim && !P.winded && P.st > 1 && !P.sw && !this.busy();
     if (run) {
       if (!this.pow('speed')) P.st -= 15 * (this.is('cole') ? 1.25 : 1) * (S.tn?.gale ? 0.5 : 1) * dt;
       P.stD = 0.5;
@@ -1322,7 +1323,7 @@ export class Game {
       this.show(false);
       return;
     }
-    let sp = this.autoW ? 1.5 : run ? (this.kit('plates') ? 5.5 : 6.1) : heavy ? 3.4 : aim ? 1.9 : P.crouch > 0.5 ? 2.1 : 3.7;
+    let sp = this.autoW ? 1.5 : run ? (this.kit('plates') ? 5.5 : 6.1) : heavy ? 3.4 : aim ? 1.9 : P.crouch > 0.5 ? 2.1 : S.house ? 2.4 : 3.7;
     if (this.stick && !run && !this.autoW) sp *= clamp(this.stick.m, 0.3, 1);
     if (this.red()) sp *= 1.12;
     if (this.pow('speed')) sp *= 1.38;
@@ -3539,6 +3540,7 @@ export class Game {
       siege: Boolean(S.night),
       film: Boolean(this.movie),
       hush: Boolean(S.house && S.hs === 6),
+      still: Boolean(S.house && this.bedT), // nothing plays while she is there
       gen: this.W.gen.on && dist2(P.p, this.W.gen) < 40 ? V(0, 1, 80) : null,
       hp: P.hp / P.max
     });

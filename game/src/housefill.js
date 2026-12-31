@@ -1,6 +1,7 @@
 // What stands in the old house and its yard, and what has grown over it.
 import * as THREE from 'three';
-import { V, lerp, clamp, noise2 } from './util.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { V, lerp, clamp, noise2, rng } from './util.js';
 import { MAT, U } from './gfx.js';
 import { car, railing, statue } from './city.js';
 import { candles, cross } from './dressing.js';
@@ -308,7 +309,7 @@ export function furnish(W) {
 
   W.lamp_('passage', 17, 2.7, 0, 0x9c2412, 5, 5.5, 0.12);
 
-  /* gallery */
+  /* gallery: nothing burns up here, all the way to his doors */
   P(0.95, 0, PI / 2, 1.8, 0.75, 0.9, (t) => H.sofa(t, 1.75, 0x5a3a34), UP);
   H.rug(k, 7, -4, 7.5, 1.2, 0, { y: UP, part: [1, 0.3] });
   H.rug(k, 7, 4, 7.5, 1.2, 0.01, { y: UP, part: [1, 0.3] });
@@ -316,9 +317,8 @@ export function furnish(W) {
   for (const [x, n, t] of [[3.4, 4, -0.1], [9.9, 1, 0]]) H.picture(wall('x', -1, 5, x, UP + 1.95), 0, 0, 0.95, 1.2, n, { tilt: t });
   P(13.4, -4.4, -PI / 2, 0.8, 0.8, 0.75, (t) => {
     H.roundTable(t, 0.34, 0.75);
-    H.candelabra(t, 0, 0.75, 0, W, 1);
+    H.candelabra(t, 0, 0.75, 0, W, 0);
   }, UP);
-  W.lamp_('gallery', 13.0, UP + 1.65, -3.9, 0xff9a48, 8, 7);
   P(1, 4.4, 0, 0.6, 0.6, 1.2, (t) => t.turn('stone', [[0.28, 0], [0.28, 0.08], [0.2, 0.12], [0.18, 0.9], [0.26, 0.96], [0.26, 1.02], [0, 1.02]], 0, 0, 0, STONE, 14), UP);
   for (const g of [K.urn()]) W.part(k.at(1, UP + 1.02, 4.4, 0, 0, 0, 0.6), 'stone', g, STONE);
   H.plasterFall(k, 4, -4, 0.8, 22, UP);
@@ -356,7 +356,7 @@ export function furnish(W) {
     for (const s of [-1, 1]) t.box('varnish', 0, 0.56, s * 0.13, 0.86, 0.02, 0.36, 0x4c5058, 0, s * 0.62);
     t.box('varnish', 0.3, 0.5, 0.2, 0.16, 0.42, 0.16, 0x7a5148);
     t.put('varnish', new THREE.ConeGeometry(0.14, 0.28, 4).rotateY(PI / 4).translate(0.3, 1.06, 0.2), 0x4c5058);
-    for (let i = 0; i < 5; i++) for (const y of [0.08, 0.3]) t.box(i === 2 && y > 0.2 ? 'lit' : 'dark', -0.32 + i * 0.16, y, 0.251, 0.07, 0.12, 0.004, i === 2 && y > 0.2 ? new THREE.Color(1.2, 0.35, 0.08) : 0x0a0a0c);
+    for (let i = 0; i < 5; i++) for (const y of [0.08, 0.3]) t.box('dark', -0.32 + i * 0.16, y, 0.251, 0.07, 0.12, 0.004, 0x0a0a0c);
   }, UP);
   {
     // the child's own picture of what comes at night
@@ -374,11 +374,10 @@ export function furnish(W) {
   P(5.25, 12.68, PI, 1.2, 0.5, 0.8, (t) => {
     H.table(t, 1.2, 0.5, 0.76);
     H.mirror(t.at(0, 1.35, -0.12, 0, -0.1), 0, 0, 0.6, 0.8);
-    H.candelabra(t, -0.42, 0.76, 0, W, 1, 0.85);
+    H.candelabra(t, -0.42, 0.76, 0, W, 0, 0.85);
     H.bottle(t, 0.3, 0.76, 0.05, 0x3a2f42);
     t.box('metal', 0.1, 0.76, 0.12, 0.2, 0.012, 0.05, BRASS, 0.4);
   }, UP);
-  W.lamp_('bedroom', 5.6, UP + 1.55, 12, 0xff9a48, 7, 6.5);
   P(5.2, 11.8, 0.2, 0.5, 0.5, 0, (t) => H.chair(t.at(0, 0.23, 0, 0, 0, PI / 2 - 0.04), WALNUT, 0x4c2742), UP);
   P(2, 9.3, 1.1, 0.75, 0.75, 1, (t) => H.wingChair(t, 0x5a4a5e), UP);
   P(7.6, 9.6, -PI / 2, 1.3, 0.5, 0.5, (t) => {
@@ -717,14 +716,14 @@ export function growOver(W) {
   }
   for (const [x, z, s, L] of [[15.4, -3.4, 0.78, 0.5], [18.6, -3.7, 0.7, 0.9], [15.8, 3.6, 0.7, 0.8], [18.8, 3.2, 0.8, 0.4]]) pod(W, x, UP + 3.4 - L, z, s, L);
   // candles set out before the doors, and bowls
+  const alight = W.flames.length;
   for (const s of [-1, 1]) {
     candles(W, 19.1, UP, s * 1.7, 12, 0.5);
     candles(W, 16.6, UP, s * 1.5, 5, 0.25);
     H.goblet(k, 18.5, UP, s * 1.15);
     H.pot(k, 18.9, UP, s * 1.2, 0.8, 0x4a4038);
-    W.lamp_('ante', 18.6, UP + 0.7, s * 1.6, 0xff8a3a, 7, 5.5, 0.35);
   }
-  W.lamp_('ante', 16.6, UP + 2.4, 0, 0xc02a14, 5, 6.5, 0.12);
+  W.flames.length = alight; // they went out long ago
 
   /* his room: everything runs to the beam he hangs from */
   for (let i = 0; i < 30; i++) {
@@ -846,11 +845,109 @@ export function dead(W) {
   });
 }
 
+// What is on the bed for a moment: the same woman twice, first bent over in the middle of it, then up on her feet.
+// Her face is never seen.
+export function guest(W) {
+  const R = rng(13),
+    hair = new THREE.MeshStandardMaterial({ color: 0x0d0a09, roughness: 0.4 }),
+    skin = charMaterial(0, 'vamp'),
+    lock = (p, n, len) => {
+      // a wet lock follows the skull, then hangs
+      const at = p.clone(),
+        path = [p.clone()],
+        d = n.clone(),
+        c = p.clone().addScaledVector(n, -0.105);
+      for (let i = 0; i < 9; i++) {
+        d.lerp(V(0, -1, 0), 0.5).normalize();
+        at.addScaledVector(d, len / 9);
+        const o = at.clone().sub(c);
+        if (o.length() < 0.112) at.copy(c).addScaledVector(o.normalize(), 0.112);
+        // it hangs closer together the further it falls
+        else if (o.y < 0) (at.x = lerp(at.x, c.x, 0.07) + R.range(-0.007, 0.007)), (at.z = lerp(at.z, c.z, 0.07) + R.range(-0.007, 0.007));
+        path.push(at.clone());
+      }
+      const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 12, R.range(0.0016, 0.0048), 3),
+        q = g.attributes.position;
+      for (let i = 0, m; i < q.count; i++) {
+        const t = Math.floor(i / 4) / 12;
+        if (i % 4 === 0) m = g.parameters.path.getPointAt(t);
+        const v = V().fromBufferAttribute(q, i).lerp(m, t * t * 0.85);
+        q.setXYZ(i, v.x, v.y, v.z);
+      }
+      return g;
+    };
+  skin.color.set(0x6a6763);
+  W.guest = [
+    (r, c) => {
+      c.body.position.y = -0.8;
+      for (const [q, s] of [['L', 1], ['R', -1]]) {
+        r('thigh' + q, -1.52, 0, s * 0.1);
+        r('shin' + q, 0.08);
+        r('foot' + q, 0.5);
+        r('arm' + q, 0.05, 0, s * 0.2);
+        r('fore' + q, -0.3);
+      }
+      // the skirt lies along the legs
+      r('skF0', -1.08);
+      r('skB0', -1.8);
+      r('skL0', -1.4, 0, -0.3);
+      r('skR0', -1.4, 0, 0.3);
+      r('spine', 0.16);
+      r('chest', 0.2);
+      r('neck', 0.3);
+      r('head', 0.4, 0, 0.16);
+    },
+    (r) => {
+      for (const [q, s] of [['L', 1], ['R', -1]]) {
+        r('arm' + q, -0.06, 0, s * 0.1);
+        r('fore' + q, -0.12);
+        r('thigh' + q, -0.2, 0, s * 0.03);
+        r('shin' + q, 0.34);
+        r('foot' + q, 0.4);
+      }
+      r('spine', 0.2);
+      r('chest', 0.26);
+      r('neck', 0.45, 0, 0.22);
+      r('head', 0.35, 0, 0.45);
+    }
+  ].map((pose) => {
+    const M = new THREE.Matrix4(),
+      g = bake('screamer', (c) => {
+        for (let i = 0; i < 20; i++) c.update(0.05, { dead: 1 });
+        c.fall = 1;
+        c.body.rotation.set(0, 0, 0);
+        c.body.position.set(0, 0, 0);
+        for (const n in c.b) if (!/^f\d/.test(n)) c.b[n].rotation.set(0, 0, 0);
+        pose((n, x, y = 0, z = 0) => c.b[n].rotation.set(x, y, z), c);
+        c.root.updateMatrixWorld(true);
+        M.copy(c.b.head.matrixWorld);
+      }, 0.92, 0, true),
+      L = [];
+    for (let i = 0; i < 850; i++) {
+      const a = R() * 6.283,
+        e = R.range(0.55, 1.5),
+        n = V(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)),
+        p = V(0, 0.1, 0.015).addScaledVector(n, 0.105).applyMatrix4(M);
+      L.push(lock(p, n.transformDirection(M), R.range(0.42, 0.72)));
+    }
+    const o = new THREE.Mesh(g, skin);
+    o.add(new THREE.Mesh(mergeGeometries(L), hair));
+    o.traverse((q) => {
+      q.castShadow = q.receiveShadow = true;
+      q.layers.set(1);
+    });
+    o.position.set(9.6, UP + 0.66, 9.6);
+    o.visible = false;
+    W.scene.add(o);
+    return o;
+  });
+}
+
 /* ---------- things to find ---------- */
 export function finds(W) {
   // what the dead hunter was carrying: a leather satchel in place of the usual case
   const L = (W.satchel = W.addLoot(18.02, 12.3, 'house', 'bag', PI + 0.3));
-  L.stock = { purge: 1, shells: 4, medkit: 1 };
+  L.stock = { purge: 1, medkit: 1 };
   const none = new THREE.MeshBasicMaterial({ visible: false });
   for (const o of L.g.children) if (o.isMesh) o.material = none;
   L.trim = [];
@@ -862,11 +959,12 @@ export function finds(W) {
   });
   L.g.add(hide);
   // his friends got no further than the parlour and the bedroom
-  W.addLoot(1.5, -11.6, 'house', 'ammo', 0.6).stock = { shells: 4 };
-  W.addLoot(1.6, 11.4, 'house', 'ammo', 1.9, UP).stock = { shells: 4, medkit: 1 };
+  W.addLoot(1.5, -11.6, 'house', 'ammo', 0.6).stock = { cloth: 2, alcohol: 1 };
+  W.addLoot(1.6, 11.4, 'house', 'ammo', 1.9, UP).stock = { powder: 2, medkit: 1 };
   for (const [x, y, z, t, b] of [
     [16.36, 0.84, -9.86, 'The Harrow family Bible', 'Births, a hundred years of them, all in the same brown ink. Four names are crossed through. The fifth has been cut out of the page with a knife, and under the hole someone has written: he came up from the crypt on the third night and asked to be let in. He is not ours now.'],
     [17.62, 0.035, 11.8, 'A hunter’s field book', 'Eleven of us went in. Six came as far as the stairs. It sleeps in the old ballroom, hung from the roof beam, and they carry food up to it as if it were a king. The roots on the stairs are part of it. They burn. One charge left, and I cannot feel my legs. Whoever finds this: do it for me.'],
-    [17.3, UP + 0.56, -9.93, 'Letter from the nurse', 'Madam, I must give notice. The boy says it comes down from the beams when the candle is out, and sings to him. He is not afraid of it. Last night I listened at the door and there were two voices. He says it has promised him a city.']
+    [17.3, UP + 0.56, -9.93, 'Letter from the nurse', 'Madam, I must give notice. The boy says it comes down from the beams when the candle is out, and sings to him. He is not afraid of it. Last night I listened at the door and there were two voices. He says it has promised him a city.'],
+    [9.45, UP + 0.72, 9.02, 'Mrs Harrow’s last letter', 'I locked the ballroom and threw the key down the well. He laughed through the door. He says a lock is only for those who have not been told yet: let them read what the nurse wrote, and then this, and it will open for them. When the candle is out he lies down on the bed beside me. It does not creak. He weighs nothing at all.']
   ]) W.notes.push({ x, y, z, t, b, nights: 0, got: false });
 }
