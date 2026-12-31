@@ -1,27 +1,15 @@
 // The first chapter: the abandoned house outside the city, what nests in it, and who wakes up there. Mixed into Game.
 // S.hs says how far it has got: 0 outside, 1 shut in, 2 found the charge, 3 the stairs are clear, 4 at his door, 5 it is open, 6 he is awake.
 import * as THREE from 'three';
-import { V, clamp, lerp, rand, smooth, dist2 } from './util.js';
+import { V, clamp, lerp, rand, smooth } from './util.js';
 import { MAT } from './gfx.js';
 import { UP, HANG } from './house.js';
 import { Lord } from './lord.js';
 import { makeWorld } from './state.js';
 
-const PI = Math.PI,
-  // what lives here: kind, x, z, floor, from which step, feeding, which way it faces
-  TENANTS = [
-    ['thrall', 3.5, -9.1, 0, 0, 1, -2.6],
-    ['thrall', 9.7, 10.3, 0, 0, 0, PI],
-    ['thrall', 8.2, 12, 0, 0, 1, 2.1],
-    ['skitter', 17.2, 1.3, 0, 2],
-    ['skitter', 16.7, -1.5, 0, 2],
-    ['thrall', 12.9, -2.4, UP, 3],
-    ['thrall', 13.1, 2.6, UP, 3],
-    ['thrall', 3.7, 10.9, UP, 3, 1, -0.8],
-    ['skitter', 18.4, -9.2, UP, 3, 0, -PI / 2]
-  ],
-  // steps that begin with something coming for you
-  RUSH = { 2: 1, 3: 1 };
+const _e = V(),
+  _f = V(),
+  PI = Math.PI;
 
 // lists that count things by their place in one map mean nothing in the next
 export function leaveHouse(S, hp) {
@@ -65,7 +53,10 @@ export const arrival = {
     const { S, W, g } = this,
       n = S.hs;
     this.turning = [];
-    this.burnK = this.omenT = this.rockT = 0;
+    this.waiting = [];
+    this.eyes = null;
+    this.burnK = this.omenT = this.rockT = this.failT = 0;
+    W.fail = 1;
     this.flight = null;
     this.quiet = 12;
     W.force = null;
@@ -82,7 +73,8 @@ export const arrival = {
     W.omen.material.opacity = 1;
     W.tracery.visible = W.thin.rose.visible = true;
     W.beamU.uK.value = 1;
-    W.snuff(false);
+    for (const q of ['chamber', 'library', 'bedroom']) W.snuff(false, q);
+    W.snuff(n > 1, 'kitchen');
     W.satchel.stock = { purge: 1, shells: 4, medkit: 1 };
     g.skyU.uPale.value = 1;
     // he is in his place from the start, and seen only from the last two rooms
@@ -92,6 +84,26 @@ export const arrival = {
       W.kids.add(W.lord.root);
       this.glaze();
     }
+    if (!W.eyes) {
+      W.eyes = new THREE.Group();
+      for (const x of [-1, 1])
+        for (const [r, c, z] of [[0.13, [0.16, 0.008, 0.003], 0], [0.03, [9, 0.35, 0.08], 0.01]]) {
+          // a glow that fades to nothing, and the slanted eye in it
+          const e = new THREE.CircleGeometry(r, 16),
+            n = e.getAttribute('position').count;
+          e.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => (i > 2 && z === 0 ? 0 : c[i % 3])), 3));
+          const o = new THREE.Mesh(e, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+          o.position.set(x * 0.075, 0, z);
+          if (z) {
+            o.scale.y = 0.5;
+            o.rotation.z = x * 0.4;
+          }
+          W.eyes.add(o);
+        }
+      g.scene.add(W.eyes);
+      W.kids.add(W.eyes);
+    }
+    W.eyes.visible = false;
     for (const [o] of W.shards) o.visible = false;
     const L = W.lord;
     L.set('hang');
@@ -106,13 +118,91 @@ export const arrival = {
     // the others are outside, out of sight
     for (const b of this.allies) b.p.set(-300, 0, 300);
   },
-  tenants(from = 0) {
-    TENANTS.forEach(([k, x, z, y, step, feed, yaw], id) => {
-      if (step < from || step > this.S.hs || this.S.dead.includes(id)) return;
-      const e = this.addFoe(k, x, z, { id, feed, hunt: RUSH[step] && !feed && yaw === undefined });
-      e.p.y = e.home.y = y;
-      if (yaw !== undefined) e.yaw = yaw;
-    });
+  /* ---------- nobody is here ---------- */
+  after(t, f) {
+    this.waiting.push([t, f]);
+  },
+  // something walks over the ceiling, from one place to another
+  tread(from, to, n, gap) {
+    for (let i = 0; i < n; i++)
+      this.after(i * gap, () => {
+        const at = from.clone().lerp(to, i / (n - 1));
+        this.a.play('heavy', at);
+        this.dust(V(at.x, at.y - 0.3, at.z), 4, 0.4);
+      });
+  },
+  // two eyes in the dark. They close once you have looked at them for `hold` seconds, or come near.
+  stare(at, hold, done) {
+    this.W.eyes.position.copy(at);
+    this.eyes = { t: 0, seen: 0, hold, done };
+  },
+  // what each room does the first time you walk into it
+  haunt(room) {
+    const { S, W, P, a, ui } = this,
+      behind = () => V(P.p.x - Math.sin(this.yaw) * 1.5, P.p.y + 1.6, P.p.z - Math.cos(this.yaw) * 1.5),
+      does = {
+        parlour: () => {
+          for (const t of [3, 3.6, 4.2]) this.after(t, () => a.play('thunk', V(0.3, 1.4, 0)));
+          this.after(6, () => ui.say(this.allies[0].tag, 'We heard knocking. That was not us.', 2.8));
+        },
+        dining: () => S.hs < 2 && this.after(2, () => this.tread(V(1.5, 3.9, 11), V(10, 3.9, 6.5), 7, 0.9)),
+        library: () =>
+          this.after(1.8, () => {
+            W.snuff(true, 'library');
+            a.play('whisper', behind());
+          }),
+        // the torch fails, and something is standing at the far end until it comes back
+        passage: () =>
+          this.after(0.7, () => {
+            this.failT = 3.6;
+            this.stare(P.p.z > 0 ? V(18.9, 2.15, -4.2) : V(14.9, 2.15, 4.2), 99);
+            this.after(1.5, () => a.play('growl', W.eyes.position));
+          }),
+        kitchen: () => [2.5, 2.8, 3.4].forEach((t) => this.after(t, () => a.play('tink', V(14, 2.2, 8)))),
+        bedroom: () => {
+          this.after(0.8, () => W.snuff(true, 'bedroom'));
+          this.after(2.4, () => a.play('whisper', behind()));
+        },
+        // a rocking horse with nobody on it
+        nursery: () => {
+          this.rockT = 9;
+          a.play('creak', W.horse.position);
+        }
+      };
+    if (!does[room] || S.seen['in_' + room]) return;
+    S.seen['in_' + room] = 1;
+    does[room]();
+  },
+  hauntTick(dt) {
+    const { S, W, P, g, a } = this,
+      E = this.eyes,
+      o = W.eyes;
+    if (S.hs) this.haunt(W.room);
+    const due = this.waiting.filter((q) => (q[0] -= dt) <= 0);
+    this.waiting = this.waiting.filter((q) => q[0] > 0);
+    for (const q of due) q[1]();
+    // somebody is crying in the bedroom, until you go in
+    if (S.hs === 3 && W.room === 'gallery' && !S.seen.in_bedroom && (this.weepT = (this.weepT || 0) - dt) < 0) {
+      this.weepT = 4.5;
+      a.play('weep', V(5.6, UP + 1, 10));
+    }
+    this.failT = Math.max(0, this.failT - dt);
+    const edge = this.failT > 3.1 || this.failT < 0.4;
+    W.fail = !this.failT ? 1 : edge && this.opt.motion && Math.random() < 0.4 ? 0.6 : 0;
+    o.visible = Boolean(E);
+    if (!E) return;
+    const to = _e.copy(o.position).sub(g.cam.position),
+      d = to.length();
+    E.t += dt;
+    if (to.dot(g.cam.getWorldDirection(_f)) > d * 0.95 && W.ray(g.cam.position, o.position) > 0.97) E.seen += dt;
+    o.quaternion.copy(g.cam.quaternion);
+    const far = Math.max(1, d / 7); // still to be seen across the hall
+    o.scale.set(far, E.t % 3.7 < 0.12 ? 0.1 : far, far);
+    if (E.seen > E.hold || E.t > 45 || o.position.distanceTo(P.p) < 4 || (E.hold > 9 && !this.failT)) {
+      this.eyes = null;
+      o.visible = false;
+      E.done?.();
+    }
   },
 
   /* ---------- through ---------- */
@@ -125,8 +215,7 @@ export const arrival = {
         S.hs = n;
         a.play('quest');
         this.checkpoint();
-      },
-      hint = (k, t, s) => once(k, () => ui.hint(t, s));
+      };
     if (S.hs === 0) {
       if (p.x > 1.9 && room === 'hall') {
         this.turnTo(W.front, 0, 0, 0.24, () => {
@@ -138,16 +227,16 @@ export const arrival = {
         P.torch = true;
         ui.say(this.allies[1].tag, 'The door just closed. Was that you?', 2.8);
         ui.say(lead, 'No.', 1.6);
-        ui.hint('<kbd>T</kbd> switches the torch off and on. They see it from farther away.');
+        ui.hint('<kbd>T</kbd> switches the torch off and on.');
+        // it watches from the gallery, and walks off when it is noticed
+        this.after(3, () => {
+          a.play('creak', V(12.9, UP + 1, 4.2));
+          this.stare(V(12.9, UP + 2.2, 3.4), 1, () => this.tread(V(13, UP, 3), V(13, UP, -3), 5, 0.6));
+        });
         step(1);
       }
       return { t: 'Go inside', d: 'The front door is open', m: [M(0.2, 0, 'Front door')] };
     }
-    // the first of them has its back to the door
-    if (room === 'parlour' && this.foes.some((e) => e.id === 0 && !e.dead && !e.hunting)) hint('h2', 'One of them is feeding with its back to you. <kbd>C</kbd> to crouch. Get close behind it and press <kbd>F</kbd>.', 12);
-    const near = this.foes.filter((e) => !e.dead && e.hunting && e.dist < 14).length;
-    if (near) hint('h3', '<kbd>Left click</kbd> attacks. Hold for a heavy blow. <kbd>Space</kbd> dodges, <kbd>Q</kbd> parries. Staggered enemies can be finished with <kbd>F</kbd>.', 13);
-    if (near > 1 && S.hs > 1) hint('h4', '<kbd>Right click</kbd> to aim, <kbd>Left click</kbd> to fire, <kbd>R</kbd> to reload. Aim for the head. Gunshots carry.', 12);
     if (S.hs === 1) {
       if (Math.hypot(p.x - 6, p.z) < 2.9 && p.y < 1.5)
         once('grown', () => {
@@ -156,11 +245,11 @@ export const arrival = {
         });
       if (Math.hypot(p.x - 17.5, p.z - 12.4) < 4) once('fellow', () => ui.say(lead, 'A hunter. Somebody got here before us.'));
       if (this.count('purge')) {
-        // what hangs in the passage has heard
-        a.play('burst', V(17, 2.8, 0));
-        this.g.blood(V(17.2, 2.9, 0.9), null, 40);
-        S.hs = 2;
-        this.tenants(2);
+        // it knows: the lantern goes out, and something runs for the stairs overhead
+        W.snuff(true, 'kitchen');
+        a.play('whisper', V(p.x, 1.8, p.z));
+        this.after(1.6, () => this.tread(V(18, 3.9, 11), V(8, 3.9, 1), 10, 0.26));
+        this.after(4.6, () => ui.say(lead, 'Something just ran over my head.'));
         step(2);
       } else {
         S.hunt = (S.hunt || 0) + this.simDt;
@@ -176,7 +265,7 @@ export const arrival = {
         W.satchel.stock = { purge: 1 };
         S.opened = S.opened.filter((i) => i !== W.loot.indexOf(W.satchel));
       }
-      return this.count('purge') || this.burnK ? { t: 'Burn the growth on the stairs', d: 'It will hear you', m: [M(5.4, 0, 'Stairs')] } : { t: 'Find another purge charge', d: 'Look in the satchel again', m: [M(W.satchel.x, W.satchel.z, 'Satchel')] };
+      return this.count('purge') || this.burnK ? { t: 'Burn the growth on the stairs', d: 'Whatever is up there will know', m: [M(5.4, 0, 'Stairs')] } : { t: 'Find another purge charge', d: 'Look in the satchel again', m: [M(W.satchel.x, W.satchel.z, 'Satchel')] };
     }
     if (S.hs === 3) {
       if (p.y > 3.5 && room === 'ante') {
@@ -291,22 +380,17 @@ export const arrival = {
         this.shake = 0.7;
         for (let i = 0; i < 40; i++) g.puff(V(rand(1, 13), rand(3, 7.3), rand(-4.8, 4.8)), 1, { c: [0.24, 0.21, 0.17], a: 0.4, sp: 0.3, s: 0.1, life: 2.2, g: 1.6, grow: 0.5 });
         S.hs = 3;
-        this.tenants(3);
+        this.stare(V(13.2, UP + 2, 0), 1.6, () => a.play('heavy', V(14, UP, 0)));
         this.ui.say(this.who().tag, 'It felt that. Something heavy just moved upstairs.');
         this.checkpoint(V(4.3, 0, 0));
       }
-    }
-    // a rocking horse with nobody on it
-    if (W.room === 'nursery' && !S.seen.horse) {
-      S.seen.horse = 1;
-      this.rockT = 9;
-      a.play('creak', W.horse.position);
     }
     if (this.rockT > 0) {
       this.rockT -= dt;
       W.horse.children.forEach((o) => (o.rotation.x = Math.sin(this.rockT * 3.1) * 0.15 * smooth(0, 5, this.rockT)));
     }
     if (inside && !this.movie) {
+      this.hauntTick(dt);
       if (this.opt.motion && g.storm.age >= 4 && Math.random() < dt * 0.04) {
         const delay = g.strike(p, this.yaw);
         setTimeout(() => a.play('thunder'), delay);
@@ -342,7 +426,10 @@ export const arrival = {
       landed = false,
       gone = false;
     S.hs = 6;
-    this.clearFoes();
+    this.eyes = null;
+    W.eyes.visible = false;
+    W.fail = 1;
+    this.waiting = [];
     P.p.set(23.5, UP, 0.5);
     P.v.set(0, 0, 0);
     P.yaw = this.yaw = PI / 2;

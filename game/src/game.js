@@ -1669,7 +1669,7 @@ export class Game {
     this.clearFoes();
     if (this.co?.guest) return;
     const S = this.S;
-    if (S.house) return this.tenants();
+    if (S.house) return; // nobody but him
     const open = S.map && reach(S.hb.open);
     (this.W.spawns || SPAWNS).forEach(([k, x, z, day, feed, area], i) => {
       if (open && !open.has(area)) return;

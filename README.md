@@ -28,7 +28,7 @@ Vampire wounds raise corruption. Drink four blood samples to gain 25 points or t
 
 ## The story
 
-It starts outside the city, at the gate of Harrow House. The manor has stood empty for years, and something has nested in it. Go in, search the rooms, burn a way up the stairs and find out what sleeps under the roof.
+It starts outside the city, at the gate of Harrow House. The manor has stood empty for years, and something has nested in it. Nothing attacks you there, but you are not alone. Take a light, search the rooms, burn a way up the stairs and find out what sleeps under the roof.
 
 ![Harrow House](game/assets/intel/house.jpg)
 

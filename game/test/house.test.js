@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { V } from '../src/util.js';
 import { House, UP } from '../src/house.js';
 import { mapOf } from '../src/maps.js';
-import { leaveHouse } from '../src/arrival.js';
+import { leaveHouse, arrival } from '../src/arrival.js';
+import { Game } from '../src/game.js';
 
 // the floors and the stairs, without anything to look at
 const bare = (f = () => {}) => {
@@ -45,4 +46,9 @@ test('what was counted in the house does not follow the player into the city', (
   assert.equal(mapOf(S), 'city');
   assert.deepEqual([S.opened, S.dead, S.notes, S.partialLoot], [[], [], [], {}]);
   assert.deepEqual([S.inv.shells, S.lvl, S.hp, S.hs], [4, 2, 80, undefined]);
+});
+
+test('the names the house adds to the game are not taken already', () => {
+  const src = Game.toString();
+  for (const k in arrival) assert.ok(Game.prototype[k] === arrival[k] && !new RegExp(`\\n  ${k}\\(`).test(src), k);
 });

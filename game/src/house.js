@@ -967,7 +967,8 @@ export class House extends World {
       b = T.position,
       down = a.y - b.y > 0.01 ? (a.y - (p.y > 2 ? UP : 0)) / (a.y - b.y) : 1,
       far = a.distanceTo(b) * Math.min(1, this.ray(a, b), Math.max(0, down));
-    this.torch = lerp(this.torch || 80, clamp(10 * far * far, 50, this.tight ? 95 : 150), 0.12);
+    this.beamK = lerp(this.beamK || 80, clamp(10 * far * far, 50, this.tight ? 95 : 150), 0.12);
+    this.torch = Math.max(0.01, this.beamK * (this.fail ?? 1)); // it can fail
     // a wider beam, because indoors it is all there is
     this.g.torch.angle = room === 'yard' ? 0.46 : 0.58;
     this.g.torch.penumbra = room === 'yard' ? 0.55 : 0.85;
@@ -978,12 +979,12 @@ export class House extends World {
     this.beamU.uTint.value.setRGB(0.55 + 0.1 * red, 0.68 - 0.5 * red, 0.8 - 0.68 * red).multiplyScalar(this.tight ? 0.3 : 1);
     if (this.alive) this.alive(t);
   }
-  // the candles round him, until his wings put them out
-  snuff(out) {
+  // puts out the flames of one room, or lights them again: the candles round him go when he spreads his wings
+  snuff(out, room = 'chamber') {
     const o = this.fire.geometry.getAttribute('o');
-    this.flames.forEach((f, i) => f[0] > 20.3 && o.setW(i, out ? 0 : f[3]));
+    this.flames.forEach((f, i) => this.roomAt(f[0], f[1], f[2]) === room && o.setW(i, out ? 0 : f[3]));
     o.needsUpdate = true;
-    for (const e of this.lit) if (e.room === 'chamber') e.out = out;
+    for (const e of this.lit) if (e.room === room) e.out = out;
     if (this.room) this.show(this.room);
   }
 
