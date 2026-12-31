@@ -632,7 +632,7 @@ export class Foe extends Body {
     }
     if (this.clear) _d.subVectors(T.p, this.p).setY(0).normalize();
     else {
-      if (!W.dirTo(this.p.x, this.p.z, _d, T.fld)) _d.subVectors(T.p, this.p).setY(0).normalize();
+      if (!W.dirTo(this.p.x, this.p.z, _d, T.fld, this.p.y)) _d.subVectors(T.p, this.p).setY(0).normalize();
     }
     if (this.hitCol && Math.sin(this.t * 1.3) > 0.2) {
       const x = _d.x;
@@ -1017,7 +1017,7 @@ export class Foe extends Body {
           this.best = 1e9;
         }
         if (this.wedgeA === undefined || Math.random() < dt * 1.5) this.wedgeA = rand(Math.PI * 2);
-        if (!W.dirTo(this.p.x, this.p.z, _d) || this.wedge < 2.2) _d.set(Math.sin(this.wedgeA), 0, Math.cos(this.wedgeA));
+        if (!W.dirTo(this.p.x, this.p.z, _d, undefined, this.p.y) || this.wedge < 2.2) _d.set(Math.sin(this.wedgeA), 0, Math.cos(this.wedgeA));
         return D.sp;
       }
       if (this.hitCol) {
@@ -1260,7 +1260,7 @@ export class Ally extends Body {
             0,
             L.p.z - this.p.z - Math.sin(ly) * side * 1.4
           ).normalize();
-        else if (L === P) W.dirTo(this.p.x, this.p.z, _d);
+        else if (L === P) W.dirTo(this.p.x, this.p.z, _d, undefined, this.p.y);
         else this.toward(L.p, _d);
         sp = d > 7 ? 5.6 : L.crouch > 0.5 ? 1.9 : Math.max(2.6, L.sp);
       } else if (d < 1.1) {

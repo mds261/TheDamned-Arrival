@@ -507,13 +507,14 @@ export class UI {
       events = (w.log || []).slice(-8).reverse();
     $('#journalBody').innerHTML =
       `<div class="quest"><b>${G.obj.t || 'Survive the night'}</b><p>${G.obj.d || ''}</p>
-      <small>Threat ${Math.round(w.threat * 100)}% · ${active.length} active nests</small>
+      ${S.house ? '' : `<small>Threat ${Math.round(w.threat * 100)}% · ${active.length} active nests</small>`}
       <small>${S.kills} kills · ${S.silent} silent · ${S.nights} nights survived</small>
       <small>Seals ${S.seals.map((i) => SEALS[i].text.match(/([A-Z]{2,})\.$/)?.[1]).join(' ') || 'none'} · Papers ${S.notes.length}/${G.W.notes.length}</small>
       <small>Corruption · ${bloodLabel(S)} · Open the satchel to manage your blood.</small></div>`;
     const site = nextSite(S);
-    const field = !S.home ? 'bridge' : S.night || S.church || !site ? 'gate' : site;
+    const field = S.house ? 'house' : !S.home ? 'bridge' : S.night || S.church || !site ? 'gate' : site;
     const [art, heading, detail] = {
+      house: ['house', 'Harrow House', 'Eleven miles from Saint 09. A family lived here once.'],
       bridge: ['bridge', 'Quarantine bridge', 'Reach the safehouse to trace the radio signal.'],
       gate: ['gate', 'Saint 09', site ? 'Search for the signal in daylight.' : contract(S)],
       relay: ['roof', '01   /   Rooftop relay', contract(S)],
@@ -721,14 +722,15 @@ export class UI {
     r.firstElementChild?.focus();
   }
   // Concept clips double as cutscenes. Missing or blocked files are skipped.
-  cine(src, caps, done) {
+  // `done` hears whether there was a film to see; one longer than `max` seconds is cut off
+  cine(src, caps, done, max = 14) {
     const c = $('#cine'),
       v = c.querySelector('video'),
       cap = c.querySelector('.cap');
     let end = false,
       fx;
     const t0 = performance.now();
-    const fin = () => {
+    const fin = (seen) => {
       if (end) return;
       end = true;
       v.pause();
@@ -736,13 +738,13 @@ export class UI {
       removeEventListener('keydown', key, true);
       removeEventListener('mousedown', key, true);
       this.show('#cine', false);
-      done();
+      done(seen);
     };
     const key = (e) => {
       if (performance.now() - t0 > 350) {
         e.preventDefault();
         e.stopPropagation();
-        fin();
+        fin(v.readyState > 0);
       }
     };
     this.show('#cine');
@@ -751,20 +753,20 @@ export class UI {
     v.src = src;
     v.volume = clamp(this.G.opt.vol);
     v.currentTime = 0;
-    v.onended = fin;
+    v.onended = () => fin(true);
     v.onerror = () => setTimeout(fin, 200);
     const p = v.play();
     if (p)
       p.catch(() => {
         v.muted = true;
-        v.play().catch(fin);
+        v.play().catch(() => fin());
       });
     fx = setInterval(() => {
       const t = (performance.now() - t0) / 1000;
       let s = '';
       for (const [a, x] of caps) if (t >= a) s = x;
       cap.textContent = s;
-      if (t > 14) fin();
+      if (t > max) fin(true);
     }, 80);
     addEventListener('keydown', key, true);
     addEventListener('mousedown', key, true);

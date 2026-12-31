@@ -77,6 +77,9 @@ export class Audio {
       case 'thud': N({ f: 300, f2: 110, q: .8, t: .13, g: .5, type: 'lowpass' }); N({ f: 1100, q: .8, t: .08, g: .14, delay: .01 }); break;
       case 'tink': T({ f: 4100 * r, t: .07, g: .035, type: 'triangle', wet: .5 }); T({ f: 5700 * r, t: .05, g: .02, type: 'sine', delay: .06 }); break;
       case 'crow': for (let i = 0; i < 2 + (r > 1 ? 1 : 0); i++) { T({ f: 720 * r, f2: 520 * r, t: .19, g: .09, type: 'sawtooth', vib: 62, a: .02, delay: i * .27, wet: .8 }); N({ f: 1700, q: 2.4, t: .18, g: .09, a: .02, delay: i * .27, wet: .7 }); } break;
+      case 'creak': T({ f: 170 * r, f2: 300 * r, t: 1, g: .07, type: 'sawtooth', vib: 17, a: .25, wet: .8 }); N({ f: 620 * r, f2: 1250 * r, q: 8, t: .9, g: .3, a: .2, wet: .8 }); break;
+      case 'wing': for (const d of [0, .44]) { N({ f: 150, f2: 560, q: .6, t: .36, g: 1.3, type: 'lowpass', a: .13, delay: d, wet: .5 }); T({ f: 60, f2: 34, t: .3, g: .7, a: .07, delay: d }); } break;
+      case 'cry': for (const [f, g] of [[56, .8], [84, .5], [127, .3]]) T({ f, f2: f * .6, t: 3, g, type: 'sawtooth', vib: 17, a: .18, wet: 1 }); for (const f of [740, 1108]) T({ f, f2: f * .58, t: 2.5, g: .12, type: 'sawtooth', vib: 31, a: .3, wet: 1 }); N({ f: 950, f2: 260, q: .7, t: 2.9, g: .9, a: .15, wet: 1 }); break;
       case 'page': N({ f: 3800, q: .8, t: .22, g: .1, a: .05 }); break;
       case 'step': N({ f: 420 * r, f2: 160, q: .8, t: .09, g: .16 }); N({ f: 2600 * r, q: 1, t: .07, g: .05, delay: .015 }); break; case 'heavy': T({ f: 70, f2: 30, t: .3, g: .7 }); N({ f: 260, q: .7, t: .16, g: .4 }); break;
       case 'surf': N({ f: 240, f2: 900, q: .4, t: 3.4, g: .5, type: 'lowpass', a: 1.1 }); N({ f: 2600, f2: 1200, q: .5, t: 2.6, g: .1, a: .9, delay: .9 }); break;

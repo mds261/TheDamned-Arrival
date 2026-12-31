@@ -63,7 +63,7 @@ export class Hazards {
   }
   disc(kind, x, z, r) {
     const m = new THREE.Mesh(disc, poolMaterial(kind));
-    m.position.set(x, 0.035 + rand(0.01), z);
+    m.position.set(x, this.G.g.under(x, z) + 0.035 + rand(0.01), z);
     m.scale.set(r, 1, r);
     m.layers.set(1);
     m.renderOrder = 2;
@@ -82,19 +82,20 @@ export class Hazards {
   pool(kind, x, z, r, life, from) {
     if (this.pools.length > 14) this.drop(this.pools.shift());
     const K = KIND[kind],
-      L = this.G.g.light(V(x, 0.9, z), K.light, K.power, r * 3.4 + 3, kind === 'fire' ? 0.4 : 0.1);
+      y = this.G.g.under(x, z),
+      L = this.G.g.light(V(x, y + 0.9, z), K.light, K.power, r * 3.4 + 3, kind === 'fire' ? 0.4 : 0.1);
     const flames = [];
     if (kind === 'fire') {
       const list = [];
       for (let i = 0; i < 9; i++) {
         const a = i * 2.4,
           d = Math.sqrt(i / 9) * r * 0.85;
-        list.push({ p: V(x + Math.sin(a) * d, 0.02, z + Math.cos(a) * d), kind: 'fire', s: rand(0.55, 0.95) });
+        list.push({ p: V(x + Math.sin(a) * d, y + 0.02, z + Math.cos(a) * d), kind: 'fire', s: rand(0.55, 0.95) });
       }
-      list.push({ p: V(x, 0.1, z), kind: 'ember', s: 1.2 });
+      list.push({ p: V(x, y + 0.1, z), kind: 'ember', s: 1.2 });
       flames.push(...this.G.g.fires(list));
     }
-    this.pools.push({ kind, x, z, r, life, t: 0, n: 0, from, L, flames, m: this.disc(kind, x, z, r) });
+    this.pools.push({ kind, x, y, z, r, life, t: 0, n: 0, from, L, flames, m: this.disc(kind, x, z, r) });
   }
   // a strike that shows where it will land first
   warn(x, z, r, delay, fn) {
@@ -270,21 +271,21 @@ export class Hazards {
       if (near && p.kind === 'fire' && Math.random() < dt * 16 * a) {
         const f = rand(6.28),
           d = Math.sqrt(Math.random()) * p.r * 0.85,
-          q = V(p.x + Math.sin(f) * d, 0.1, p.z + Math.cos(f) * d);
+          q = V(p.x + Math.sin(f) * d, p.y + 0.1, p.z + Math.cos(f) * d);
         G.g.puff(q, 2, { c: [2.6, 0.75, 0.12], a: 0, sp: 0.9, up: 2.2, sprd: 0.3, s: 0.1, life: 0.6, g: -2.4, grow: -0.1 });
-        if (Math.random() < 0.6) G.g.puff(q.setY(1.2), 1, { c: [0.025, 0.025, 0.027], a: 0.5, sp: 1, up: 2, s: 0.3, life: 1.8, g: -1.4, grow: 0.8 });
+        if (Math.random() < 0.6) G.g.puff(q.setY(p.y + 1.2), 1, { c: [0.025, 0.025, 0.027], a: 0.5, sp: 1, up: 2, s: 0.3, life: 1.8, g: -1.4, grow: 0.8 });
       }
       if (near && p.kind === 'acid' && Math.random() < dt * 9 * a)
-        G.g.puff(V(p.x + rand(-1, 1) * p.r * 0.7, 0.06, p.z + rand(-1, 1) * p.r * 0.7), 1, { c: [0.3, 0.55, 0.1], a: 0.35, sp: 0.4, up: 1.5, s: 0.09, life: 1, g: -0.5, grow: 0.5 });
+        G.g.puff(V(p.x + rand(-1, 1) * p.r * 0.7, p.y + 0.06, p.z + rand(-1, 1) * p.r * 0.7), 1, { c: [0.3, 0.55, 0.1], a: 0.35, sp: 0.4, up: 1.5, s: 0.09, life: 1, g: -0.5, grow: 0.5 });
       if (p.n <= 0) {
         p.n = 0.5;
         const T = KIND[p.kind].tick * 0.5;
         for (const q of [G.P, ...G.allies])
-          if (!q.dead && !q.down && q.on !== false && q.p.y < 0.8 && dist2(q.p, p) < p.r * 0.9)
+          if (!q.dead && !q.down && q.on !== false && Math.abs(q.p.y - p.y) < 0.8 && dist2(q.p, p) < p.r * 0.9)
             q === G.P ? G.scald(p.kind === 'fire' ? 5 : T * 1.6) : q.hurt(T * 0.8);
         if (p.kind === 'fire' && !G.co?.guest)
           for (const e of G.foes)
-            if (!e.dead && !e.air && dist2(e.p, p) < p.r + e.r * 0.5 && e.p.y < 1) {
+            if (!e.dead && !e.air && dist2(e.p, p) < p.r + e.r * 0.5 && Math.abs(e.p.y - p.y) < 1) {
               e.fireT = Math.max(e.fireT || 0, 2.5);
               e.hurt(T, { type: 'burn' });
             }

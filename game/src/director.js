@@ -55,7 +55,7 @@ export class ThreatDirector {
 
   update(dt) {
     const G = this.G, S = G.S, w = S.world;
-    if (!w || S.done) return;
+    if (!w || S.done || S.house) return;
     this.noiseLevel = Math.max(0, this.noiseLevel - dt * .07);
     if (this.blackoutT > 0) this.blackoutT = Math.max(0, this.blackoutT - dt);
     const near = G.foes.filter(e => !e.dead && (e.hunting || e.st === 'siege') && e.dist < 30 && !(e.tracker && !e.tracker.go)).length;

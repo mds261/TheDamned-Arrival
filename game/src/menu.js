@@ -85,7 +85,7 @@ export function setupMenu(opt, audio, ui, launch) {
   const menu = $('#menu');
   const buttons = [...menu.querySelectorAll('nav button')];
   const desc = {
-    mNew: 'Cross the quarantine bridge and survive the outbreak.',
+    mNew: 'Enter the abandoned house, then cross the bridge and survive the outbreak.',
     mHold: 'Two maps, endless nights. Defend Saint 09, or keep the lamp burning at Blackwater Light.',
     mCoop: 'Hold either map against the night with up to three friends.',
     mKeys: 'Review movement, combat and survival controls.',
@@ -112,7 +112,7 @@ export function setupMenu(opt, audio, ui, launch) {
     updateAudio();
   }
   // every new run begins with a choice of hunter
-  const pick = (mode) => choose(opt, ui, mode === 'story' ? 'Who crosses the bridge?' : mode === 'harbor' ? 'Who keeps the light?' : 'Who holds the line?', () => launch(mode), refresh);
+  const pick = (mode) => choose(opt, ui, mode === 'story' ? 'Who goes into the house?' : mode === 'harbor' ? 'Who keeps the light?' : 'Who holds the line?', () => launch(mode), refresh);
   $('#mCont').onclick = () => launch('story', true);
   $('#mNew').onclick = () => {
     if (!checkpoint('story')) return pick('story');

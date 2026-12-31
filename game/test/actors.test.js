@@ -31,9 +31,11 @@ for (const k of ['hero', 'mara', 'cole', 'thrall', 'stalker', 'ripper', 'brute']
 
 test('every skin a character asks for is loaded', () => {
   const src = fs.readFileSync(new URL('../src/actor-assets.js', import.meta.url), 'utf8'), list = src.match(/SHEETS = \[([^\]]+)\]/)[1];
+  // the Vampire Lord is sent for only when the house is on stage
+  const late = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   for (const f of fs.readdirSync(dir)) {
     if (!f.endsWith('.js') || f.startsWith('tex_')) continue;
     const { head } = read(f.slice(0, -3));
-    if (head?.skin) assert.ok(list.includes(`'${head.skin}_c'`), f + ' wears ' + head.skin);
+    if (head?.skin) assert.ok(list.includes(`'${head.skin}_c'`) || late.includes(`summon('${head.skin}'`), f + ' wears ' + head.skin);
   }
 });

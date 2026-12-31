@@ -1,7 +1,9 @@
 import { sitePin, inCrypt } from './district.js';
 import { pad, label } from './gamepad.js';
 import { dist2 } from './util.js';
+import { ROOMS, UP } from './house.js';
 
+const NAMES = { hall: 'Hall', parlour: 'Parlour', library: 'Library', dining: 'Dining room', kitchen: 'Kitchen', passage: 'Passage', gallery: 'Gallery', nursery: 'Nursery', bedroom: 'Bedroom' };
 const labels = [
   [-122, -15, 'Quarantine bridge'],
   [96, -15, 'Metro'],
@@ -23,9 +25,13 @@ export function drawMap(game) {
   const map = document.querySelector('#map');
   const ctx = map.getContext('2d');
   const { W, P, obj, S } = game;
-  const x = (n) => ((n - W.nx0) * map.width) / W.nw;
-  const y = (n) => ((n - W.nz0) * map.height) / W.nh;
-  const unit = map.width / W.nw;
+  // the house shows the floor the player is on, and the yard round it
+  const house = W.id === 'house',
+    level = house && P.p.y > 2 ? UP : 0;
+  const view = !house ? W : P.p.x < 0.2 ? { nx0: -41, nz0: -40, nw: 80, nh: 80 } : { nx0: -3, nz0: -21, nw: 42, nh: 42 };
+  const x = (n) => ((n - view.nx0) * map.width) / view.nw;
+  const y = (n) => ((n - view.nz0) * map.height) / view.nh;
+  const unit = map.width / view.nw;
   const box = (cx, cz, w, h, color) => {
     ctx.fillStyle = color;
     ctx.fillRect(x(cx - w / 2), y(cz - h / 2), w * unit, h * unit);
@@ -54,7 +60,13 @@ export function drawMap(game) {
   ctx.fillStyle = '#0e1b1f';
   ctx.fillRect(0, 0, map.width, map.height);
   const city = W.id === 'city';
-  if (!city) {
+  if (house) {
+    if (!level) box(-18, 0, 38, 42, '#1c2b2a');
+    if (level) box(28.7, 0, 17.4, 16.9, '#2a2230');
+    for (const m of ROOMS) if (m.y === level) box((m.r[0] + m.r[2]) / 2, (m.r[1] + m.r[3]) / 2, m.r[2] - m.r[0], m.r[3] - m.r[1], '#33443f');
+    if (level) box(7.25, 0, 9.5, 6, '#0e1b1f');
+    box(8.6, 0, 6.8, 3, '#5b6a66');
+  } else if (!city) {
     box(0, 100, 168, 90, '#2b3734');
     box(0, -22, 168, 146, '#263638');
     box(0, -30, 24, 140, '#405052');
@@ -67,13 +79,13 @@ export function drawMap(game) {
   box(-24, 0, 314, 16, '#405052');
   box(0, -11, 16, 146, '#405052');
   }
-  box(0, 80, 40, 36, '#2e4a43');
+  if (!house) box(0, 80, 40, 36, '#2e4a43');
   for (const c of W.cols) {
-    if (!c.on || c.y0 > 1.7 || c.y1 < 0.5) continue;
+    if (!c.on || c.y0 > level + 1.7 || c.y1 < level + 0.5) continue;
     ctx.save();
     ctx.translate(x(c.x), y(c.z));
     ctx.rotate(-c.rot);
-    ctx.fillStyle = c.thin ? '#ccd6c4' : c.y1 > 4 ? '#101b1e' : '#556360';
+    ctx.fillStyle = c.thin ? '#ccd6c4' : c.y1 > (house ? level + 2.5 : 4) ? '#101b1e' : '#556360';
     ctx.fillRect(-c.hw * unit, -c.hd * unit, Math.max(2, 2 * c.hw * unit), Math.max(2, 2 * c.hd * unit));
     ctx.restore();
   }
@@ -81,8 +93,9 @@ export function drawMap(game) {
     box(i, 0, 0.3, 320, '#a5bfc71d');
     box(-20, i, 320, 0.3, '#a5bfc71d');
   }
-  (city ? labels : W.labels).forEach((args) => text(...args));
-  text(111, -125, '↑  N');
+  if (house) for (const m of ROOMS) m.y === level && NAMES[m.id] && text((m.r[0] + m.r[2]) / 2, (m.r[1] + m.r[3]) / 2 + (/hall|gallery/.test(m.id) ? 4 : 0), NAMES[m.id]);
+  else (city ? labels : W.labels).forEach((args) => text(...args));
+  text(house ? view.nx0 + view.nw * 0.93 : 111, house ? view.nz0 + view.nh * 0.05 : -125, '↑  N');
   for (const g of W.gates || []) if (!g.open) diamond(g, 7, '#e0813a');
   for (const t of W.tonics || []) diamond(t, 5, '#' + t.c.toString(16).padStart(6, '0'));
   if (S.home) {
@@ -132,12 +145,14 @@ export function drawMap(game) {
     : pad.on
       ? 'Move the pointer with the left stick, then press ' + label('Space') + '.'
       : 'Click the map to set a waypoint.';
+  if (house) hint.textContent = level ? 'Upper floor' : 'Ground floor';
   clear.hidden = !pin;
   clear.onclick = () => {
     delete S.waypoint;
     drawMap(game);
   };
   map.onclick = (event) => {
+    if (house) return;
     const col = Math.floor((event.offsetX / map.clientWidth) * W.nw);
     const row = Math.floor((event.offsetY / map.clientHeight) * W.nh);
     const cx = W.nx0 + col + 0.5,

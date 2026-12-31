@@ -1,18 +1,18 @@
 import { enableDiagnostics, presetFor, chipName } from './performance.js';
-import { Gfx, buildSurfaces, mats } from './gfx.js';
+import { Gfx, buildSurfaces, mats, U } from './gfx.js';
 import { claim, raise, mapOf, MAPS } from './maps.js';
 import { Audio } from './audio.js';
 import { Game } from './game.js';
 import { bake } from './flesh.js';
 import { kind, KIND_NAMES, ACTOR_FILES, charUni, detail } from './characters.js';
-import { loadActor, loadActorTextures, fetchSkins } from './actor-assets.js';
+import { loadActor, loadActorTextures, fetchSkins, summon } from './actor-assets.js';
 import { applyPhotoSurfaces, loadHdri, loadPhotoModels } from './assets.js';
 import { DefaultLoadingManager } from 'three';
 import { setupMenu } from './menu.js';
 import { setupLobby } from './lobby.js';
 import { UI } from './ui.js';
 import { useKeys } from './keys.js';
-import { read } from './checkpoints.js';
+import { read, checkpoint } from './checkpoints.js';
 import { Controller } from './gamepad.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -128,6 +128,7 @@ async function prepare(map) {
   detail.fine = quality === 'low' ? 0 : 1;
   charUni.uRimD.value = gfx.rimD;
   charUni.uRimC.value = gfx.rimC;
+  charUni.uWet = U.uWet;
   materials?.();
   const [dusk, night, dawn] = await optional(lighting, [{}, {}, {}]);
   gfx.hdri = { dusk: dusk.value, night: night.value, dawn: dawn.value };
@@ -191,8 +192,11 @@ async function launch(mode, resume = false, room = null) {
   ui.show('#load');
   audio.start();
   try {
+    // the story opens in the house, and the one who sleeps there has to be fetched first
+    const house = mode === 'story' && (!resume || Boolean(checkpoint('story')?.S.house)),
+      lord = house && summon('lord', skinSize);
     if (!game) {
-      game = await prepare(mode === 'harbor' ? 'harbor' : 'city');
+      game = await prepare(house ? 'house' : mode === 'harbor' ? 'harbor' : 'city');
       window.__game = game;
       requestAnimationFrame(loop);
     }
@@ -215,6 +219,8 @@ async function launch(mode, resume = false, room = null) {
       return;
     }
     if (mode === 'harbor' && !game.worlds.harbor) await progress(0.94, 'Rowing out to Blackwater');
+    if (house && !game.worlds.house) await progress(0.94, 'Walking up to the house');
+    await lord;
     const buildHarbor = mode === 'harbor' && !game.worlds.harbor ? meter?.time('harborSetupMs') : null;
     if (resume) game.load(mode);
     else game.start(mode);
@@ -256,7 +262,6 @@ function frame(now, draw) {
   }
   if (!draw) return;
   charUni.uT.value = game.t;
-  charUni.uWet.value = gfx.rainU.uAmt.value;
   gfx.render();
   meter?.frame(now, game, !document.hidden);
   gfx.perf(ms);

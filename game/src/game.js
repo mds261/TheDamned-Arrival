@@ -26,6 +26,7 @@ import { translate } from './keys.js';
 import { Breakables } from './breakables.js';
 import { Chat } from './chat.js';
 import { story } from './story.js';
+import { arrival } from './arrival.js';
 import { trackerTick } from './tactics.js';
 import { voice } from './voice.js';
 import { ascended, GIFTS } from './ascend.js';
@@ -1558,7 +1559,8 @@ export class Game {
     this.beam.position.copy(p);
     this.beamT = 1;
     this.g.shockwave(p, 0x8a4cff);
-    this.g.decal(p.x, p.z, 1.5, 2);
+    this.g.decal(p.x, p.z, 1.5, 2, p.y);
+    if (this.S.house) this.scorch(p);
     this.gore.scare(p, 50);
     this.purL.p.copy(p).y += 0.8;
     this.purL.on = true;
@@ -1667,6 +1669,7 @@ export class Game {
     this.clearFoes();
     if (this.co?.guest) return;
     const S = this.S;
+    if (S.house) return this.tenants();
     const open = S.map && reach(S.hb.open);
     (this.W.spawns || SPAWNS).forEach(([k, x, z, day, feed, area], i) => {
       if (open && !open.has(area)) return;
@@ -1716,10 +1719,11 @@ export class Game {
   drop(p, k, n) {
     [k, n] = this.ammo(k, n);
     const m = makePickup(k);
-    m.position.set(p.x + rand(-0.4, 0.4), 0.015, p.z + rand(-0.4, 0.4));
+    const y = this.S.house ? this.W.floor(p.x, p.z, p.y) : 0;
+    m.position.set(p.x + rand(-0.4, 0.4), y + 0.015, p.z + rand(-0.4, 0.4));
     m.rotation.y = rand(6);
     this.g.scene.add(m);
-    this.picks.push({ m, k, n, t: 90 });
+    this.picks.push({ m, k, n, y, t: 90 });
   }
   hitSeg(s, d, e) {
     if (s.broken) return;
@@ -1759,7 +1763,7 @@ export class Game {
   }
   setGate(o, q) {
     const s = this.W.segs[1];
-    if (s.broken) return;
+    if (!s || s.broken) return;
     s.open = o;
     this.W.restamp(s.col, !o);
     if (!q) this.a.play('fence', V(s.x, 1, s.z));
@@ -2133,7 +2137,8 @@ export class Game {
         }
       }
     if (S.map) this.harborPrompts(pr, near, dt);
-    this.storyPrompts(pr, near);
+    if (S.house) this.housePrompts(pr, near, dt);
+    else this.storyPrompts(pr, near);
     const gift = this.gift();
     if (gift && !(P.giftT > 0)) pr.push({ k: 'N', t: GIFTS[gift[0]].name, s: `+${GIFTS[gift[0]].cost} hunger`, no: (S.hunger || 0) + GIFTS[gift[0]].cost > 100 });
     if (this.co?.prompts(pr, near, dt)) this.use = null;
@@ -2741,15 +2746,15 @@ export class Game {
       this.checkpoint(V(0, 0, -132));
     }, 2500);
   }
-  cine(f, caps, done) {
+  cine(f, caps, done, max) {
     this.mode = 'cine';
     this.a.music.set(null);
     this.free();
     this.ui.show('#hud', false);
-    this.ui.cine(f, caps, () => {
+    this.ui.cine(f, caps, (seen) => {
       this.play();
-      done();
-    });
+      done(seen);
+    }, max);
   }
   /* ---------- story ---------- */
   story(dt) {
@@ -2765,6 +2770,7 @@ export class Game {
           f();
         }
       };
+    if (S.house) return void (this.obj = this.houseGoal(M, once));
     let o;
     const hv = (k) => this.count(k) + (S.stash[k] || 0);
     this.bossTriggers();
@@ -3155,6 +3161,7 @@ export class Game {
       if (a.on) a.p.set(pos[0] + (i ? 2 : -2), pos[1], pos[2] + 0.5);
       else a.p.set(home[i][0], 0, home[i][1]);
     });
+    if (S.house) this.houseSet();
     if (S.church) {
       this.clearFoes();
       if (!S.boss && !S.fallen)
@@ -3212,21 +3219,7 @@ export class Game {
       );
       return;
     }
-    this.reset(fresh(whoIs(this.opt.who)), [-162, 0, 1.5], PI / 2);
-    this.cine(
-      'trailer_S01_00001_.mp4',
-      [
-        [0.4, 'The army held the bridge for nine hours.'],
-        [3.6, 'Then the lights went out.']
-      ],
-      () => {
-        this.save(this.P.p);
-        this.ui.news('Containment has failed');
-        this.ui.say('INES', 'If anyone can hear this, stay off the bridge.');
-        this.ui.say('INES', 'If you are already on it, do not stop walking.');
-        if (!this.is('hunter')) this.ui.say(this.who().tag, this.who().quote);
-      }
-    );
+    this.arrive(fresh(whoIs(this.opt.who)));
   }
   title() {
     this.mode = 'menu';
@@ -3257,7 +3250,9 @@ export class Game {
             : LIGHT.dusk;
     const z = W.indoors(P.p.x, P.p.z);
     this.inz = z;
-    if (z >= 0 && !S.done) {
+    let rim;
+    if (W.mood) ({ rim, ...a } = W.mood());
+    else if (z >= 0 && !S.done) {
       const r = W.roofs[z];
       a = { ...a, ...(r[2] > 100 ? LIGHT.metro : r[1] < -100 ? LIGHT.church : LIGHT.shop) };
     }
@@ -3276,7 +3271,7 @@ export class Game {
     g.skyU.uHor.value.copy(c.hor);
     g.skyU.uGl.value = c.gl;
     g.skyU.uFire.value = c.fire;
-    const eclipse = S.done || this.endT > 0 ? 0 : S.night ? 1 : .69;
+    const eclipse = S.done || this.endT > 0 ? 0 : S.night || W.mood ? 1 : .69;
     g.skyU.uMoon.value = lerp(g.skyU.uMoon.value, eclipse, k);
     g.hemi.intensity = c.hemi;
     g.hemi.color.copy(c.hc);
@@ -3284,11 +3279,11 @@ export class Game {
     g.sunBaseIntensity = c.sun;
     g.sunBaseColor.copy(c.sc);
     g.stormExposure = z < 0 ? 1 : 0.15;
-    if (g.rim) g.rim.intensity = 0.44 + c.sun * 0.27;
+    if (g.rim) g.rim.intensity = rim ?? 0.44 + c.sun * 0.27;
     g.grade.uniforms.uExp.value = c.exp * this.opt.br;
     g.scene.environmentIntensity = c.env;
     if (g.hdri) {
-      const key = S.done || this.endT > 0 ? 'dawn' : S.night ? 'night' : 'dusk';
+      const key = S.done || this.endT > 0 ? 'dawn' : S.night || W.mood ? 'night' : 'dusk';
       if (g.hdri[key] && g.scene.environment !== g.hdri[key]) g.scene.environment = g.hdri[key];
     }
     if (S.map) {
@@ -3334,8 +3329,10 @@ export class Game {
     this.cy = this.cy === undefined || Math.abs(this.cy - P.p.y) > 4 ? P.p.y : damp(this.cy, P.p.y, 14, dt);
     T.y = this.cy + lerp(1.56, 1.02, P.crouch) + (P.dead || P.down ? -0.7 : 0) + a * 0.04;
     const bo = this.boss && !this.boss.dead ? 1 : 0;
-    const back = lerp(2.55 + this.rk * 0.45 + bo * 0.9, 1.4, a) - this.exk * 0.55,
-      sd = lerp(0.56, 0.62, a) + this.exk * 0.25;
+    // small rooms: nearer, and more over the shoulder than beside it
+    const tight = (this.tight = damp(this.tight || 0, W.tight ? 1 : 0, 3, dt));
+    const back = lerp((2.55 + this.rk * 0.45 + bo * 0.9) * (1 - tight * 0.3), 1.4 - tight * 0.15, a) - this.exk * 0.55,
+      sd = lerp(0.56, 0.62, a) * (1 - tight * 0.15) + this.exk * 0.25;
     const side = _b.copy(T).addScaledVector(r, sd);
     let k = W.ray(T, _c.copy(T).addScaledVector(r, sd + 0.25));
     if (k < 1) side.copy(T).addScaledVector(r, Math.max(0, k * (sd + 0.25) - 0.25));
@@ -3360,7 +3357,7 @@ export class Game {
     }
     P.c.root.visible = this.cd > 0.55 && !(P.mist > 0);
     const L = this.g.torch;
-    L.intensity = damp(L.intensity, P.torch ? 230 : 0, 14, dt);
+    L.intensity = damp(L.intensity, P.torch ? W.torch || 230 : 0, 14, dt);
     L.position
       .copy(cam.position)
       .addScaledVector(r, 0.15)
@@ -3395,7 +3392,7 @@ export class Game {
     this.ft -= dt;
     if (this.ft <= 0) {
       this.ft = 0.4;
-      this.W.flow(P.p.x, P.p.z);
+      this.W.flow(P.p.x, P.p.z, undefined, undefined, P.p.y);
     }
     this.simDt = dt;
     this.co?.before(dt);
@@ -3426,6 +3423,7 @@ export class Game {
     else this.interact(dt);
     this.defences(dt);
     this.harborTick(dt);
+    if (S.house) this.houseTick(dt);
     this.props.update(dt);
     if (!this.movie) {
       this.nests.update(dt, this);
@@ -3475,8 +3473,8 @@ export class Game {
     if (this.muT > 0 && (this.muT -= dt) <= 0) this.muz.visible = false;
     for (const q of this.picks) {
       q.t -= dt;
-      q.m.position.y = 0.12 + Math.sin(this.t * 3) * 0.03;
-      if (dist2(q.m.position, P.p) < 1.3 && !P.dead && !P.down) {
+      q.m.position.y = q.y + 0.12 + Math.sin(this.t * 3) * 0.03;
+      if (dist2(q.m.position, P.p) < 1.3 && !(S.house && Math.abs(q.y - P.p.y) > 1.5) && !P.dead && !P.down) {
         const l = this.give(q.k, q.n);
         if (l < q.n) this.a.play('reload');
         q.n = l;
@@ -3543,8 +3541,8 @@ export class Game {
       hp: P.hp / P.max
     });
     this.ui.tick(rdt);
-    this.g.tick(dt, this.t, this.movie ? _a.copy(this.g.cam.position).setY(0) : P.p, rdt);
+    this.g.tick(dt, this.t, this.movie ? (S.house ? _a.copy(this.g.cam.position) : _a.copy(this.g.cam.position).setY(0)) : P.p, rdt);
     this.throwShades();
   }
 }
-Object.assign(Game.prototype, blackwater, orders, powers, arsenal, film, story, hunters, keyboard, ascended, voice);
+Object.assign(Game.prototype, blackwater, orders, powers, arsenal, film, story, arrival, hunters, keyboard, ascended, voice);

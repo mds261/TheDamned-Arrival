@@ -111,6 +111,31 @@ const ENDS = {
 };
 export const endingsFound = () => (Array.isArray(read('damnedEnds')) ? read('damnedEnds') : []);
 
+// a page in somebody's hand
+function written() {
+  const c = document.createElement('canvas'),
+    x = c.getContext('2d');
+  c.width = 128;
+  c.height = 170;
+  x.fillStyle = '#d8c9a4';
+  x.fillRect(0, 0, 128, 170);
+  for (let i = 0; i < 26; i++) {
+    x.fillStyle = `rgba(96,66,30,${Math.random() * 0.1})`;
+    x.beginPath();
+    x.arc(Math.random() * 128, Math.random() * 170, 4 + Math.random() * 22, 0, 7);
+    x.fill();
+  }
+  x.strokeStyle = 'rgba(38,24,14,.85)';
+  for (let y = 15; y < 158; y += 9) {
+    x.beginPath();
+    for (let i = 11; i < (y > 145 ? 56 : 112 + (y % 7)); i += 1.7) x.lineTo(i, y + (Math.random() - 0.5) * 5 * (Math.sin(i * 0.55 + y) > -0.75));
+    x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 export const story = {
   /* ---------- props the story needs ---------- */
   // nearest open floor to a point, so nothing lands inside a wall
@@ -131,13 +156,17 @@ export const story = {
   },
   // loose pages lying about, for whichever map is being set
   pages(list) {
-    const paper = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, emissive: 0x6a5a38, roughness: 0.9, side: 2 });
+    const map = written(),
+      dim = this.S.house ? 0.4 : 1, // a torch at arm's length needs no help
+      paper = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: new THREE.Color(0x7a6a48).multiplyScalar(dim * dim), roughness: 0.9, side: 2 });
+    paper.color.setScalar(dim);
     for (const n of list) {
       n.m = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.32).rotateX(-Math.PI / 2 + 0.12), paper);
-      const p = this.settle(n.x, n.z);
+      // a page with a height of its own lies on a table: it stays where it was put
+      const p = n.y === undefined ? this.settle(n.x, n.z) : n;
       n.x = p.x;
       n.z = p.z;
-      n.m.position.set(n.x, 0.07 + this.W.floor(n.x, n.z, 1), n.z);
+      n.m.position.set(n.x, n.y ?? 0.07 + this.W.floor(n.x, n.z, 1), n.z);
       n.m.rotation.y = n.x * 3;
       this.g.scene.add(n.m);
     }

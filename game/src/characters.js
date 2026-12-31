@@ -23,8 +23,8 @@ const windVS = 'transformed+=vec3(sin(uT*3.1+position.y*9.+position.x*5.),0.,cos
 const depthMat = new THREE.MeshDepthMaterial();
 depthMat.onBeforeCompile = (s) => { s.uniforms.uT = charUni.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMat; uniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + windVS); };
 // matt's characters: whole-body photo textures (color, skin/roughness/metal, relief) instead of layered materials
-const FOES = new Set(['thrall', 'ripper', 'stalker', 'brute']), SCANNED = new Set(['hero', 'mara', 'cole', ...FOES]);
-const IRIS = { vamp: 0xff2408, thrall: 0xff2408, ripper: 0xff2408, stalker: 0xff2408, brute: 0xff2408, human: 0x4a6a78, hero: 0x50646b, mara: 0x5e3a1c, cole: 0x4c5a49 };
+const FOES = new Set(['thrall', 'ripper', 'stalker', 'brute', 'lord']), SCANNED = new Set(['hero', 'mara', 'cole', ...FOES]);
+const IRIS = { vamp: 0xff2408, thrall: 0xff2408, ripper: 0xff2408, stalker: 0xff2408, brute: 0xff2408, lord: 0xff1a06, human: 0x4a6a78, hero: 0x50646b, mara: 0x5e3a1c, cole: 0x4c5a49 };
 // eyelids close by sliding the skin (and lashes) above each eye down over the ball
 const lidVS = `{ float fx=mod(floor(aMat.x*255.+.5),24.)/15.; transformed+=uTrail*fx*fx; }
   if(uLid>0.&&aCol.a>.5&&uEyeP.w>0.){ vec3 e=vec3(position.x>0.?uEyeP.x:-uEyeP.x,uEyeP.yz),d=position-e; float R=uEyeP.w,k=smoothstep(R*1.9,R*.8,abs(d.x))*smoothstep(R*1.7,R*.3,d.y)*smoothstep(-R*.2,R*.02,d.y)*step(0.,d.z)*uLid; if(k>.01){ transformed.y-=k*R*.66; vec2 q=vec2(d.x,transformed.y-e.y); transformed.z=max(transformed.z,mix(transformed.z,e.z+sqrt(max(0.,R*R*1.1-dot(q,q))),min(1.,k*3.))); } }`;
@@ -39,7 +39,7 @@ const clothVS = `
 export function charMaterial(glow = 0, skin = 'vamp') {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), u = { uTaint: { value: 0 }, uDis: { value: 0 }, uGlow: { value: glow }, uGlowC: { value: new THREE.Color(1, .2, .03) }, uFlash: { value: new THREE.Color(0, 0, 0) }, uEye: { value: skin === 'vamp' || FOES.has(skin) ? 1 : 0 }, uIris: { value: new THREE.Color(IRIS[skin] ?? IRIS.human) }, uLid: { value: 0 }, uEyeP: { value: new THREE.Vector4() }, uGaze: { value: new THREE.Vector2() }, uTrail: { value: new THREE.Vector3() }, uGore: { value: 0 }, uStone: { value: 0 }, uFlesh: { value: 0 }, uFleshC: { value: new THREE.Color(1, 1, 1) } };
   if (detail.fine) m.defines = { ...m.defines, FINE: 1 };
-  if (SCANNED.has(skin)) { m.defines = { ...m.defines, SCAN: 1 }; m.shadowSide = THREE.BackSide; if (FOES.has(skin)) m.defines.FOE = 1; else { m.defines.CLOTH = 1; u.uArm = { value: Array.from({ length: 10 }, () => V()) }; u.uBack = { value: V(0, 0, -1) }; } }
+  if (SCANNED.has(skin)) { m.defines = { ...m.defines, SCAN: 1 }; m.shadowSide = THREE.BackSide; if (FOES.has(skin)) m.defines.FOE = 1; if (skin === 'lord') m.defines.WING = 1; if (!FOES.has(skin)) { m.defines.CLOTH = 1; u.uArm = { value: Array.from({ length: 10 }, () => V()) }; u.uBack = { value: V(0, 0, -1) }; } }
   m.userData.u = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, charUni, u, { uDet: { value: tex.detail }, uSkC: { value: tex[skin + '_c'] }, uSkH: { value: tex[skin + '_h'] }, uSkN: { value: tex[skin + '_n'] || null } });
@@ -84,6 +84,9 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       float raw=smoothstep(.08,.4,skc.r-max(skc.g,skc.b))*(1.-skh.r); // flat red skin: darker, blotched like raw meat
       diffuseColor.rgb*=diffuse*mix(1.,.72+.56*dt.r,.7)*mix(vec3(1.),vec3(.62,.8,.7)*(.6+.8*dt.r),raw);
       eyeE=uIris*skh.r*(1.-uLid)*(.4+2.6*skc.r*skc.r);
+      #ifdef WING
+      eyeE*=.55;
+      #endif
       #endif
       #endif
       float worn=lay==2.?smoothstep(.62,.8,dt.r):0.; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.4,.37),worn*.5);
@@ -125,7 +128,7 @@ export function charMaterial(glow = 0, skin = 'vamp') {
       .replace('#include <opaque_fragment>', `{ vec3 vd=normalize(vViewPosition); float fr=pow(1.-saturate(dot(normal,vd)),3.); outgoingLight+=reflectedLight.indirectDiffuse*fr*(isSkin>.5?.6:.3); if(isSkin>.5) outgoingLight+=vec3(.2,.05,.03)*reflectedLight.directDiffuse*.5*(1.-fr); }${F.FINISH}
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'actor9' + (detail.fine ? 'f' : '') + (FOES.has(skin) ? 'e' : SCANNED.has(skin) ? 's' : ''); return m;
+  m.customProgramCacheKey = () => 'actor9' + (detail.fine ? 'f' : '') + (skin === 'lord' ? 'w' : FOES.has(skin) ? 'e' : SCANNED.has(skin) ? 's' : ''); return m;
 }
 
 /* ---------- cast ---------- */

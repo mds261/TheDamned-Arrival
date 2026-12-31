@@ -337,6 +337,7 @@ function encounters(G, dt) {
   }
 }
 export function districtTick(G, dt) {
+  if (G.S.house) return;
   const { P, S, W, districtRun: r } = G;
   lights(G);
   if (S.done) return;

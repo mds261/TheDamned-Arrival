@@ -5,6 +5,7 @@ import { NestField } from './nests.js';
 import { Breakables } from './breakables.js';
 import { World } from './world.js';
 import { Harbor } from './harbor.js';
+import { House } from './house.js';
 
 export const MAPS = {
   city: { name: 'Saint 09', c: '#e0a03a', tag: 'The first line', place: 'the safehouse', line: 'A fenced yard in the middle of a dead city. Fortify it, search the streets by day and trace the rooftop signal.', good: 'Close to supplies and crafting', bad: 'Nights never end' },
@@ -18,9 +19,10 @@ export const MAPS = {
     bad: 'The tide, and the Ferryman every fifth night'
   }
 };
-export const mapOf = (S) => (S?.map === 'harbor' ? 'harbor' : 'city');
+// the house is where the story opens; it is not a map to choose for survival
+export const mapOf = (S) => (S?.house ? 'house' : S?.map === 'harbor' ? 'harbor' : 'city');
 
-export const raise = (g, id) => new (id === 'harbor' ? Harbor : World)(g);
+export const raise = (g, id) => new ({ harbor: Harbor, house: House }[id] || World)(g);
 
 // whatever `f` puts on stage belongs to this world from now on
 export function claim(g, W, f) {
@@ -45,12 +47,15 @@ export function changeMap(G, id) {
   const g = G.g,
     old = G.W;
   if (old.id === id) return;
+  old.leave?.();
   G.props.reset();
   for (const s of old.slots) if (s.L) s.L.on = false;
   old.kit = { nests: G.nests, props: G.props };
   old.stage = { detail: g.detail, contact: U.uContact.value, marks: g.dm.instanceMatrix.array.slice(), tints: g.dm.instanceColor.array.slice() };
   for (const o of old.kids) g.scene.remove(o);
   g.emit = g.emit.filter((e) => !old.lamps.has(e));
+  // the few real lights let go of the lamps that left, or they would stay behind with them
+  for (const p of g.pool) if (p.e && old.lamps.has(p.e)) p.e = null;
   wipe(g);
   let W = G.worlds[id];
   if (!W) {
@@ -75,5 +80,6 @@ export function changeMap(G, id) {
     G.nests = W.kit.nests;
     G.props = W.kit.props;
   }
+  W.enter?.();
   rain(g, W);
 }

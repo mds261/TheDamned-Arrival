@@ -66,7 +66,7 @@ export const voice = {
     if ((this.chatT = (this.chatT || 0) - dt) > 0) return;
     this.chatT = 1;
     const { P, S } = this;
-    if (P.dead || P.down || this.movie || this.boss || S.night || S.mode !== 'story' || S.map || this.ui.subs.length || this.ui.cs) return;
+    if (P.dead || P.down || this.movie || this.boss || S.night || S.mode !== 'story' || S.map || S.house || this.ui.subs.length || this.ui.cs) return;
     if (this.foes.some((e) => !e.dead && e.hunting && e.dist < 34)) return void (this.quietT = 0);
     this.quietT = (this.quietT || 0) + 1;
     if (this.quietT < 8) return;

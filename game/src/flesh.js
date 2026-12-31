@@ -117,6 +117,9 @@ export const LIGHT = `
     float raw=dot(geometryNormal,directLight.direction), nl=saturate(raw); vec3 lit=vec3(nl);
     if(gSk>.5){ vec3 w=vec3(.46,.15,.1); vec3 s=clamp((raw+w)/(1.+w),0.,1.); lit=mix(s*s*vec3(1.05,1.,1.),vec3(nl),.28); }
     if(gHr>.5){ float s=saturate((raw+.35)/1.35); lit=vec3(s*s); }
+    #ifdef WING
+    lit+=saturate(.12-raw)*vMat.z*vec3(1.5,.3,.12); // light from behind glows red through the thin skin of his wings
+    #endif
     vec3 E=directLight.color*lit;
     reflectedLight.directDiffuse+=E*BRDF_Lambert(material.diffuseColor);
     vec3 S=directLight.color*nl;
